@@ -276,22 +276,9 @@ typedef struct {
 typedef char settings_vg_size[(sizeof(settings_vg_t) == 60u) ? 1 : -1];
 #define VA_SOUNDS_VG 61u                        /* OLSG's synth sounds */
 
-/* OLSF's settings: as OLSG, `hidden` for 65 sounds + USER (9 bytes, one less) */
-typedef struct {
-    uint32_t magic;
-    int8_t octave[TRACKS + 1];
-    uint8_t page;
-    uint8_t preset[TRACKS];
-    uint8_t controller, midi_ch, live_sound, arp_mode, drum_map, drum_ds, drum_gs, keys_screen, wheel_pan;
-    uint8_t hidden[9];
-    uint8_t perc[PERC_KEYS];
-    uint8_t eq[EQ_BANDS];
-    uint8_t new_page[TRACKS + 1];
-    uint8_t pad_kit;
-    uint8_t user_from[OLS_USER_SOUNDS];
-    uint8_t no_help;
-} settings_vf_t;
-typedef char settings_vf_size[(sizeof(settings_vf_t) == 60u) ? 1 : -1];
+/* OLSF's settings: as OLSG (`hidden` 10 bytes: 60 synth sounds, 5 kits, 8 USER), one synth sound fewer: the drum kits
+ * and USER sounds from 60 */
+typedef settings_vg_t settings_vf_t;
 #define VA_SOUNDS_VF 60u                        /* OLSF's synth sounds (TRIBAL came after) */
 
 /* OLSE's settings: `hidden` for 60 sounds + USER (9 bytes); OLSD's: the same without `user_from` */

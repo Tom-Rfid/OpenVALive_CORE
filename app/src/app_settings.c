@@ -217,7 +217,7 @@ static int settings_migrate_vg(void)
     return settings_valid((int)sizeof set);
 }
 
-/* OLSF: 65 sounds (TRIBAL came after): `hidden` one byte shorter */
+/* OLSF: 65 sounds (TRIBAL came after), the same fields as OLSG */
 
 static int settings_migrate_vf(void)
 {
@@ -244,6 +244,7 @@ static int settings_migrate_vf(void)
     set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : 0u;
     origins_from(old.user_from, VA_SOUNDS_VF);
     set.no_help = old.no_help;
+    set.quant = old.quant;                      /* (0 before QUANT AUTO: AUTO at 60 %) */
     set.magic = SET_MAGIC;
     sounds_from(VA_SOUNDS_VF);
     origins_migrated = 1;
