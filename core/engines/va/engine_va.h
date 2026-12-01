@@ -104,6 +104,9 @@ typedef enum {
     VA_P_MOD3_SRC, VA_P_MOD3_DST, VA_P_MOD3_AMT,
     VA_P_MOD4_SRC, VA_P_MOD4_DST, VA_P_MOD4_AMT,
 
+    /* added in 0.5 (at the end): how Drive distorts (DIST page) */
+    VA_P_DRIVE_MODE,      /* TUBE (soft, the drive of every older sound) / HARD clip / FOLD: VA_DRIVE_MODE_NAMES */
+
     VA_P_COUNT
 } va_param_t;
 
@@ -128,6 +131,9 @@ typedef enum {
 /* LFO lengths locked to the tempo, in beats (VA_P_LFO*_SYNC); 0 = FREE */
 #define VA_LFO_SYNCS 14
 enum { VA_TRIG_FREE, VA_TRIG_RETRIG, VA_TRIG_ONESHOT, VA_TRIG_COUNT };
+
+/* How Drive distorts the filtered voice (VA_P_DRIVE_MODE). With Drive at 0 none of them does anything. */
+enum { VA_DRIVE_TUBE, VA_DRIVE_HARD, VA_DRIVE_FOLD, VA_DRIVE_MODES };
 
 /* in the order they are played: the acid first, basses, leads and keys, pads, textures, INIT last */
 typedef enum {
@@ -241,6 +247,7 @@ typedef struct {
     float vel_filter;            /* semitones of cutoff at full velocity */
     int crush_hold;              /* bitcrusher: samples held (rate reduction) */
     int mono;
+    int drive_mode;              /* VA_DRIVE_TUBE / HARD / FOLD */
     /* modulation (engine_va_mod.c) */
     uint8_t mod_src[VA_MOD_SLOTS], mod_dst[VA_MOD_SLOTS];
     float mod_amt[VA_MOD_SLOTS];          /* -1..+1 */
@@ -258,7 +265,8 @@ typedef struct {
     float fenv_amount;
     float gain_osc1, gain_osc2, gain_sub, gain_noise;
     float drive_gain;
-    float drive_comp;            /* derived from drive_gain each block */
+    float drive_comp;            /* derived from drive_gain (and the mode) each block */
+    int drive_comp_mode;         /* the mode drive_comp was computed for */
     float volume;
     float delay_mix;
     float chorus_mix;
@@ -347,5 +355,6 @@ extern const char *const VA_MOD_SRC_NAMES[VA_SRC_COUNT];
 extern const char *const VA_MOD_DST_NAMES[VA_DST_COUNT];
 extern const char *const VA_LFO_SYNC_NAMES[VA_LFO_SYNCS];
 extern const char *const VA_LFO_TRIG_NAMES[VA_TRIG_COUNT];
+extern const char *const VA_DRIVE_MODE_NAMES[VA_DRIVE_MODES];
 
 #endif /* ENGINE_VA_H */

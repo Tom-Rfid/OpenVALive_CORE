@@ -54,6 +54,12 @@ static inline uint16_t live_param_count(const ols_track_t *tr)
 /* live.c */
 void live_sequencer_notes_off(ols_live_t *L, ols_track_t *tr);
 
+/* live_motion.c */
+void live_motion_tick(ols_live_t *L, uint32_t now);
+void live_motion_write(ols_live_t *L, int t, float v);
+void live_motion_clear(ols_live_t *L, int t);
+void live_motion_resend(ols_live_t *L);
+
 /* live_scenes.c */
 void live_stutter_end(ols_live_t *L);
 void live_xfade_begin(ols_live_t *L, int slot, uint32_t now);

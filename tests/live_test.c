@@ -40,6 +40,8 @@ typedef struct {
     uint8_t on_note[64], on_vel[64];
     uint32_t off_at[64];
     float params[8];
+    float motion;                  /* the last MOTION value given */
+    int motion_count;
 } probe_t;
 
 static void probe_on(void *c, uint8_t note, uint8_t vel)
@@ -65,6 +67,7 @@ static void probe_all_off(void *c) { (void)c; }
 static void probe_set(void *c, uint16_t id, float v) { ((probe_t *)c)->params[id % 8] = v; }
 static float probe_get(void *c, uint16_t id) { return ((probe_t *)c)->params[id % 8]; }
 static void probe_bend(void *c, float s) { (void)c; (void)s; }
+static void probe_motion(void *c, float v) { ((probe_t *)c)->motion = v; ((probe_t *)c)->motion_count++; }
 static void probe_render(void *c, float *l, float *r, int n)
 {
     probe_t *p = c;
@@ -75,7 +78,8 @@ static void probe_render(void *c, float *l, float *r, int n)
 }
 
 static const ols_engine_api_t PROBE_API = {
-    "probe", 8, 0, 0, probe_on, probe_off, probe_all_off, probe_set, probe_get, probe_bend, probe_render, 0, 0, 0, 0, 0, 0, 0,
+    "probe", 8, 0, 0, probe_on, probe_off, probe_all_off, probe_set, probe_get, probe_bend, probe_render, 0, 0, 0, 0, 0, 0,
+    probe_motion,
 };
 
 static probe_t probe[OLS_TRACKS];
@@ -519,6 +523,74 @@ static void test_external_clock(void)
 
     ols_live_midi_realtime(&live, 0xFC);
     CHECK(!live.clock.running, "STOP stops");
+}
+
+/* CLOCK OUT: 24 pulses a beat, stopped as well as playing (a machine shows the tempo before START) */
+static uint32_t pulses_out, starts_out;
+static void count_clock_out(void *ctx, uint8_t status, uint8_t d1, uint8_t d2)
+{
+    (void)ctx; (void)d1; (void)d2;
+    pulses_out += status == 0xF8u;
+    starts_out += status == 0xFAu;
+}
+
+static void test_clock_out(void)
+{
+    setup_probes();
+    clock_set_bpm(&live.clock, 120.0f);
+    ols_live_set_midi_out(&live, count_clock_out, 0);
+    pulses_out = starts_out = 0;
+    run((uint32_t)SR);
+    CHECK(pulses_out == 0, "CLOCK OUT off: no pulse (%u)", pulses_out);
+    ols_live_command(&live, LIVE_SEND_CLOCK, 1, 0, 0.0f, 0);
+    run((uint32_t)SR);
+    CHECK(pulses_out >= 47 && pulses_out <= 49, "stopped: 48 pulses a second at 120 BPM (%u)", pulses_out);
+    pulses_out = 0;
+    ols_live_play(&live);
+    run((uint32_t)SR);
+    CHECK(starts_out == 1, "START sent once (%u)", starts_out);
+    CHECK(pulses_out >= 47 && pulses_out <= 49, "playing: 48 pulses a second (%u)", pulses_out);
+    ols_live_set_midi_out(&live, 0, 0);
+}
+
+/* The motion lane: written live step by step, played back on the next bars, saved, cleared */
+static void test_motion_lane(void)
+{
+    setup_probes();
+    ols_live_play(&live);
+    /* 120 BPM at 48 kHz: 250 samples a tick, 6000 a 1/16 step; write a ramp over the first bar's 16 steps */
+    for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+        run(1000);
+        ols_live_command(&live, LIVE_MOTION_WRITE, 0, 0, (float)s / 15.0f, 1);
+        CHECK(fabsf(probe[1].motion - (float)s / 15.0f) < 0.01f, "written step %u heard at once", s);
+        run(5000);
+    }
+    CHECK(probe[0].motion_count == 0, "the other tracks untouched");
+    /* the next bar plays the ramp back: in the middle of step 4, the value of step 4 */
+    run(4u * 6000u + 3000u);
+    CHECK(fabsf(probe[1].motion - 4.0f / 15.0f) < 0.01f, "played back: step 4 = %.3f", probe[1].motion);
+    run(8u * 6000u);
+    CHECK(fabsf(probe[1].motion - 12.0f / 15.0f) < 0.01f, "played back: step 12 = %.3f", probe[1].motion);
+
+    /* saved and loaded */
+    static uint8_t buf[OLS_PROJECT_MAX];
+    uint32_t size = ols_project_save(&live, buf, sizeof buf);
+    ols_live_command(&live, LIVE_MOTION_CLEAR, 0, 0, 0.0f, 1);
+    CHECK(!live.track[1].motion_on && probe[1].motion == 0.0f, "CLEAR: lane off, MOTION 0");
+    CHECK(size > 0 && ols_project_load(&live, buf, size), "project with a lane loads");
+    CHECK(live.track[1].motion_on && live.track[1].motion[15] == 255 && live.track[1].motion[0] == 0
+          && !live.track[0].motion_on, "the lane comes back from the project");
+
+    /* a version 1 project (no lanes) still loads: lanes off */
+    ols_live_command(&live, LIVE_MOTION_CLEAR, 0, 0, 0.0f, 1);
+    uint32_t v1 = ols_project_save(&live, buf, sizeof buf);
+    buf[4] = 1;                                 /* version 1, and without the lanes' bytes (all off: one each) */
+    v1 -= 4u + (uint32_t)live.track_count;
+    uint32_t crc = ols_crc32(buf, v1);
+    buf[v1] = (uint8_t)crc; buf[v1 + 1] = (uint8_t)(crc >> 8); buf[v1 + 2] = (uint8_t)(crc >> 16);
+    buf[v1 + 3] = (uint8_t)(crc >> 24);
+    CHECK(ols_project_load(&live, buf, v1 + 4u) && !live.track[1].motion_on, "a version 1 project loads");
+    ols_live_stop(&live);
 }
 
 static void test_stutter(void)
@@ -1190,6 +1262,8 @@ int main(void)
     test_scenes_morph_override();
     test_project_round_trip();
     test_external_clock();
+    test_clock_out();
+    test_motion_lane();
     test_stutter();
     test_undo_per_track();
     test_va_split_render();

@@ -15,6 +15,7 @@ web et dans les tests. Cette page explique comment il marche et comment l'utilis
 | `live_record.c` | REC (overdub) et CAPTURE |
 | `live_history.c` | annuler / rétablir, effacer, Creative Engine et Euclide sur une piste |
 | `live_scenes.c` | scènes, Morph, maintiens (overrides), stutter |
+| `live_motion.c` | les pistes de mouvement : une mesure de valeurs au 1/16 par piste, jouées en mesure comme source MOTION du moteur |
 | `live_cmd.c` | commandes venues de la file d'événements ; l'entrée MIDI (`ols_live_input`) |
 | `creative.c` | le Creative Engine : des fonctions pures sur un motif |
 | `project.c` | un live set entier en octets (flash, fichier), avec un CRC |
@@ -38,7 +39,14 @@ une **probabilité** (0–100 %, tirée une fois par tour) et un **ratchet** (2 
 
 L'horloge MIDI en entrée (24 impulsions par noire = 4 ticks chacune) est suivie en douceur entre deux impulsions,
 au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sortie envoie une impulsion tous les
-4 ticks, plus start et stop.
+4 ticks, plus start et stop ; transport arrêté, les impulsions continuent au tempo (sur le compteur libre), pour
+qu'une machine affiche le tempo avant START.
+
+**Pistes de mouvement** (`live_motion.c`) : chaque piste a 16 valeurs (une par 1/16 de mesure, en boucle). À chaque
+pas que le transport atteint, la valeur part vers le `motion` du moteur (0..1), la source de modulation MOTION du VA.
+`LIVE_MOTION_WRITE` (piste, v) donne la valeur au pas qui joue, entendue tout de suite (une nouvelle piste part à plat
+sur la première valeur) ; `LIVE_MOTION_CLEAR` arrête la piste et donne 0 au moteur. À l'arrêt, une piste garde sa
+dernière valeur.
 
 ## Annulation par piste, boucles calées
 
@@ -106,8 +114,10 @@ identités (`rotate +3 −3`, deux `reverse`, `expand` + `contract`).
 
 ## Live sets (projets)
 
-`ols_project_save` écrit « OLSP » version 1 : tempo, swing, quantize, puis pour chaque piste l'état muet, le
-volume, le type de moteur, tous les paramètres et la boucle, puis les scènes, et un CRC-32 à la fin.
+`ols_project_save` écrit « OLSP » version 2 : tempo, swing, quantize, puis pour chaque piste l'état muet, le
+volume, le type de moteur, tous les paramètres et la boucle, puis les scènes, puis les pistes de mouvement (par
+piste : active ou non, et ses 16 pas si oui), et un CRC-32 à la fin. La version 1 (sans elles) se charge toujours,
+toutes les pistes de mouvement arrêtées.
 `ols_project_load` vérifie tout avant de changer quoi que ce soit. Un set fait avec moins de paramètres (les 40 de
 la 0.1) charge ce qui correspond. Sur le FM-1, un set occupe deux objets en flash. Sur l'ordinateur, c'est le
 fichier `openvalive.set`.

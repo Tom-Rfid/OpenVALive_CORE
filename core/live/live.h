@@ -43,6 +43,8 @@
 #define OLS_HELD_NOTES 10          /* keys held while recording */
 #define OLS_OVERRIDES 8
 #define OLS_RENDER_CHUNK 64        /* render granularity inside a block, samples */
+#define OLS_MOTION_STEPS 16u       /* the motion lane: a bar of 1/16 steps, round and round */
+#define OLS_MOTION_NONE 0xFFu
 #define OLS_TRACK_CURRENT 0xFFu    /* "the selected track" in commands */
 #define OLS_TRACK_ALL 0xFEu        /* every track (overrides) */
 
@@ -96,6 +98,8 @@ typedef enum {
     LIVE_CAPTURE_ARM,          /* a take starts afresh: the notes played from now on, LIVE_CAPTURE b = 1 makes the loop */
     LIVE_SLICE,                /* b = 1 on / 0 off: the target track (or OLS_TRACK_ALL) opened and shut; id (on, !0):
                                 * the slice's length in ticks (24 = a 1/16; open the first half, shut the second) */
+    LIVE_MOTION_WRITE,         /* target = track, v = 0..1: the motion lane's step playing now takes v (the lane on) */
+    LIVE_MOTION_CLEAR,         /* target = track: its motion lane off (its engine's MOTION back to 0) */
     LIVE_CMD_COUNT
 } ols_live_cmd_t;
 
@@ -136,6 +140,12 @@ typedef struct {
     uint16_t stutter_from;                      /* pattern position where the stutter started */
     uint8_t stutter;                            /* 1: this track repeats the slice (L->stutter_len) */
     uint8_t last_note, last_vel;                /* last note played live (Euclid uses it) */
+
+    /* the motion lane: one value per 1/16 of a bar, played in time as the engine's MOTION modulation source
+     * (engine.h motion); recorded live (LIVE_MOTION_WRITE), saved in projects */
+    uint8_t motion[OLS_MOTION_STEPS];
+    uint8_t motion_on;                          /* 1: the lane plays (something was recorded) */
+    uint8_t motion_step;                        /* the step last given to the engine, OLS_MOTION_NONE: none yet */
 } ols_track_t;
 
 typedef struct {

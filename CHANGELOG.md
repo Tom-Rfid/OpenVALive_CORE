@@ -1,5 +1,22 @@
 # Changelog
 
+## 1 December 2026 — branch evo: DIST page, motion lanes, creative FORCE, MIDI clock kept (preview, not released)
+
+- **DIST** page (green, the last in FX's turn; synth lines and A, each its own): MODE TUBE / HARD / FOLD, DRIVE, CRUSH,
+  VOLUME. The VA's 62nd parameter `DrvMode` (`OLS_MAX_PARAMS` 62): TUBE is the tanh every sound had (bit-identical:
+  `cmp` of the demo), HARD a clip at ±1, FOLD a triangle wavefolder on a third of the drive gain; the level kept by
+  `va_drive_comp`. MAP CONTROL "OLM3" (an "OLM2" map loads, DIST added last).
+- **Motion lanes** (`core/live/live_motion.c`): ARP held + K2, the loop playing, draws the selected synth track's bar
+  of 1/16 values; it plays as the sound's MOTION source (a sound without a MOTION slot gets MOTION → CUTOFF +50 % in
+  its first free matrix slot); ARP + the 1st black key (MCL) clears it. Saved in live sets: "OLSP" version 2 (version
+  1 still loads).
+- **Creative FORCE**: ARP held + K1 sets how strong the creative gestures are (VEL, 0–100 % by 10 %, 50 % at
+  power-on), shown at the right of the title; the key's velocity only with VEL. 0 % undoes CHANCE and RATCHET.
+- **MIDI clock**: CLOCK IN / CLOCK OUT (SEL + white keys 8 / 9) kept by SAVE ALL (the settings' last padding byte; the
+  one before kept free for QUANT); CLOCK OUT goes on with the transport stopped.
+- Tests: drive modes (`presets_test`), clock out and motion lanes (`live_test`, 222 checks); FM-1 simulator: DIST,
+  FORCE, CLOCK OUT after a reboot, `motion.txt`.
+
 # v0.3.0 — 27 November 2026 (with OpenVALive FM-1 and SMK-37 0.1.0)
 
 ## 26 November 2026 — MOOD per track, FX held aligns the tracks, a sound taken in green; BLEEP +20 %, METAL -10 %

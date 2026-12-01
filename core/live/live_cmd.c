@@ -232,6 +232,12 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
     case LIVE_XFADE:
         L->xfade_bars = (uint8_t)(b > 8u ? 8u : b);
         break;
+    case LIVE_MOTION_WRITE:
+        live_motion_write(L, live_track_index(L, target), v);
+        break;
+    case LIVE_MOTION_CLEAR:
+        live_motion_clear(L, live_track_index(L, target));
+        break;
     case LIVE_MACRO:
         ols_live_macro(L, target, b, v);
         break;
