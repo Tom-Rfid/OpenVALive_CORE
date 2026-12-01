@@ -521,6 +521,34 @@ static void test_external_clock(void)
     CHECK(!live.clock.running, "STOP stops");
 }
 
+/* CLOCK OUT: 24 pulses a beat, stopped as well as playing (a machine shows the tempo before START) */
+static uint32_t pulses_out, starts_out;
+static void count_clock_out(void *ctx, uint8_t status, uint8_t d1, uint8_t d2)
+{
+    (void)ctx; (void)d1; (void)d2;
+    pulses_out += status == 0xF8u;
+    starts_out += status == 0xFAu;
+}
+
+static void test_clock_out(void)
+{
+    setup_probes();
+    clock_set_bpm(&live.clock, 120.0f);
+    ols_live_set_midi_out(&live, count_clock_out, 0);
+    pulses_out = starts_out = 0;
+    run((uint32_t)SR);
+    CHECK(pulses_out == 0, "CLOCK OUT off: no pulse (%u)", pulses_out);
+    ols_live_command(&live, LIVE_SEND_CLOCK, 1, 0, 0.0f, 0);
+    run((uint32_t)SR);
+    CHECK(pulses_out >= 47 && pulses_out <= 49, "stopped: 48 pulses a second at 120 BPM (%u)", pulses_out);
+    pulses_out = 0;
+    ols_live_play(&live);
+    run((uint32_t)SR);
+    CHECK(starts_out == 1, "START sent once (%u)", starts_out);
+    CHECK(pulses_out >= 47 && pulses_out <= 49, "playing: 48 pulses a second (%u)", pulses_out);
+    ols_live_set_midi_out(&live, 0, 0);
+}
+
 static void test_stutter(void)
 {
     setup_probes();
@@ -1190,6 +1218,7 @@ int main(void)
     test_scenes_morph_override();
     test_project_round_trip();
     test_external_clock();
+    test_clock_out();
     test_stutter();
     test_undo_per_track();
     test_va_split_render();

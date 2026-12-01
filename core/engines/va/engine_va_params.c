@@ -21,8 +21,11 @@ const char *const VA_PARAM_NAMES[VA_P_COUNT] = {
     "PhsRate", "PhsDpth", "PhsMix", "Crush", "VelFilt",
     "L1Sync", "L1Trig", "L2Sync", "L2Trig",
     "M1Src", "M1Dst", "M1Amt", "M2Src", "M2Dst", "M2Amt",
-    "M3Src", "M3Dst", "M3Amt", "M4Src", "M4Dst", "M4Amt"
+    "M3Src", "M3Dst", "M3Amt", "M4Src", "M4Dst", "M4Amt",
+    "DrvMode"
 };
+
+const char *const VA_DRIVE_MODE_NAMES[VA_DRIVE_MODES] = { "TUBE", "HARD", "FOLD" };
 
 /* Waveforms, modes and switches jump; everything else is interpolated. */
 const uint8_t VA_PARAM_KINDS[VA_P_COUNT] = {
@@ -40,6 +43,7 @@ const uint8_t VA_PARAM_KINDS[VA_P_COUNT] = {
     [VA_P_MOD2_SRC] = OLS_PARAM_DISCRETE, [VA_P_MOD2_DST] = OLS_PARAM_DISCRETE,
     [VA_P_MOD3_SRC] = OLS_PARAM_DISCRETE, [VA_P_MOD3_DST] = OLS_PARAM_DISCRETE,
     [VA_P_MOD4_SRC] = OLS_PARAM_DISCRETE, [VA_P_MOD4_DST] = OLS_PARAM_DISCRETE,
+    [VA_P_DRIVE_MODE] = OLS_PARAM_DISCRETE,
 };
 
 /* ---------------------------------------------------------------- performance offsets */
@@ -209,6 +213,7 @@ void engine_va_set_param(void *ctx, uint16_t id, float value)
     case VA_P_FENV_AMT:    e->d.fenv_amount = (value - 0.5f) * 2.0f * 72.0f; break;   /* +/- 6 octaves */
     case VA_P_KEYTRACK:    e->d.keytrack = value; break;
     case VA_P_DRIVE:       update_drive(e, value); break;
+    case VA_P_DRIVE_MODE:  e->d.drive_mode = choice(value, VA_DRIVE_MODES); break;
 
     /* envelopes */
     case VA_P_F_ATTACK: case VA_P_F_DECAY: case VA_P_F_SUSTAIN: case VA_P_F_RELEASE:

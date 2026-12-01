@@ -486,6 +486,20 @@ static void tell_engines_clock(ols_live_t *L)
     }
 }
 
+/* CLOCK OUT with the transport stopped: the pulses go on at the tempo (on the free-running tick), so a drum
+ * machine or a DAW shows the tempo and is ready on START. Playing, sequencer_tick sends them on the beat. */
+static void stopped_clock_out(ols_live_t *L, uint32_t free_before)
+{
+    if (!L->send_clock || L->clock.external || L->clock.running) {
+        return;
+    }
+    for (uint32_t t = free_before + 1u; t != L->clock.free_tick + 1u; t++) {
+        if (t % OLS_TICKS_PER_MIDI_CLOCK == 0u) {
+            live_midi_out(L, 0xF8, 0, 0);
+        }
+    }
+}
+
 void ols_live_render(ols_live_t *L, float *out_l, float *out_r, int n)
 {
     uint32_t offset = 0;
@@ -504,7 +518,9 @@ void ols_live_render(ols_live_t *L, float *out_l, float *out_r, int n)
         tell_engines_clock(L);
         render_tracks(L, out_l + offset, out_r + offset, count);
         render_click(L, out_l + offset, out_r + offset, count);
+        uint32_t free_before = L->clock.free_tick;
         clock_advance(&L->clock, count);
+        stopped_clock_out(L, free_before);
         offset += count;
     }
 

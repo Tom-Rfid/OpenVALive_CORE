@@ -90,7 +90,8 @@ void engine_va_snap(engine_va_t *e)
     s->gain_sub = d->gain_sub;
     s->gain_noise = d->gain_noise;
     s->drive_gain = d->drive_gain;
-    s->drive_comp = 0.6f / dsp_tanh(0.6f * d->drive_gain);
+    s->drive_comp = va_drive_comp(d->drive_mode, d->drive_gain);
+    s->drive_comp_mode = d->drive_mode;
     s->volume = d->volume;
     s->delay_mix = d->delay_mix;
     s->chorus_mix = d->chorus_mix;

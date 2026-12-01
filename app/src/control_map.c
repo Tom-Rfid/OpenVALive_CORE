@@ -60,8 +60,10 @@ static const struct {
 #define SCOPE_ALL 0u                /* ARG_SCOPE: 0 every track, 1..4 one track, 5 the selected one */
 #define SCOPE_SELECTED 5u
 
-#define MAP_MAGIC 0x4F4C4D32u       /* "OLM2" */
+#define MAP_MAGIC 0x4F4C4D33u       /* "OLM3": the DIST page */
+#define MAP_MAGIC_V2 0x4F4C4D32u    /* "OLM2": every slot, 7 pages (no DIST) */
 #define MAP_MAGIC_V1 0x4F4C4D31u    /* "OLM1": USER's knobs and the target's controls only */
+#define V2_PAGES 7u
 #define MAP_V1_SLOTS 10u
 typedef struct {
     uint32_t magic;
@@ -75,8 +77,15 @@ typedef struct {
     uint8_t target[MAP_V1_SLOTS];
     uint8_t arg[MAP_V1_SLOTS];
 } control_map_v1_t;
+typedef struct {
+    uint32_t magic;
+    uint8_t target[MAP_ALL_SLOTS];
+    uint8_t arg[MAP_ALL_SLOTS];
+    uint8_t order[V2_PAGES];
+    uint8_t page_off;
+} control_map_v2_t;
 static const uint8_t PAGE_ORDER_DEFAULT[PAGE_COUNT] = {
-    PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_EQ, PAGE_DRUM
+    PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_EQ, PAGE_DRUM, PAGE_DIST
 };
 
 static control_map_t cmap;
@@ -295,7 +304,7 @@ static uint32_t page_after(uint32_t p)
     }
     for (uint32_t i = 1; i <= PAGE_COUNT; i++) {
         uint32_t q = cmap.order[(at + i) % PAGE_COUNT];
-        if (!((cmap.page_off >> q) & 1u) && (q != PAGE_DRUM || drum_line())) {
+        if (!((cmap.page_off >> q) & 1u) && (q != PAGE_DRUM || drum_line()) && (q != PAGE_DIST || dist_line())) {
             return q;
         }
     }
@@ -355,10 +364,35 @@ static int map_migrate_v1(void)
     return 1;
 }
 
+/* OLM2: everything as it was, DIST added at the end of the pages' order (and shown): FX goes through the other pages
+ * as before */
+static int map_migrate_v2(void)
+{
+    static control_map_v2_t old;
+    int size = plat_store_load(OBJ_MAP, &old, sizeof old);
+    if (size != (int)sizeof old || old.magic != MAP_MAGIC_V2) {
+        return 0;
+    }
+    cmap.magic = MAP_MAGIC;
+    for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {
+        cmap.target[s] = old.target[s];
+        cmap.arg[s] = old.arg[s];
+    }
+    for (uint32_t i = 0; i < V2_PAGES; i++) {
+        cmap.order[i] = old.order[i];
+    }
+    cmap.order[V2_PAGES] = PAGE_DIST;
+    cmap.page_off = (uint8_t)(old.page_off & ~(1u << PAGE_DIST));
+    if (!map_valid((int)sizeof cmap)) {
+        map_defaults();                         /* a broken OLM2: the defaults rather than a guess */
+    }
+    return 1;
+}
+
 static void map_load(void)
 {
     int size = plat_store_load(OBJ_MAP, &cmap, sizeof cmap);
-    if (!map_valid(size) && !map_migrate_v1()) {
+    if (!map_valid(size) && !map_migrate_v2() && !map_migrate_v1()) {
         map_defaults();
     }
     for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {

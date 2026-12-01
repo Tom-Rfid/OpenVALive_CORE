@@ -52,7 +52,16 @@ static void settings_defaults(void)
     set.midi_ch = 0;
     set.live_sound = LIVE_DEFAULT_SOUND;
     set.arp_mode = ARP_OFF;
+    set.spare = 0;
+    set.clock = 0;                              /* CLOCK IN and OUT off */
     conf_defaults();
+}
+
+/* CLOCK IN / CLOCK OUT as saved, before the audio starts (straight into the Live Core) */
+static void apply_clock_settings(void)
+{
+    clock_set_external(&live.clock, (set.clock & CLOCK_IN_BIT) != 0u);
+    live.send_clock = (uint8_t)((set.clock & CLOCK_OUT_BIT) != 0u);
 }
 
 /* The MIDI parser's channel (a byte the audio side reads: one store, no tearing). */
@@ -76,6 +85,9 @@ static int new_valid(void)
     }
     if (set.no_help > 1u) {
         set.no_help = 0;                        /* (padding before: not a reason to drop the settings) */
+    }
+    if (set.clock > (CLOCK_IN_BIT | CLOCK_OUT_BIT)) {
+        set.clock = 0;                          /* (padding before: not a reason to drop the settings) */
     }
     if (set.pad_kit >= DR_KIT_COUNT) {
         set.pad_kit = 0;                        /* (padding before: not a reason to drop the settings) */

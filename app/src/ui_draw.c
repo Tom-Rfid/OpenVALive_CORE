@@ -893,6 +893,17 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
         *shown = (int32_t)(*bar * 100.0f + 0.5f);
         return;
     }
+    if (set.page == PAGE_DIST) {                    /* DIST: MODE DRIVE CRUSH VOLUME */
+        *label = DIST_NAME[k];
+        *bar = dist_value(k);
+        *shown = (int32_t)(*bar * 100.0f + 0.5f);
+        if (DIST_ID[k] == VA_P_DRIVE_MODE) {
+            int32_t mode = (int32_t)(*bar * (float)VA_DRIVE_MODES);
+            mode = mode >= VA_DRIVE_MODES ? VA_DRIVE_MODES - 1 : mode;
+            *text = VA_DRIVE_MODE_NAMES[mode];
+        }
+        return;
+    }
     if (set.page == PAGE_MACRO) {
         *label = MACRO_NAME[k];
         *bar = live.macro[t][k];                /* MOOD: the selected track's */
@@ -944,7 +955,7 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
 
 /* each page its colour, on its knob names, bars and name (bottom right): SOUND the accent, MACRO cyan,
  * LIVE mint (as A), SETUP pink, USER violet. Every bar white on grey, its value centred, bold, black: readable. */
-static const uint16_t PAGE_COLOUR[PAGE_COUNT] = { 0, C_CYAN, C_MINT, C_PINK, C_VIO, C_RED, C_ORANGE };
+static const uint16_t PAGE_COLOUR[PAGE_COUNT] = { 0, C_CYAN, C_MINT, C_PINK, C_VIO, C_RED, C_ORANGE, C_GREEN };
 
 static uint16_t colour_of_page(uint32_t page)
 {

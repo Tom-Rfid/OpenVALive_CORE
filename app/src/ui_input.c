@@ -281,11 +281,46 @@ static void say_undo(const char *what)
     app_say(what, t);
 }
 
+/* The strength of a creative gesture (0..127): the FORCE set with ARP held + K1, or the key's velocity (FORCE VEL) */
+static uint32_t creative_strength(uint32_t k)
+{
+    if (ui.force == FORCE_VEL) {
+        return touch_vel(k);
+    }
+    return ((uint32_t)ui.force * 127u + 50u) / 100u;
+}
+
+/* "FORCE 50%" / "FORCE VEL" */
+static const char *force_text(void)
+{
+    static char t[12];
+    if (ui.force == FORCE_VEL) {
+        return "FORCE VEL";
+    }
+    copy_text(t, "FORCE ", sizeof t);
+    char p[6];
+    int_text(ui.force, p);
+    text_cat(t, p);
+    text_cat(t, "%");
+    return t;
+}
+
+/* ARP held + K1: the FORCE of the creative gestures, VEL then 0 % .. 100 % by 10 % (each detent one step). Kept
+ * until power-off. 0 % undoes CHANCE and RATCHET (every note plays, one hit each). */
+static void force_turn(int32_t turn)
+{
+    int32_t f = ui.force == FORCE_VEL ? -10 : (int32_t)ui.force;
+    f = clamp(f + (turn > 0 ? 10 : -10), -10, 100);
+    ui.force = f < 0 ? FORCE_VEL : (uint8_t)f;
+    app_say("CREATIVE", force_text());
+}
+
 static void arm_key(uint32_t k, int w, uint8_t role)
 {
     ui.key_role[k] = role;
     ui.key_fx[k] = (uint8_t)w;
-    ui.key_note[k] = (uint8_t)touch_vel(k);     /* (the strength of a creative gesture) */
+    ui.key_note[k] = (uint8_t)(role == KEY_ARMED_ARP ? creative_strength(k) : touch_vel(k));   /* (a creative
+                                                 * gesture's strength) */
     ui.arp_vel = ui.key_note[k];
     if (role == KEY_ARMED_ARP) {
         ui.arp_pend = 0;                        /* a new tap replaces the one chosen before */
@@ -304,7 +339,7 @@ static void creative_key(uint32_t k, int w, int armable)
         arm_key(k, w, KEY_ARMED_ARP);
         return;
     }
-    creative_gesture(w, touch_vel(k));
+    creative_gesture(w, creative_strength(k));
 }
 
 static void avol_key(void);
@@ -831,11 +866,15 @@ static void track_key(int w)
     } else if (w == 7) {
         mirror.clock_in = (uint8_t)!mirror.clock_in;
         send_live(LIVE_EXTERNAL_CLOCK, mirror.clock_in, 0, 0.0f, 0);
+        set.clock = (uint8_t)(mirror.clock_in ? set.clock | CLOCK_IN_BIT : set.clock & ~CLOCK_IN_BIT);
+        mark_dirty();                           /* kept by SAVE, like the MIDI IN channel */
         app_say("CLOCK IN", mirror.clock_in ? "MIDI" : "INTERNAL");
     } else if (w == 8) {
         mirror.clock_out = (uint8_t)!mirror.clock_out;
         send_live(LIVE_SEND_CLOCK, mirror.clock_out, 0, 0.0f, 0);
-        app_say("CLOCK OUT", mirror.clock_out ? "ON" : "OFF");
+        set.clock = (uint8_t)(mirror.clock_out ? set.clock | CLOCK_OUT_BIT : set.clock & ~CLOCK_OUT_BIT);
+        mark_dirty();
+        app_say("CLOCK OUT", mirror.clock_out ? "ON (ALWAYS)" : "OFF");
     } else if (w < 15 && ui.on_a) {
         app_say("EUCLID", "SELECT A TRACK");
     } else if (w < 15) {
@@ -1279,6 +1318,7 @@ static void button_pressed(uint32_t b, uint32_t buttons)
         ui.arp_used = 0;
         ui.arp_pend = 0;
         app_say("CREATIVE", ui.on_a ? "HOLD + KEY, TAP: ARP" : "HOLD + KEY");
+        ui.msg_right = force_text();            /* the strength the keys will take (K1 changes it) */
         break;
     case B_GLO:
         app_say("SCENES", "HOLD + KEY");
@@ -1454,6 +1494,12 @@ static void edit_released(void)
 static int drum_line(void)
 {
     return !ui.on_a && live.track[mirror.track].kind == OLS_KIND_DRUM;
+}
+
+/* DIST only on a synth line (the VA) or A */
+static int dist_line(void)
+{
+    return ui.on_a || track_api(mirror.track) == &ENGINE_VA_API;
 }
 
 
@@ -2004,6 +2050,39 @@ static void drum_eq_knob(uint32_t k, int32_t turn)
     say_int(DRUM_EQ_NAME[k], (int32_t)(v * 100.0f + 0.5f), "%");
 }
 
+/* DIST page (a synth line or A, each its own): the drive's MODE (TUBE / HARD / FOLD), DRIVE, CRUSH, VOLUME */
+static const uint16_t DIST_ID[KNOB_COUNT] = { VA_P_DRIVE_MODE, VA_P_DRIVE, VA_P_CRUSH, VA_P_VOLUME };
+static const char *const DIST_NAME[KNOB_COUNT] = { "MODE", "DRIVE", "CRUSH", "VOLUME" };
+
+/* the DIST value of the selected line (A: its own sound) */
+static float dist_value(uint32_t k)
+{
+    return ui.on_a ? engine_va_get_param(&lv, DIST_ID[k]) : ui.shadow[mirror.track][DIST_ID[k]];
+}
+
+static void dist_knob(uint32_t k, int32_t turn)
+{
+    float v;
+    if (DIST_ID[k] == VA_P_DRIVE_MODE) {        /* one detent, the next mode (the middle of its range) */
+        int32_t mode = clamp((int32_t)(dist_value(k) * (float)VA_DRIVE_MODES) + (turn > 0 ? 1 : -1),
+                             0, VA_DRIVE_MODES - 1);
+        v = ((float)mode + 0.5f) / (float)VA_DRIVE_MODES;
+    } else {
+        v = fm_clampf(dist_value(k) + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+    }
+    if (ui.on_a) {
+        send_param(T_LIVE, DIST_ID[k], v);
+    } else {
+        ui.shadow[mirror.track][DIST_ID[k]] = v;
+        send_param(mirror.track, DIST_ID[k], v);
+    }
+    if (DIST_ID[k] == VA_P_DRIVE_MODE) {
+        app_say("DIST MODE", VA_DRIVE_MODE_NAMES[(int32_t)(v * (float)VA_DRIVE_MODES)]);
+    } else {
+        say_int(DIST_NAME[k], (int32_t)(v * 100.0f + 0.5f), "%");
+    }
+}
+
 /* MACRO page: ENERGY, SPACE, TENSION, DENSITY on every track at once. */
 static void macro_knob(uint32_t k, int32_t turn)
 {
@@ -2018,6 +2097,11 @@ static void scan_knobs(void)
     for (uint32_t k = 0; k < KNOB_COUNT; k++) {
         int32_t turn = detents((int)(EN_K1 + k));
         if (turn == 0) {
+            continue;
+        }
+        if (button_held(ui.buttons, B_ARP) && k == 0u) {
+            force_turn(turn);                   /* ARP held + K1: the creative gestures' FORCE */
+            ui.arp_used = 1;                    /* (A's arpeggio stays as it is) */
             continue;
         }
         if (ui.turned_at == 0 || plat_ms() - ui.turned_at > 400u) {
@@ -2050,6 +2134,8 @@ static void scan_knobs(void)
             macro_knob(k, turn);
         } else if (set.page == PAGE_DRUM) {
             drum_eq_knob(k, turn);
+        } else if (set.page == PAGE_DIST) {
+            dist_knob(k, turn);
         } else {
             live_knob(k, turn);
         }
@@ -2372,8 +2458,8 @@ static void input(void)
     scan_track_encoder(buttons);
     scan_tempo_encoder(buttons);
     scan_preset_encoder(buttons);
-    if (set.page == PAGE_DRUM && !drum_line()) {   /* DRUM EQ shown on a synth line or A: back to SOUND */
-        set.page = PAGE_SOUND;
+    if ((set.page == PAGE_DRUM && !drum_line()) || (set.page == PAGE_DIST && !dist_line())) {
+        set.page = PAGE_SOUND;                  /* DRUM EQ on a synth line or A, DIST on a drum line: back to SOUND */
         ui.redraw = 1;
     }
     scan_knobs();

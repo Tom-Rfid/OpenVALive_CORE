@@ -28,7 +28,7 @@
 #define OLS_PATTERN_NOTES 96               /* notes per track pattern */
 #endif
 #ifndef OLS_MAX_PARAMS
-#define OLS_MAX_PARAMS 61                  /* engine parameters kept by scenes and projects (the VA's 61;
+#define OLS_MAX_PARAMS 62                  /* engine parameters kept by scenes and projects (the VA's 62;
                                             * a full live set must still fit two FM-1 flash objects) */
 #endif
 

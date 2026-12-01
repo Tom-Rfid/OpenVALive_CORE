@@ -147,9 +147,10 @@ enum { MSG_PLAIN, MSG_ARMED, MSG_TAKEN, MSG_NOT_TAKEN, MSG_PRESS };   /* press: 
 /* ------------------------------------------------------------ knob pages */
 
 /* SEL cycles the pages of the four encoders K1..K4. */
-enum { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DRUM, PAGE_EQ, PAGE_COUNT };   /* DRUM EQ: drum
-                                                 * lines only; EQ: the master tone (numbers kept: new ones last) */
-static const char *const PAGE_NAME[PAGE_COUNT] = { "SOUND", "MOOD", "LIVE", "SETUP", "USER", "DRUM EQ", "EQ" };
+enum { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DRUM, PAGE_EQ, PAGE_DIST, PAGE_COUNT };   /* DRUM
+                                                 * EQ: drum lines only; EQ: the master tone; DIST: the distortion of
+                                                 * a synth line or A (numbers kept: new ones last) */
+static const char *const PAGE_NAME[PAGE_COUNT] = { "SOUND", "MOOD", "LIVE", "SETUP", "USER", "DRUM EQ", "EQ", "DIST" };
 
 /* MAP CONTROL and OPTION CONTROL (src/control_map.c, after the UI it serves): the mapped pages, the menus */
 static int map_is_open(void);
@@ -258,7 +259,14 @@ typedef struct {
                                                  * "U3 ACID 303"), USER_FROM_NONE unknown */
     uint8_t no_help;                            /* 1: no help pages after the boot screen (HELP AT START OFF); in what
                                                  * was padding, so 0 (help on) in settings saved before it */
+    uint8_t spare;                              /* (kept for QUANT, on the dev-quant branch) */
+    uint8_t clock;                              /* CLOCK IN (CLOCK_IN_BIT) and CLOCK OUT (CLOCK_OUT_BIT), SEL + white
+                                                 * keys 7 / 8; in what was padding, so 0 (both off) before it */
 } settings_t;
+#define FORCE_VEL 0xFFu                         /* ui.force: each gesture as hard as its key is hit */
+#define FORCE_DEFAULT 50u
+#define CLOCK_IN_BIT 1u
+#define CLOCK_OUT_BIT 2u
 typedef char settings_size_kept[(sizeof(settings_t) == 60u) ? 1 : -1];   /* (a field more: a new format) */
 #define USER_FROM_NONE 0xFFu
 
@@ -451,6 +459,8 @@ static struct {
     uint32_t keys_conf;                         /* the keys of the held layer that set things up (shown red / slow) */
     uint8_t arp_vel;                            /* the armed ARP key's strength (its %), shown before it is taken */
     uint8_t arp_pend, arp_pend_w, arp_pend_vel; /* ARP: the last key tapped stays chosen until ARP is let go */
+    uint8_t force;                              /* the creative gestures' strength: 0..100 %, or FORCE_VEL (the key's
+                                                 * velocity); ARP held + K1 sets it */
     uint32_t fx_flash_until;                    /* a perform effect just taken: green on the bottom line until then */
     uint8_t seq_used;                           /* SEQ held for a key or OCT: its release is not a tap */
     uint32_t keys;                              /* keys held at the last scan */

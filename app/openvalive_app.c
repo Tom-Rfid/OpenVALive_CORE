@@ -92,12 +92,14 @@ void app_init(void)
     ui_started = 0;
     settings_load();
     apply_midi_channel();
+    apply_clock_settings();
     live_voice_sound(set.live_sound);             /* audio not running yet: straight in */
 #ifdef APP_CLIPS
     engine_drum_init(&pad_drum);                  /* the pads' drum kit */
     engine_drum_load_kit(&pad_drum, (dr_kit_t)set.pad_kit);
 #endif
     ui.pend_sound = -1;
+    ui.force = FORCE_DEFAULT;                     /* the creative gestures at 50 %, whatever the touch */
     arp_mode = set.arp_mode;
     ui.lv_level = 1.0f;
 }
@@ -302,6 +304,12 @@ int app_expect(const char *what, int *got)
         *got = ols_live_can_undo_track(&live, mirror.track);   /* the selected track's own history */
     } else if (!strcmp(what, "pending")) {
         *got = ui.pend_sound;                   /* a sound waiting for SEL, -1 none */
+    } else if (!strcmp(what, "force")) {
+        *got = ui.force;                        /* the creative gestures' FORCE (ARP + K1): 0..100, 255 = VEL */
+    } else if (!strcmp(what, "clock_in")) {
+        *got = live.clock.external;             /* CLOCK IN (SEL + white key 7): 1 follows the MIDI clock */
+    } else if (!strcmp(what, "clock_out")) {
+        *got = live.send_clock;                 /* CLOCK OUT (SEL + white key 8) */
     } else if (!strcmp(what, "drum_map")) {
         *got = set.drum_map;                    /* DRUM_MAP_ORIGINAL 0, DRUM_MAP_GM 1 */
     } else if (!strcmp(what, "drum_key_d#")) {

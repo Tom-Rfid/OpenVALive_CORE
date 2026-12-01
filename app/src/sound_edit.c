@@ -39,6 +39,7 @@ static int va_choices(uint16_t id, const char *const **names)
     case VA_P_OSC2_COARSE:                     return 49;                   /* -24 .. +24 semitones */
     case VA_P_LFO1_SYNC: case VA_P_LFO2_SYNC: *names = VA_LFO_SYNC_NAMES; return VA_LFO_SYNCS;
     case VA_P_LFO1_TRIG: case VA_P_LFO2_TRIG: *names = VA_LFO_TRIG_NAMES; return VA_TRIG_COUNT;
+    case VA_P_DRIVE_MODE:                      *names = VA_DRIVE_MODE_NAMES; return VA_DRIVE_MODES;
     case VA_P_MOD1_SRC: case VA_P_MOD2_SRC: case VA_P_MOD3_SRC: case VA_P_MOD4_SRC:
         *names = VA_MOD_SRC_NAMES;
         return VA_SRC_COUNT;
