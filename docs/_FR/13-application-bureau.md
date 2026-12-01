@@ -33,7 +33,7 @@ AZERTY.
 | `c` | **CAPTURE** de la phrase qu'on vient de jouer |
 | `x` / `X` | annuler / rétablir |
 | `v` | piste muette |
-| `i` | quantize oui / non |
+| `i` | quantize OFF / 1/16 / AUTO à tour de rôle (la force ne change pas) |
 | `!` | panique |
 | Haut / Bas | octave |
 | Gauche / Droite | son de la piste : 17 synthés, 4 kits de batterie |

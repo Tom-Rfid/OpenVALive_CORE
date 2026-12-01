@@ -167,20 +167,96 @@ static void test_record_and_undo(void)
     CHECK(n->tick == 50 && n->len == 30 && n->note == 67 && n->vel == 110,
           "recorded as played: tick %u len %u", n->tick, n->len);
 
-    live.quantize = 1;
     run(10 * TICK);                            /* now at tick 90 */
     ols_live_note_on(&live, 0, 69, 100);
     run(5 * TICK);
     ols_live_note_off(&live, 0, 69);
-    CHECK(pattern_find(&live.track[0].pat, 96, 69) >= 0, "quantized to the 16th (tick 96)");
-
-    int before = probe[0].on_count;
-    run(10 * TICK);                            /* passes tick 96: must not double the held note */
-    CHECK(probe[0].on_count == before, "a note quantized ahead is not played twice in the take");
+    CHECK(pattern_find(&live.track[0].pat, 90, 69) >= 0, "kept as played while the take runs (tick 90)");
 
     ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
+    /* QUANT AUTO, 60 % by default: the first note 50 -> 48 (the 16th), the take moves by -2: 69 at 88, a third of a
+     * step from 96: left there */
+    CHECK(pattern_find(&live.track[0].pat, 48, 67) >= 0 && pattern_find(&live.track[0].pat, 88, 69) >= 0,
+          "REC off: the take's first note on the 16th, the take moved with it");
     CHECK(ols_live_undo(&live) && live.track[0].pat.count == 0, "undo removes the whole take");
     CHECK(ols_live_redo(&live) && live.track[0].pat.count == 2, "redo brings it back");
+}
+
+/* QUANT: a take recorded by hand, notes placed at given ticks (the loop's own positions), then the take's end */
+static void take_of(const uint16_t *ticks, int n, uint8_t quant, uint8_t force)
+{
+    setup_probes();
+    ols_live_command(&live, LIVE_QUANTIZE, quant, force, 0.0f, 0);
+    ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
+    uint32_t at = 0;
+    for (int i = 0; i < n; i++) {
+        run((ticks[i] - at) * TICK);
+        at = ticks[i];
+        ols_live_note_on(&live, 0, (uint8_t)(40 + i), 100);
+        run(2 * TICK);
+        at += 2;
+        ols_live_note_off(&live, 0, (uint8_t)(40 + i));
+    }
+    ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
+}
+
+static uint32_t tick_of(int i)
+{
+    int k = -1;
+    for (int j = 0; j < (int)live.track[0].pat.count; j++) {
+        k = live.track[0].pat.n[j].note == 40 + i ? j : k;
+    }
+    return k >= 0 ? live.track[0].pat.n[k].tick : 9999u;
+}
+
+static void test_quantize(void)
+{
+    /* late hand: first note 5 ticks late, the others late or early around the 16ths */
+    static const uint16_t hand[] = { 101, 127, 150, 195, 245 };
+    take_of(hand, 5, OLS_QUANT_16, 100);
+    CHECK(tick_of(0) == 96 && tick_of(1) == 120 && tick_of(2) == 144 && tick_of(3) == 192 && tick_of(4) == 240,
+          "force 100 %%: every note on its 16th (%u %u %u %u %u)", tick_of(0), tick_of(1), tick_of(2), tick_of(3), tick_of(4));
+    take_of(hand, 5, OLS_QUANT_16, 60);
+    /* shifted by -5: 96 122 145 190 240; then 60 % of -2 -1 +2 -> -1 -1 +1 */
+    CHECK(tick_of(0) == 96 && tick_of(1) == 121 && tick_of(2) == 144 && tick_of(3) == 191 && tick_of(4) == 240,
+          "force 60 %%: closer, still played (%u %u %u %u %u)", tick_of(0), tick_of(1), tick_of(2), tick_of(3), tick_of(4));
+    take_of(hand, 5, OLS_QUANT_OFF, 60);
+    CHECK(tick_of(0) == 101 && tick_of(4) == 245, "OFF: as played");
+    CHECK(ols_live_undo(&live) && live.track[0].pat.count == 0, "the take and its quantize: one undo step");
+
+    /* 8th triplets (32 ticks apart): far from the 16ths, left alone */
+    static const uint16_t trip[] = { 96, 128, 160, 192 };
+    take_of(trip, 4, OLS_QUANT_AUTO, 100);
+    CHECK(tick_of(1) == 128 && tick_of(2) == 160, "triplets far from the 16th stay (%u %u)", tick_of(1), tick_of(2));
+
+    /* AUTO: a roll in 32nds (12 ticks), a little uneven, after a beat */
+    static const uint16_t roll[] = { 0, 96, 109, 119, 133, 144 };
+    take_of(roll, 6, OLS_QUANT_AUTO, 100);
+    CHECK(tick_of(1) == 96 && tick_of(2) == 108 && tick_of(3) == 120 && tick_of(4) == 132 && tick_of(5) == 144,
+          "AUTO: a roll to the 32nd (%u %u %u %u %u)", tick_of(1), tick_of(2), tick_of(3), tick_of(4), tick_of(5));
+    take_of(roll, 6, OLS_QUANT_16, 100);
+    CHECK(tick_of(2) == 109 && tick_of(4) == 133, "1/16: the roll's in-between hits are too far, left (%u %u)",
+          tick_of(2), tick_of(4));
+
+    /* AUTO: 16th triplets (16 ticks) */
+    static const uint16_t trip16[] = { 0, 192, 209, 223, 240 };
+    take_of(trip16, 5, OLS_QUANT_AUTO, 100);
+    CHECK(tick_of(2) == 208 && tick_of(3) == 224, "AUTO: a fast run of triplets to the 16th triplet (%u %u)",
+          tick_of(2), tick_of(3));
+
+    /* a flam: the grace note moves with its hit */
+    static const uint16_t flam[] = { 0, 94, 98 };
+    take_of(flam, 3, OLS_QUANT_16, 100);
+    CHECK(tick_of(1) == 96 && tick_of(2) == 100, "a flam moves as one (%u %u)", tick_of(1), tick_of(2));
+
+    /* QUANT is the host's setting: a live set opened does not change it */
+    static uint8_t buf[65536];
+    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_OFF, 0, 0.0f, 0);
+    uint32_t size = ols_project_save(&live, buf, sizeof buf);
+    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_16, 30, 0.0f, 0);
+    CHECK(size && ols_project_load(&live, buf, size) && live.quantize == OLS_QUANT_16 && live.quant_force == 30,
+          "a live set leaves QUANT and its force as they are (%u, %u)", live.quantize, live.quant_force);
+    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_AUTO, OLS_QUANT_FORCE, 0.0f, 0);
 }
 
 /* bars added to a loop play it again (no silent hole) */
@@ -1180,6 +1256,7 @@ int main(void)
     test_sample_accurate_notes();
     test_ratchet_chance_mute_swing();
     test_record_and_undo();
+    test_quantize();
     test_capture_stopped();
     test_length_repeats();
     test_punch();

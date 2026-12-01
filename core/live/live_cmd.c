@@ -99,8 +99,11 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         break;
     case LIVE_RECORD_TOGGLE:
         L->recording = (uint8_t)!L->recording;
-        if (L->recording) {
+        if (!L->recording) {
+            live_take_end(L);                   /* its notes to the grid (QUANT) */
+        } else {
             ols_live_undo_push(L, L->current);  /* the whole take is one undo step */
+            live_take_begin(L);
             record_on_muted(L);
             if (!L->clock.running) {
                 ols_live_play(L);
@@ -142,10 +145,12 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
             ols_live_undo_push(L, L->current);  /* the punch is one undo step */
             record_on_muted(L);
             L->recording = 1;
+            live_take_begin(L);
             L->punch = 1;
             L->punch_start = L->clock.tick;
             L->rec_from = 0;
         } else if (!b && L->punch) {
+            live_take_end(L);
             L->recording = 0;
             L->punch = 0;
         }
@@ -209,7 +214,8 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         ols_live_override(L, target, id, v, b);
         break;
     case LIVE_QUANTIZE:
-        L->quantize = (uint8_t)(b != 0);
+        L->quantize = (uint8_t)(b <= OLS_QUANT_AUTO ? b : OLS_QUANT_AUTO);
+        L->quant_force = (uint8_t)(id <= 100u ? id : 100u);
         break;
     case LIVE_EXTERNAL_CLOCK:
         ols_live_stop(L);

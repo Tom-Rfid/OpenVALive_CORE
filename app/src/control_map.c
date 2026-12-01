@@ -6,7 +6,8 @@
  *   - what the four knobs of MACRO, LIVE, EQ and USER do (a target's faders and wheels follow USER's): each slot
  *     has a target (a level, a macro, an effect, a sound knob, the EQ, the tempo, bend, a MIDI CC...) and an option
  *     (which track, which CC). PRESET the target, ALGO the option; moving a control jumps to its row.
- * OPTION CONTROL (HOME + white key 10): the drum keys' map, each D# / G# key's percussion, the keys on screen,
+ * OPTION CONTROL (HOME + white key 10): the drum keys' map, each D# / G# key's percussion, the keys on screen, QUANTIZE
+ *   (OFF, 1/16, AUTO) and QUANT FORCE (0..100 %, by 10: how far a take's notes go to the grid),
  *   and for each line the page a new sound brings (KEEP: none).
  * Both: SELECT the row, EDIT puts the row back to its default, the MENU row (last) goes to the next screen with
  * PRESET or OCT (SOUNDS, MAP CONTROL, OPTION CONTROL in turn), a menu button closes; what changed is kept.
@@ -114,7 +115,7 @@ void app_update_mode(void);
 #else
 #define CONF_UPDATE_ROWS 0
 #endif
-enum { CONF_PLAY_MODE, CONF_DRUM_MAP, CONF_PERC, CONF_KEYS_SCREEN = CONF_PERC + APP_PERC_COUNT, CONF_HELP,
+enum { CONF_PLAY_MODE, CONF_DRUM_MAP, CONF_PERC, CONF_KEYS_SCREEN = CONF_PERC + APP_PERC_COUNT, CONF_HELP, CONF_QUANT, CONF_FORCE,
        CONF_UPDATE, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
        CONF_MENU = CONF_NEW_PAGE + TRACKS + 1, CONF_ROWS };
 /* the menu buttons: one pressed leaves a set-up screen (what it changed is kept) */
@@ -191,7 +192,8 @@ static void conf_name(uint32_t c, char *t)
     } else {
         copy_text(t, c == CONF_PLAY_MODE ? "PLAY MODE" : (c == CONF_DRUM_MAP ? "DRUM KEYS"
                      : (c == CONF_KEYS_SCREEN ? "KEYS ON SCREEN" : (c == CONF_HELP ? "HELP AT START"
-                     : (CONF_UPDATE_ROWS && c == CONF_UPDATE ? "M-FLASHER MODE" : "MENU")))), 16);
+                     : (c == CONF_QUANT ? "QUANTIZE" : (c == CONF_FORCE ? "QUANT FORCE"
+                     : (CONF_UPDATE_ROWS && c == CONF_UPDATE ? "M-FLASHER MODE" : "MENU")))))), 16);
     }
 }
 
@@ -215,6 +217,15 @@ static const char *conf_text(uint32_t c)
     }
     if (CONF_UPDATE_ROWS && c == CONF_UPDATE) {
         return mapui.update_armed && plat_ms() - mapui.update_armed < 3000u ? "TURN AGAIN" : "TURN";
+    }
+    if (c == CONF_QUANT) {
+        return QUANT_TEXT[mirror.quantize % 3u];
+    }
+    if (c == CONF_FORCE) {
+        static char force[8];
+        int_text(mirror.quant_force, force);
+        text_cat(force, " %");
+        return force;
     }
     return c == CONF_KEYS_SCREEN ? (set.keys_screen ? "ON" : "OFF") : "";
 }
@@ -247,6 +258,13 @@ static void conf_turn(uint32_t c, int32_t turn)
         mapui.drawn = 0;
         return;
 #endif
+    } else if (c == CONF_QUANT || c == CONF_FORCE) {
+        if (c == CONF_QUANT) {
+            mirror.quantize = (uint8_t)clamp((int32_t)mirror.quantize + step, OLS_QUANT_OFF, OLS_QUANT_AUTO);
+        } else {
+            mirror.quant_force = (uint8_t)clamp((int32_t)mirror.quant_force + 10 * step, 0, 100);   /* by 10 % */
+        }
+        quant_send();
     } else {
         return;
     }
@@ -270,6 +288,10 @@ static void conf_default(uint32_t c)
         set.keys_screen = APP_KEYS_SCREEN;
     } else if (c == CONF_HELP) {
         set.no_help = 0;                        /* ON */
+    } else if (c == CONF_QUANT || c == CONF_FORCE) {
+        mirror.quantize = OLS_QUANT_AUTO;
+        mirror.quant_force = OLS_QUANT_FORCE;
+        quant_send();
     } else {
         return;
     }
