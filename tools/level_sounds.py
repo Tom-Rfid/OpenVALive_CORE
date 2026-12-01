@@ -52,7 +52,7 @@ def tables(src):
 
 def volume_of(src, table):
     body = re.search(r'static const va_change_t %s\[\] = \{(.*?)\n\};' % table, src, re.S).group(1)
-    m = re.search(r'\{VA_P_VOLUME,\s*([0-9.]+)f\}', body)
+    m = re.search(r'\{VA_P_VOLUME,\s*Q\(([0-9.]+)f\)\}', body)
     return float(m.group(1)) if m else None
 
 
@@ -61,10 +61,10 @@ def set_volume(src, table, v):
     body = m.group(2)
     text = ('%.3f' % v).rstrip('0')
     text = (text + '0' if text.endswith('.') else text) + 'f'
-    if re.search(r'\{VA_P_VOLUME,\s*[0-9.]+f\}', body):
-        body = re.sub(r'\{VA_P_VOLUME,\s*[0-9.]+f\}', '{VA_P_VOLUME, %s}' % text, body)
+    if re.search(r'\{VA_P_VOLUME,\s*Q\([0-9.]+f\)\}', body):
+        body = re.sub(r'\{VA_P_VOLUME,\s*Q\([0-9.]+f\)\}', '{VA_P_VOLUME, Q(%s)}' % text, body)
     else:
-        body = body.rstrip() + ('' if body.rstrip().endswith(',') else ',') + '\n    {VA_P_VOLUME, %s},' % text
+        body = body.rstrip() + ('' if body.rstrip().endswith(',') else ',') + '\n    {VA_P_VOLUME, Q(%s)},' % text
     return src[:m.start(2)] + body + src[m.end(2):]
 
 

@@ -9,6 +9,9 @@
 - Settings **OLSH** (64 bytes: `hidden` for 96 sounds): OLSF (0.1.x) and OLSG (dev-tribal) migrate; the USER sounds
   move past the two new kits (`sound_moved`). **Fixed**: dev-tribal read OLSF's `hidden` as 9 bytes (it is 10): the
   PERC keys, EQ, pages and USER origins came one byte off.
+- **Preset tables on 16 bits** (`Q(v)`, as live sets keep the parameters): 4 bytes a change instead of 8, 5 KB less
+  flash (the 13 sounds had taken the SMK-37's image to 0x52000, past its 0x51000 limit). Not bit-identical: the 33 s
+  demo differs at −50.6 dB from the slow phase drift of detuned oscillators (each value within 1/65535).
 - **tools/levels**: the level classes (sustained, percussive, impulsive, bass, texture, drums), one script each and a
   main one, `measure.c`, `render_demo.c` (a listening file); docs 23 (EN / FR). The sounds set before are not changed:
   the report lists the ones to listen to.
