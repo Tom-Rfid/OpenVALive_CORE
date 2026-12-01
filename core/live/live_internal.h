@@ -62,5 +62,7 @@ void live_xfade_step(ols_live_t *L, uint32_t now);
 /* live_record.c */
 void live_record_note_on(ols_live_t *L, int track, uint8_t note, uint8_t vel);
 void live_record_note_off(ols_live_t *L, int track, uint8_t note);
+void live_take_begin(ols_live_t *L);
+void live_take_end(ols_live_t *L);
 
 #endif /* OLS_LIVE_INTERNAL_H */

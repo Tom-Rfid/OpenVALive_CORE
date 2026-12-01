@@ -135,9 +135,18 @@ static int loop_step(int w, int dir)            /* the loop dir steps from w, -1
 static struct {
     uint8_t track;
     float bpm;
-    uint8_t quantize, clock_in, clock_out;
+    uint8_t quantize, quant_force, clock_in, clock_out;   /* quantize: OLS_QUANT_*, the force 0..100 % */
     int8_t scene_prev, scene_last;               /* the two last recalled scenes: Morph goes between them */
-} mirror = { 0, 120.0f, 0, 0, 0, -1, -1 };
+} mirror = { 0, 120.0f, OLS_QUANT_AUTO, OLS_QUANT_FORCE, 0, 0, -1, -1 };
+
+static const char *const QUANT_TEXT[3] = { "OFF", "1/16", "AUTO" };
+
+/* QUANT: OFF, 1/16, AUTO (the 16th, and rolls to the 32nd or the triplet); the force: how far a take's notes go */
+static void quant_send(void)
+{
+    send_live(LIVE_QUANTIZE, mirror.quantize, mirror.quant_force, 0.0f, 0);
+    app_say("QUANTIZE", QUANT_TEXT[mirror.quantize % 3u]);
+}
 
 static void select_line(int32_t to);           /* (encoders, below) */
 
@@ -825,9 +834,8 @@ static void track_key(int w)
             say_undo("CLEAR");
         }
     } else if (w == 6) {
-        mirror.quantize = (uint8_t)!mirror.quantize;
-        send_live(LIVE_QUANTIZE, mirror.quantize, 0, 0.0f, 0);
-        app_say("QUANTIZE", mirror.quantize ? "1/16" : "OFF");
+        mirror.quantize = (uint8_t)((mirror.quantize + 1u) % 3u);   /* OFF, 1/16, AUTO in turn */
+        quant_send();
     } else if (w == 7) {
         mirror.clock_in = (uint8_t)!mirror.clock_in;
         send_live(LIVE_EXTERNAL_CLOCK, mirror.clock_in, 0, 0.0f, 0);
@@ -1971,9 +1979,8 @@ static void setup_knob(uint32_t k, int32_t turn)
         break;
     }
     case 2:
-        mirror.quantize = step > 0;
-        send_live(LIVE_QUANTIZE, mirror.quantize, 0, 0.0f, 0);
-        app_say("QUANTIZE", mirror.quantize ? "1/16" : "OFF");
+        mirror.quantize = (uint8_t)clamp((int32_t)mirror.quantize + step, OLS_QUANT_OFF, OLS_QUANT_AUTO);
+        quant_send();
         break;
     default: {                                  /* loop length of the selected track, in bars (A has no loop) */
         if (ui.on_a) {

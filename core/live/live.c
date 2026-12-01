@@ -47,6 +47,8 @@ void ols_live_init(ols_live_t *L, const ols_engine_t *engines, int count, float 
     L->duck_gain = 1.0f;
     L->duck_release = dsp_expf(-1.0f / (0.12f * sample_rate));   /* the pump comes back in ~120 ms */
     L->chain_bars = 4;
+    L->quantize = OLS_QUANT_AUTO;
+    L->quant_force = OLS_QUANT_FORCE;
     L->click_coef = dsp_expf(-1.0f / (0.012f * sample_rate));   /* a 12 ms tick */
 }
 
@@ -663,6 +665,9 @@ void ols_live_stop(ols_live_t *L)
     for (int t = 0; t < L->track_count; t++) {
         live_sequencer_notes_off(L, &L->track[t]);
         L->track[t].held_count = 0;
+    }
+    if (L->recording) {
+        live_take_end(L);
     }
     L->recording = 0;
     L->punch = 0;

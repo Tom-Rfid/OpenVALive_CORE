@@ -108,6 +108,7 @@ static void sync_mirror(void)
     mirror.track = live.current;
     mirror.bpm = live.clock.bpm;
     mirror.quantize = live.quantize;
+    mirror.quant_force = live.quant_force;
     mirror.clock_in = live.clock.external;
     mirror.clock_out = live.send_clock;
     ui.metronome = live.metronome;
