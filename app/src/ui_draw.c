@@ -377,7 +377,7 @@ static const struct {
     char name[4];
 } KEY_NAME[] = {
     { NAMES_SEL, 0, 0, "M1" }, { NAMES_SEL, 1, 0, "M2" }, { NAMES_SEL, 2, 0, "M3" }, { NAMES_SEL, 3, 0, "M4" },
-    { NAMES_SEL, 5, 0, "AV" }, { NAMES_SEL, 6, 0, "QNT" }, { NAMES_SEL, 7, 0, "CKI" }, { NAMES_SEL, 8, 0, "CKO" },
+    { NAMES_SEL, 5, 0, "AV" }, { NAMES_SEL, 7, 0, "CKI" }, { NAMES_SEL, 8, 0, "CKO" },
     { NAMES_SEL, 9, NAME_YELLOW, "E3" }, { NAMES_SEL, 10, NAME_YELLOW, "E4" }, { NAMES_SEL, 11, NAME_YELLOW, "E5" },
     { NAMES_SEL, 12, 0, "E6" }, { NAMES_SEL, 13, 0, "E7" }, { NAMES_SEL, 14, 0, "E8" }, { NAMES_SEL, 15, 0, "MID" },
     { NAMES_SEL, NB(0), 0, "MA" }, { NAMES_SEL, NB(2), NAME_BLUE, "LE" }, { NAMES_SEL, NB(3), NAME_RED, "CLR" },

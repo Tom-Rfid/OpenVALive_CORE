@@ -11,7 +11,7 @@ pédale, plus de touches).
 | Bouton de l'app | FM-1 | SMK-37 | Seul | Tenu (couche) |
 |---|---|---|---|---|
 | `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL) | remise à zéro de la ligne (touche 1), carte batterie (6 / 7), molette BEND / PAN (14) |
-| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes (tout de suite), puis A VOL, QUANTIZE, CLOCK, EUCLID, CONTROLLER (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
+| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes (tout de suite), puis A VOL, CLOCK, EUCLID, CONTROLLER (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapé : la boucle se relâche | couche jeu, titre « ∞ DIV / FILTER » : boucles 1–5 validées au relâché (1/32 par OCT+), SLICER (la piste choisie ; OCT- / OCT+ sa longueur) et les autres effets tout de suite, par groupes : temps, filtres, son, coupures |
 | `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative |
 | `B_GLO` | GLO | BT | — | couche scènes : 1–8 LOAD, 9–16 SAVE (roses) ; GLO + SEL : MAP CONTROL ; GLO + PLAY : chaîne |
@@ -60,6 +60,8 @@ pédale, plus de touches).
 | PERC 1–4 (FM-1) / 1–6 (SMK-37) | 10 percussions | ce que joue chaque Ré# / Sol# de la batterie |
 | KEYS ON SCREEN | ON / OFF | le clavier à l'écran quand une couche est tenue |
 | HELP AT START | ON / OFF | après le logo, deux pages d'aide qui alternent toutes les 3 s : KEY COLOURS (bleu, rose, menthe) et IN PLAY (EDIT tapé : FULL LOOP AT END, tenu : PART LIVE LOOP ; REC : LIVE OVERDUB). Les notes les laissent ; SEL (NOTE sur le SMK-37) les coupe pour de bon (HELP AT START OFF, cet appui ne fait rien d'autre) ; tout autre bouton ou un bouton rotatif les ferme (et fait son travail). Un logo coupé avant la fin (une touche, un bouton) les saute ; après trois tours (18 s) elles s'en vont seules |
+| QUANTIZE | OFF / 1/16 / **AUTO** (défaut) | à la fin d'une prise (REC éteint, CAPTURE, STOP), sa première note va sur la double-croche et toute la prise avec elle, puis chaque note fait FORCE % du chemin vers son trait de grille ; une note à un tiers de pas ou plus reste (triolets, notes poussées), un flam bouge d'un bloc. AUTO : les roulements (3 coups ou plus, à moins de 3/4 de double-croche) vont sur la triple-croche ou le triolet de double-croche. Un réglage, pas une commande de live (gardé avec les réglages, pas avec le live set) |
+| QUANT FORCE | 0..100 % par 10, **60 %** (défaut) | jusqu'où va chaque note : 0 % telle que jouée, 100 % sur la grille. 60 % : une note jouée 30 ms en retard finit 12 ms en retard, en place et toujours jouée. EDIT sur l'une des deux lignes : AUTO à 60 % |
 | T1–T4, A NEW SOUND | SAME PAGE / une page | la page de boutons qu'amène un nouveau son |
 
 ## Voyants

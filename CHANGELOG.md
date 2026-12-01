@@ -1,5 +1,18 @@
 # Changelog
 
+# Next (branch dev-quant)
+
+## 1 December 2026 — QUANTIZE AUTO and its force, in OPTION CONTROL
+
+- A take's notes are recalled to the grid when it ends (REC off, the punch let go, STOP, CAPTURE): its first note on
+  the 16th and the whole take moved as much, then each note FORCE % of the way to its grid line (60 % by default);
+  a note a third of a step or more away stays (triplets, pushes), a flam moves as one. While the take runs it plays
+  as played; the take and its recall are one undo step.
+- QUANTIZE: OFF / 1/16 / AUTO (default): AUTO finds rolls (3 hits or more, each closer than 3/4 of a 16th) and draws
+  them to the 32nd or the 16th triplet. The old QUANTIZE (1/16, the whole way, at the key's release) is gone.
+- QUANTIZE and QUANT FORCE (by 10 %) are OPTION CONTROL rows, kept with the settings (a live set leaves them): SETUP's
+  K3 and SEL's 7th white key (QNT) are free. The desktop app's `i` goes OFF / 1/16 / AUTO.
+
 # v0.3.0 — 27 November 2026 (with OpenVALive FM-1 and SMK-37 0.1.0)
 
 ## 26 November 2026 — MOOD per track, FX held aligns the tracks, a sound taken in green; BLEEP +20 %, METAL -10 %

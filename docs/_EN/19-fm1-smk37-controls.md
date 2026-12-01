@@ -10,7 +10,7 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 | App button | FM-1 | SMK-37 | Alone | Held (layer) |
 |---|---|---|---|---|
 | `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order) | line reset (key 1), drum map (keys 6 / 7), wheel BEND / PAN (key 14) |
-| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes (at once), then A VOL, QUANTIZE, CLOCK, EUCLID, CONTROLLER (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
+| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes (at once), then A VOL, CLOCK, EUCLID, CONTROLLER (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapped: a loop lets go | perform layer, title "∞ DIV / FILTER": loops 1–5 valid on release (1/32 by OCT+), SLICER (the selected track; OCT- / OCT+ its length) and the other effects at once, in groups: time, filters, sound, cuts |
 | `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer |
 | `B_GLO` | GLO | BT | — | scenes layer: 1–8 LOAD, 9–16 SAVE (pink); GLO + SEL: MAP CONTROL; GLO + PLAY: chain |
@@ -59,6 +59,8 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 | PERC 1–4 (FM-1) / 1–6 (SMK-37) | 10 percussions | what each drum D# / G# plays |
 | KEYS ON SCREEN | ON / OFF | the screen keyboard while a layer is held |
 | HELP AT START | ON / OFF | after the logo, two help pages in turn every 3 s: KEY COLOURS (blue, pink, mint) and IN PLAY (EDIT tapped: FULL LOOP AT END, held: PART LIVE LOOP; REC: LIVE OVERDUB). Notes leave them up; SEL (NOTE on the SMK-37) turns them off for good (HELP AT START OFF, that press does nothing else); any other button or a knob closes them (and does its job). A logo cut short (a key, a button) skips them; after three rounds (18 s) they go by themselves |
+| QUANTIZE | OFF / 1/16 / **AUTO** (default) | when a take ends (REC off, CAPTURE, STOP), its first note goes on the 16th and the whole take with it, then each note FORCE % of the way to its grid line; a note a third of a step or more away stays (triplets, pushes), a flam moves as one. AUTO: rolls (3 hits or more, closer than 3/4 of a 16th) go to the 32nd or the 16th triplet. A setting, not a live control (kept with the settings, not the live set) |
+| QUANT FORCE | 0..100 % by 10, **60 %** (default) | how far each note goes: 0 % as played, 100 % on the grid. 60 %: a note played 30 ms late ends 12 ms late, in time and still played. EDIT on either row: AUTO at 60 % |
 | T1–T4, A NEW SOUND | SAME PAGE / a page | the knob page a new sound brings |
 
 ## Lights

@@ -52,8 +52,22 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
 ## REC et CAPTURE
 
 - **REC** (overdub) : une note entre dans la boucle quand on relâche la touche, avec sa vraie durée et sa place
-  telle qu'elle a été jouée. Avec **quantize**, elle est calée à la double-croche. Une note calée juste devant la
-  tête de lecture n'est pas jouée deux fois. Une prise entière (REC allumé puis éteint) = un pas d'annulation.
+  telle qu'elle a été jouée ; pendant la prise, on l'entend comme on l'a jouée. Une prise entière (REC allumé puis
+  éteint) = un pas d'annulation.
+- **QUANTIZE** (`L->quantize` : `OLS_QUANT_OFF`, `OLS_QUANT_16`, `OLS_QUANT_AUTO`, par défaut ; `L->quant_force`,
+  0..100 %, 60 par défaut ; `LIVE_QUANTIZE` b = le mode, id = la force) : quand une prise se termine (REC éteint,
+  punch relâché, STOP, CAPTURE), ses notes sont recalées sur la grille, en deux temps :
+  1. la première note de la prise va sur la double-croche la plus proche, et toute la prise bouge d'autant : les
+     écarts entre les notes restent tels qu'ils ont été joués ;
+  2. chaque note fait FORCE % du chemin vers son trait de grille (0 % : telle que jouée, 100 % : sur la grille). Une
+     note à un tiers de pas ou plus (un triolet, une note poussée) reste où elle est ; un flam (deux coups à moins
+     de 5 ticks, 26 ms à 120 BPM) bouge d'un bloc.
+
+  AUTO trouve aussi les roulements : trois coups ou plus, chacun à moins de 3/4 de double-croche du précédent ; leur
+  grille est la triple-croche (1/32) ou le triolet de double-croche, selon leur allure. 1/16 garde la double-croche
+  partout. Les notes de la prise portent une marque (le bit haut de `chance`) jusqu'à la fin : les notes déjà dans
+  la boucle ne bougent jamais. QUANTIZE et sa force appartiennent à l'hôte (OPTION CONTROL sur le FM-1 et le
+  SMK-37) : un live set ne les change pas.
 - **CAPTURE** : les 128 dernières notes sont toujours gardées, qu'on enregistre ou pas, transport lancé ou pas.
   CAPTURE remonte depuis la note la plus récente de la piste sélectionnée et s'arrête à un silence d'une mesure et
   demie, ou à 8 mesures. La longueur est arrondie à 1, 2, 4 ou 8 mesures, puis :
@@ -106,7 +120,7 @@ identités (`rotate +3 −3`, deux `reverse`, `expand` + `contract`).
 
 ## Live sets (projets)
 
-`ols_project_save` écrit « OLSP » version 1 : tempo, swing, quantize, puis pour chaque piste l'état muet, le
+`ols_project_save` écrit « OLSP » version 1 : tempo, swing, quantize (un bit pour les anciennes versions, pas relu), puis pour chaque piste l'état muet, le
 volume, le type de moteur, tous les paramètres et la boucle, puis les scènes, et un CRC-32 à la fin.
 `ols_project_load` vérifie tout avant de changer quoi que ce soit. Un set fait avec moins de paramètres (les 40 de
 la 0.1) charge ce qui correspond. Sur le FM-1, un set occupe deux objets en flash. Sur l'ordinateur, c'est le
