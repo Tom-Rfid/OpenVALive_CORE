@@ -11,7 +11,9 @@ const char *ols_sound_name(int sound)
     if (sound >= OLS_SOUND_FIRST_USER && sound < OLS_SOUND_TOTAL) {
         return USER_NAMES[sound - OLS_SOUND_FIRST_USER];
     }
-    static const char *const DRUM_NAMES[DR_KIT_COUNT] = { "DRUMS 808", "DRUMS 909", "DRUMS TIGHT", "DRUMS LOFI", "DRUMS IRON" };
+    static const char *const DRUM_NAMES[DR_KIT_COUNT] = {
+        "DRUMS 808", "DRUMS 909", "DRUMS TIGHT", "DRUMS LOFI", "DRUMS IRON", "DRUMS 606", "DRUMS PSY",
+    };
     if (sound < 0 || sound >= OLS_SOUND_COUNT) {
         return "?";
     }

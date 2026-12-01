@@ -198,6 +198,20 @@ typedef enum {
     VA_PRESET_BAGPIPE,
     VA_PRESET_DROPS,
     VA_PRESET_TRIBAL,       /* a hand drum: a tom's pitch drop, a slap of noise */
+    /* added 1 Dec 2026 (dev-sons): inspired by the other FM-1 firmwares' colours, never copied */
+    VA_PRESET_PWM_PAD,      /* the Juno pad: two squares whose width breathes */
+    VA_PRESET_SYNTH_BASS,   /* synthwave bass, for octaves in eighths */
+    VA_PRESET_FAT_MONO,     /* a fat mono, Moog-like: two wide saws and a sub */
+    VA_PRESET_FOREST_BASS,  /* psy forest: higher and shorter than PSY BASS, a little FOLD */
+    VA_PRESET_AIRPORT_PAD,  /* ambient: a pad that floats, very long attack and release, a long dark echo */
+    VA_PRESET_BREATH,       /* a breath played in notes: noise and a saw in a moving band-pass */
+    VA_PRESET_OB_BRASS,     /* the American brass stab of the 80s */
+    VA_PRESET_HARP,         /* for arpeggios: a clean pluck that rings */
+    VA_PRESET_GLASS,        /* a bell, approached: a triangle and its +19 semitones */
+    VA_PRESET_DUNGEON,      /* dungeon synth: a dark organ and a low choir, a long echo */
+    VA_PRESET_MUSIC_BOX,    /* the toy, but musical: a high tine */
+    VA_PRESET_ACID_FOLD,    /* a new acid: ACID 303 into the FOLD distortion, wilder the harder you play */
+    VA_PRESET_LIVING_PAD,   /* a pad that moves by itself (2 bars), MOTION ready on the cutoff */
     VA_PRESET_COUNT
 } va_preset_t;
 

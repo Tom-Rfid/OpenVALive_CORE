@@ -134,7 +134,11 @@ static void fav_draw_place(void)
             uint32_t at = fav.row < n ? fav.row : n - 1u;
             int hidden = sound_hidden(list[at]);
             uint16_t fc = fav_colour(fav.family);
-            char pos[4] = { (char)('1' + at), '/', (char)('0' + n), 0 };   /* a family: 9 sounds at most */
+            char pos[8], num[4];                /* "3/9", "10/11": a family has FAMILY_MAX sounds at most */
+            int_text((int32_t)at + 1, pos);
+            text_cat(pos, "/");
+            int_text((int32_t)n, num);
+            text_cat(pos, num);
             cv_text(26, 2, &FONT_XS, pos, fc);         /* under the family names */
             cv_text(FAV_SQUARES, 2, &FONT_XS, sound_name(list[at]), hidden ? C_RED : C_WHITE);   /* the
                                                  * chosen sound, over the squares (it moves with PRESET) */
@@ -161,13 +165,15 @@ static void fav_draw_family(int f, int32_t y, int sel)
     cv_text(6, y + 2, &FONT_XS, ft, lc);
     cv_text(7, y + 2, &FONT_XS, ft, lc);
     cv_text(26, y + 2, &FONT_XS, FAMILY_NAME[f], lc);   /* the family's name stays; the sound's is on top */
+    int32_t step = n > 9u ? 12 : 14;                    /* 10 or 11 sounds: the squares smaller and closer */
+    int32_t size = n > 9u ? 9 : 10;
     for (uint32_t i = 0; i < n; i++) {                  /* a square a sound, the chosen one framed */
-        int32_t x = FAV_SQUARES + (int32_t)i * 14;
+        int32_t x = FAV_SQUARES + (int32_t)i * step;
         int empty = list[i] >= OLS_SOUND_FIRST_USER && !user_sounds[list[i] - OLS_SOUND_FIRST_USER].valid;
         if (sel && i == fav.row) {
-            cv_rect(x - 2, y + 1, 14, 14, C_WHITE);
+            cv_rect(x - 2, y + 1, size + 4, size + 4, C_WHITE);
         }
-        cv_rect(x, y + 3, 10, 10, sound_hidden(list[i]) ? C_RED : (empty ? C_DIM : C_GREEN));
+        cv_rect(x, y + 3, size, size, sound_hidden(list[i]) ? C_RED : (empty ? C_DIM : C_GREEN));
     }
 }
 

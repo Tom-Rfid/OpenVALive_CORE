@@ -43,6 +43,11 @@ const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_SQUELCH] = "SQUELCH", [VA_PRESET_RUBBER] = "RUBBER", [VA_PRESET_BLEEP] = "BLEEP",
     [VA_PRESET_CLICK] = "CLICK", [VA_PRESET_SAX] = "RAVE SAX", [VA_PRESET_LUTE] = "LUTE", [VA_PRESET_FLUTE] = "FLUTE",
     [VA_PRESET_BAGPIPE] = "BAGPIPE", [VA_PRESET_DROPS] = "DROPS", [VA_PRESET_TRIBAL] = "TRIBAL",
+    [VA_PRESET_PWM_PAD] = "PWM PAD", [VA_PRESET_SYNTH_BASS] = "SYNTH BASS", [VA_PRESET_FAT_MONO] = "FAT MONO",
+    [VA_PRESET_FOREST_BASS] = "FOREST BASS", [VA_PRESET_AIRPORT_PAD] = "AIRPORT PAD", [VA_PRESET_BREATH] = "BREATH",
+    [VA_PRESET_OB_BRASS] = "OB BRASS", [VA_PRESET_HARP] = "HARP", [VA_PRESET_GLASS] = "GLASS",
+    [VA_PRESET_DUNGEON] = "DUNGEON", [VA_PRESET_MUSIC_BOX] = "MUSIC BOX", [VA_PRESET_ACID_FOLD] = "ACID FOLD",
+    [VA_PRESET_LIVING_PAD] = "LIVING PAD",
 };
 
 /* Choices are spread over 0..1: these values land in the middle of each one. */
@@ -791,6 +796,130 @@ static const va_change_t TRIBAL[] = {
     {VA_P_DELAY_FB, 0.25f}, {VA_P_DELAY_MIX, 0.12f}, {VA_P_VOLUME, 1.0f},
 };
 
+/* ---------------------------------------------------------------- added 1 Dec 2026 (dev-sons)
+ * Colours the other FM-1 firmwares are liked for (FM-106, OberVave, FMini-1, MYCELIUM, AMB-1, FoMni, GHOULBOX,
+ * Rainbow Mode, X0X), made with this engine, not copied. Their VOLUME comes from tools/levels (the level classes). */
+#define LFO_SYNC(i) (((float)(i) + 0.5f) / (float)VA_LFO_SYNCS)   /* 1 = 4 BARS, 2 = 2 BARS, 3 = 1 BAR ... */
+#define DRIVE_FOLD ((2.0f + 0.5f) / (float)VA_DRIVE_MODES)
+
+/* PWM pad: a square whose width LFO1 sweeps slowly around 50 % (the Juno's PWM) and a saw slightly apart, a soft
+ * attack, both choruses wide: warm and moving, no filter sweep (one square only: a pulse off 50 % carries a slow DC
+ * swing, two would double it and only eat headroom) */
+static const va_change_t PWM_PAD[] = {
+    {VA_P_OSC1_WAVE, WAVE_SQUARE}, {VA_P_OSC2_FINE, 0.58f}, {VA_P_MIX_OSC2, 0.6f},
+    {VA_P_LFO1_RATE, 0.3f}, {VA_P_LFO1_WAVE, LFO_TRIANGLE}, {VA_P_LFO1_PW, 0.4f},
+    {VA_P_CUTOFF, 0.55f}, {VA_P_RESO, 0.1f}, {VA_P_FENV_AMT, 0.55f}, {VA_P_A_ATTACK, 0.5f}, {VA_P_A_SUSTAIN, 0.95f},
+    {VA_P_A_RELEASE, 0.68f}, {VA_P_CHORUS_MODE, CHORUS_BOTH}, {VA_P_CHORUS_MIX, 0.8f}, {VA_P_DELAY_MIX, 0.15f},
+    {VA_P_DELAY_TONE, 0.3f}, {VA_P_VOLUME, 0.506f},
+};
+/* Synth bass: the synthwave bass: a saw and a square an octave down, a sub, a filter that snaps shut, a short body
+ * (octaves in eighths stay clear), chorus I for the 80s shine */
+static const va_change_t SYNTH_BASS[] = {
+    {VA_P_OSC2_WAVE, WAVE_SQUARE}, {VA_P_OSC2_COARSE, SEMITONES(-12)}, {VA_P_MIX_OSC2, 0.45f}, {VA_P_MIX_SUB, 0.45f},
+    {VA_P_CUTOFF, 0.32f}, {VA_P_RESO, 0.3f}, {VA_P_FENV_AMT, 0.76f}, {VA_P_F_DECAY, 0.3f}, {VA_P_F_SUSTAIN, 0.1f},
+    {VA_P_A_ATTACK, 0.0f}, {VA_P_A_DECAY, 0.42f}, {VA_P_A_SUSTAIN, 0.5f}, {VA_P_A_RELEASE, 0.15f},
+    {VA_P_VEL_FILTER, 0.3f}, {VA_P_DRIVE, 0.2f}, {VA_P_CHORUS_MODE, CHORUS_I}, {VA_P_CHORUS_MIX, 0.3f},
+    {VA_P_VOLUME, 0.968f},
+};
+/* Fat mono: the vintage mono: two saws wide apart, a sub, a low filter with a slow bloom, the tube drive, glide
+ * (the 24 dB ladder will make it rounder when the engine has it) */
+static const va_change_t FAT_MONO[] = {
+    {VA_P_MONO, 1.0f}, {VA_P_OSC2_FINE, 0.63f}, {VA_P_MIX_OSC2, 0.85f}, {VA_P_MIX_SUB, 0.6f}, {VA_P_CUTOFF, 0.3f},
+    {VA_P_RESO, 0.35f}, {VA_P_FENV_AMT, 0.7f}, {VA_P_F_DECAY, 0.48f}, {VA_P_F_SUSTAIN, 0.35f}, {VA_P_A_ATTACK, 0.0f},
+    {VA_P_A_SUSTAIN, 0.9f}, {VA_P_A_RELEASE, 0.25f}, {VA_P_GLIDE, 0.25f}, {VA_P_DRIVE, 0.45f}, {VA_P_VOLUME, 0.499f},
+};
+/* Forest bass: psytrance "forest": higher and shorter than PSY BASS (for the rolling 1/16 lines above 145 BPM), a
+ * resonant snap, a little FOLD so each note bites */
+static const va_change_t FOREST_BASS[] = {
+    {VA_P_MONO, 1.0f}, {VA_P_MIX_OSC2, 0.0f}, {VA_P_MIX_SUB, 0.5f}, {VA_P_CUTOFF, 0.4f}, {VA_P_RESO, 0.62f},
+    {VA_P_KEYTRACK, 0.7f}, {VA_P_FENV_AMT, 0.84f}, {VA_P_F_DECAY, 0.25f}, {VA_P_F_SUSTAIN, 0.0f},
+    {VA_P_A_ATTACK, 0.0f}, {VA_P_A_DECAY, 0.5f}, {VA_P_A_SUSTAIN, 0.25f}, {VA_P_A_RELEASE, 0.15f},
+    {VA_P_DRIVE, 0.4f}, {VA_P_DRIVE_MODE, DRIVE_FOLD}, {VA_P_VEL_SENS, 0.4f}, {VA_P_VOLUME, 0.975f},
+};
+/* Airport pad: the ambient pad that floats (after Eno): a triangle and a soft saw, a very slow attack and release,
+ * the filter breathing in about 10 s, both choruses, a long dark echo (a reverb will make it bigger later) */
+static const va_change_t AIRPORT_PAD[] = {
+    {VA_P_OSC1_WAVE, WAVE_TRIANGLE}, {VA_P_OSC2_FINE, 0.58f}, {VA_P_MIX_OSC2, 0.4f}, {VA_P_CUTOFF, 0.42f},
+    {VA_P_RESO, 0.15f}, {VA_P_FENV_AMT, 0.55f}, {VA_P_F_ATTACK, 0.7f}, {VA_P_F_SUSTAIN, 0.6f},
+    {VA_P_LFO2_RATE, 0.08f}, {VA_P_LFO2_WAVE, LFO_TRIANGLE}, {VA_P_LFO2_CUTOFF, 0.3f}, {VA_P_A_ATTACK, 0.75f},
+    {VA_P_A_SUSTAIN, 1.0f}, {VA_P_A_RELEASE, 0.85f}, {VA_P_CHORUS_MODE, CHORUS_BOTH}, {VA_P_CHORUS_MIX, 0.7f},
+    {VA_P_DELAY_TIME, 0.85f}, {VA_P_DELAY_FB, 0.65f}, {VA_P_DELAY_TONE, 0.2f}, {VA_P_DELAY_MIX, 0.45f},
+    {VA_P_VOLUME, 0.636f},
+};
+/* Breath: a breath played in notes: noise and a little saw in a band-pass that follows the key and wanders (a slow
+ * random LFO, and each note a little apart), a soft attack: alive, between WIND and a voice */
+static const va_change_t BREATH[] = {
+    {VA_P_MIX_OSC1, 0.5f}, {VA_P_MIX_OSC2, 0.0f}, {VA_P_MIX_NOISE, 1.0f}, {VA_P_FILTER_MODE, FILTER_BP},
+    {VA_P_CUTOFF, 0.5f}, {VA_P_RESO, 0.45f}, {VA_P_KEYTRACK, 0.8f}, {VA_P_FENV_AMT, 0.55f},
+    {VA_P_LFO2_RATE, 0.12f}, {VA_P_LFO2_WAVE, LFO_SH}, {VA_P_LFO2_CUTOFF, 0.35f},
+    {VA_P_MOD1_SRC, MOD_SRC(VA_SRC_RANDOM)}, {VA_P_MOD1_DST, MOD_DST(VA_DST_CUTOFF)}, {VA_P_MOD1_AMT, 0.58f},
+    {VA_P_A_ATTACK, 0.45f}, {VA_P_A_SUSTAIN, 0.9f}, {VA_P_A_RELEASE, 0.6f}, {VA_P_CHORUS_MODE, CHORUS_BOTH},
+    {VA_P_CHORUS_MIX, 0.6f}, {VA_P_DELAY_MIX, 0.25f}, {VA_P_DELAY_TONE, 0.3f}, {VA_P_VOLUME, 0.918f},
+};
+/* OB brass: the American brass stab of the 80s ("Jump"): wide saws, the filter opening fast then settling, played
+ * as chords, brighter the harder, chorus II */
+static const va_change_t OB_BRASS[] = {
+    {VA_P_OSC2_FINE, 0.6f}, {VA_P_MIX_OSC2, 0.85f}, {VA_P_MIX_SUB, 0.15f}, {VA_P_CUTOFF, 0.38f}, {VA_P_RESO, 0.15f},
+    {VA_P_FENV_AMT, 0.82f}, {VA_P_F_ATTACK, 0.12f}, {VA_P_F_DECAY, 0.5f}, {VA_P_F_SUSTAIN, 0.45f},
+    {VA_P_A_ATTACK, 0.05f}, {VA_P_A_SUSTAIN, 0.85f}, {VA_P_A_RELEASE, 0.35f}, {VA_P_VEL_FILTER, 0.4f},
+    {VA_P_DRIVE, 0.15f}, {VA_P_CHORUS_MODE, CHORUS_II}, {VA_P_CHORUS_MIX, 0.5f}, {VA_P_VOLUME, 0.657f},
+};
+/* Harp: for arpeggios (ARP on A): a triangle and a quiet saw an octave up, a clean strike, a long ring that fades
+ * whatever the key does, brighter the harder, chorus I and a little echo */
+static const va_change_t HARP[] = {
+    {VA_P_OSC1_WAVE, WAVE_TRIANGLE}, {VA_P_OSC2_COARSE, SEMITONES(12)}, {VA_P_MIX_OSC2, 0.2f}, {VA_P_CUTOFF, 0.5f},
+    {VA_P_RESO, 0.1f}, {VA_P_FENV_AMT, 0.7f}, {VA_P_F_DECAY, 0.4f}, {VA_P_F_SUSTAIN, 0.1f}, {VA_P_A_ATTACK, 0.0f},
+    {VA_P_A_DECAY, 0.78f}, {VA_P_A_SUSTAIN, 0.0f}, {VA_P_A_RELEASE, 0.72f}, {VA_P_VEL_FILTER, 0.3f},
+    {VA_P_CHORUS_MIX, 0.3f}, {VA_P_DELAY_MIX, 0.2f}, {VA_P_DELAY_TONE, 0.35f}, {VA_P_VOLUME, 0.793f},
+};
+/* Glass: a bell, approached without FM: a triangle and another a tenth and an octave up (+19 semitones, slightly
+ * off), the filter open, a fast fade and a long tail, chorus and an echo */
+static const va_change_t GLASS[] = {
+    {VA_P_OSC1_WAVE, WAVE_TRIANGLE}, {VA_P_OSC2_WAVE, WAVE_TRIANGLE}, {VA_P_OSC2_COARSE, SEMITONES(19)},
+    {VA_P_OSC2_FINE, 0.53f}, {VA_P_MIX_OSC2, 0.55f}, {VA_P_CUTOFF, 0.8f}, {VA_P_RESO, 0.1f}, {VA_P_FENV_AMT, 0.5f},
+    {VA_P_A_ATTACK, 0.0f}, {VA_P_A_DECAY, 0.72f}, {VA_P_A_SUSTAIN, 0.0f}, {VA_P_A_RELEASE, 0.68f},
+    {VA_P_VEL_SENS, 0.7f}, {VA_P_CHORUS_MIX, 0.4f}, {VA_P_DELAY_FB, 0.4f}, {VA_P_DELAY_MIX, 0.3f},
+    {VA_P_VOLUME, 0.817f},
+};
+/* Dungeon: dungeon synth: a dark organ (a saw and a square an octave down, a sub), a low filter, a slow swell, a slow
+ * phaser and a long dark echo, a breath of vibrato: the cellar of a castle (CATHEDRAL when there is a reverb) */
+static const va_change_t DUNGEON[] = {
+    {VA_P_OSC2_WAVE, WAVE_SQUARE}, {VA_P_OSC2_COARSE, SEMITONES(-12)}, {VA_P_MIX_OSC2, 0.6f}, {VA_P_MIX_SUB, 0.4f},
+    {VA_P_CUTOFF, 0.3f}, {VA_P_RESO, 0.3f}, {VA_P_FENV_AMT, 0.5f}, {VA_P_LFO1_RATE, 0.35f}, {VA_P_LFO1_PITCH, 0.03f},
+    {VA_P_A_ATTACK, 0.5f}, {VA_P_A_SUSTAIN, 1.0f}, {VA_P_A_RELEASE, 0.8f}, {VA_P_CHORUS_MODE, CHORUS_BOTH},
+    {VA_P_CHORUS_MIX, 0.8f}, {VA_P_PHASER_RATE, 0.08f}, {VA_P_PHASER_MIX, 0.3f}, {VA_P_DELAY_TIME, 0.8f},
+    {VA_P_DELAY_FB, 0.6f}, {VA_P_DELAY_TONE, 0.2f}, {VA_P_DELAY_MIX, 0.4f}, {VA_P_VOLUME, 0.873f},
+};
+/* Music box: the toy, but musical: a triangle and a soft one two octaves up, the filter open, a short tine that
+ * fades, a small echo */
+static const va_change_t MUSIC_BOX[] = {
+    {VA_P_OSC1_WAVE, WAVE_TRIANGLE}, {VA_P_OSC2_WAVE, WAVE_TRIANGLE}, {VA_P_OSC2_COARSE, SEMITONES(24)},
+    {VA_P_OSC2_FINE, 0.5f}, {VA_P_MIX_OSC2, 0.25f}, {VA_P_CUTOFF, 0.75f}, {VA_P_RESO, 0.0f}, {VA_P_KEYTRACK, 1.0f},
+    {VA_P_FENV_AMT, 0.5f}, {VA_P_A_ATTACK, 0.0f}, {VA_P_A_DECAY, 0.62f}, {VA_P_A_SUSTAIN, 0.0f},
+    {VA_P_A_RELEASE, 0.55f}, {VA_P_VEL_SENS, 0.6f}, {VA_P_DELAY_TIME, 0.35f}, {VA_P_DELAY_FB, 0.3f},
+    {VA_P_DELAY_MIX, 0.25f}, {VA_P_VOLUME, 0.989f},
+};
+/* Acid fold: a new acid, not a 303 copy: ACID 303's line into the FOLD distortion; the accent (velocity) opens the
+ * filter, which pushes it into more folds: played hard it turns metallic */
+static const va_change_t ACID_FOLD[] = {
+    {VA_P_MONO, 1.0f}, {VA_P_MIX_OSC2, 0.0f}, {VA_P_CUTOFF, 0.3f}, {VA_P_RESO, 0.8f}, {VA_P_FENV_AMT, 0.82f},
+    {VA_P_F_DECAY, 0.32f}, {VA_P_F_SUSTAIN, 0.0f}, {VA_P_A_ATTACK, 0.0f}, {VA_P_A_DECAY, 0.4f},
+    {VA_P_A_SUSTAIN, 0.6f}, {VA_P_A_RELEASE, 0.2f}, {VA_P_DRIVE, 0.55f}, {VA_P_DRIVE_MODE, DRIVE_FOLD},
+    {VA_P_GLIDE, 0.2f}, {VA_P_VEL_SENS, 0.9f}, {VA_P_VEL_FILTER, 0.6f}, {VA_P_VOLUME, 0.725f},
+};
+/* Living pad: a pad that moves by itself: LFO1 locked to 2 bars sweeps the cutoff, each note a little apart
+ * (RANDOM on osc 2), the pulse width breathing; MOD 3 is MOTION -> CUTOFF, ready for a motion lane (ARP + K2) */
+static const va_change_t LIVING_PAD[] = {
+    {VA_P_OSC2_WAVE, WAVE_SQUARE}, {VA_P_OSC2_FINE, 0.6f}, {VA_P_MIX_OSC2, 0.75f}, {VA_P_CUTOFF, 0.42f}, {VA_P_RESO, 0.3f}, {VA_P_FENV_AMT, 0.55f}, {VA_P_LFO1_WAVE, LFO_TRIANGLE},
+    {VA_P_LFO1_SYNC, LFO_SYNC(2)}, {VA_P_LFO2_RATE, 0.2f}, {VA_P_LFO2_WAVE, LFO_TRIANGLE},
+    {VA_P_MOD1_SRC, MOD_SRC(VA_SRC_LFO1)}, {VA_P_MOD1_DST, MOD_DST(VA_DST_CUTOFF)}, {VA_P_MOD1_AMT, 0.62f},
+    {VA_P_MOD2_SRC, MOD_SRC(VA_SRC_RANDOM)}, {VA_P_MOD2_DST, MOD_DST(VA_DST_OSC2)}, {VA_P_MOD2_AMT, 0.505f},
+    {VA_P_MOD3_SRC, MOD_SRC(VA_SRC_MOTION)}, {VA_P_MOD3_DST, MOD_DST(VA_DST_CUTOFF)}, {VA_P_MOD3_AMT, 0.75f},
+    {VA_P_MOD4_SRC, MOD_SRC(VA_SRC_LFO2)}, {VA_P_MOD4_DST, MOD_DST(VA_DST_PW)}, {VA_P_MOD4_AMT, 0.65f},
+    {VA_P_A_ATTACK, 0.5f}, {VA_P_A_SUSTAIN, 0.95f}, {VA_P_A_RELEASE, 0.7f}, {VA_P_CHORUS_MODE, CHORUS_BOTH},
+    {VA_P_CHORUS_MIX, 0.6f}, {VA_P_DELAY_MIX, 0.2f}, {VA_P_DELAY_TONE, 0.3f}, {VA_P_VOLUME, 0.53f},
+};
+
 #define CHANGES(t) { t, (uint8_t)(sizeof t / sizeof t[0]) }
 static const struct {
     const va_change_t *c;
@@ -856,6 +985,19 @@ static const struct {
     [VA_PRESET_BAGPIPE] = CHANGES(BAGPIPE),
     [VA_PRESET_DROPS] = CHANGES(DROPS),
     [VA_PRESET_TRIBAL] = CHANGES(TRIBAL),
+    [VA_PRESET_PWM_PAD] = CHANGES(PWM_PAD),
+    [VA_PRESET_SYNTH_BASS] = CHANGES(SYNTH_BASS),
+    [VA_PRESET_FAT_MONO] = CHANGES(FAT_MONO),
+    [VA_PRESET_FOREST_BASS] = CHANGES(FOREST_BASS),
+    [VA_PRESET_AIRPORT_PAD] = CHANGES(AIRPORT_PAD),
+    [VA_PRESET_BREATH] = CHANGES(BREATH),
+    [VA_PRESET_OB_BRASS] = CHANGES(OB_BRASS),
+    [VA_PRESET_HARP] = CHANGES(HARP),
+    [VA_PRESET_GLASS] = CHANGES(GLASS),
+    [VA_PRESET_DUNGEON] = CHANGES(DUNGEON),
+    [VA_PRESET_MUSIC_BOX] = CHANGES(MUSIC_BOX),
+    [VA_PRESET_ACID_FOLD] = CHANGES(ACID_FOLD),
+    [VA_PRESET_LIVING_PAD] = CHANGES(LIVING_PAD),
 };
 
 void engine_va_load_preset(engine_va_t *e, va_preset_t preset)

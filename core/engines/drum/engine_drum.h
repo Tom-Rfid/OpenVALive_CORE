@@ -59,6 +59,8 @@ typedef enum {
     DR_KIT_TIGHT,         /* short and punchy, for fast patterns */
     DR_KIT_LOFI,          /* dark and driven */
     DR_KIT_IRON,          /* industrial: low, metallic, distorted, long rattling hats */
+    DR_KIT_606,           /* thin and dry: a tight kick, a snappy snare, fine ticking hats (acid's partner) */
+    DR_KIT_PSY,           /* psytrance: a short punchy kick that leaves room for the bass, crisp hats */
     DR_KIT_COUNT
 } dr_kit_t;
 

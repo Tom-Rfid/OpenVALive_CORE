@@ -9,6 +9,10 @@ goes no louder than its peak allows (--headroom, 3 dB under full scale by defaul
 pushed past it only gets harsher) and moves at most 12 dB in a run. VOLUME is squared inside the engine
 (gain = 2 v^2), so a change of d dB multiplies v by 10^(d/40). The output's tanh bends loud sounds: hence the rounds.
 For a new sound: add it, run this, listen.
+
+Since 1 Dec 2026 (dev-sons) the levels are set by class: tools/levels/level_all.py (six classes, each its own
+measure; docs/_EN/23-sound-levels.md). This script stays as the original method (the classes' "percussive" measure
+is this one), to compare.
 """
 import argparse, math, os, re, subprocess, sys
 
