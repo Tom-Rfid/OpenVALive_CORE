@@ -59,6 +59,7 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 | PERC 1–4 (FM-1) / 1–6 (SMK-37) | 10 percussions | what each drum D# / G# plays |
 | KEYS ON SCREEN | ON / OFF | the screen keyboard while a layer is held |
 | HELP AT START | ON / OFF | after the logo, two help pages in turn every 3 s: KEY COLOURS (blue, pink, mint) and IN PLAY (EDIT tapped: FULL LOOP AT END, held: PART LIVE LOOP; REC: LIVE OVERDUB). Notes leave them up; SEL (NOTE on the SMK-37) turns them off for good (HELP AT START OFF, that press does nothing else); any other button or a knob closes them (and does its job). A logo cut short (a key, a button) skips them; after three rounds (18 s) they go by themselves |
+| M-FLASHER MODE (SMK-37) | TURN | the chip's update mode, for M-Flasher (a backup, a restore, a firmware from any computer): PRESET turned once shows "TURN AGAIN", turned again within 3 s the keyboard leaves the instrument ("UPDATE MODE" on the screen) and waits for M-Flasher; switch it off and on to come back. Replaces SEQ + REC at power-on, which stopped the MIDI update |
 | T1–T4, A NEW SOUND | SAME PAGE / a page | the knob page a new sound brings |
 
 ## Lights

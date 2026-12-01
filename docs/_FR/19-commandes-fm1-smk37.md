@@ -60,6 +60,7 @@ pédale, plus de touches).
 | PERC 1–4 (FM-1) / 1–6 (SMK-37) | 10 percussions | ce que joue chaque Ré# / Sol# de la batterie |
 | KEYS ON SCREEN | ON / OFF | le clavier à l'écran quand une couche est tenue |
 | HELP AT START | ON / OFF | après le logo, deux pages d'aide qui alternent toutes les 3 s : KEY COLOURS (bleu, rose, menthe) et IN PLAY (EDIT tapé : FULL LOOP AT END, tenu : PART LIVE LOOP ; REC : LIVE OVERDUB). Les notes les laissent ; SEL (NOTE sur le SMK-37) les coupe pour de bon (HELP AT START OFF, cet appui ne fait rien d'autre) ; tout autre bouton ou un bouton rotatif les ferme (et fait son travail). Un logo coupé avant la fin (une touche, un bouton) les saute ; après trois tours (18 s) elles s'en vont seules |
+| M-FLASHER MODE (SMK-37) | TURN | le mode mise à jour de la puce, pour M-Flasher (une sauvegarde, une restauration, un firmware depuis n'importe quel ordinateur) : PRESET tourné une fois affiche « TURN AGAIN », tourné de nouveau dans les 3 s le clavier quitte l'instrument (« UPDATE MODE » à l'écran) et attend M-Flasher ; l'éteindre et le rallumer pour revenir. Remplace SEQ + REC à l'allumage, qui empêchait la mise à jour par MIDI |
 | T1–T4, A NEW SOUND | SAME PAGE / une page | la page de boutons qu'amène un nouveau son |
 
 ## Voyants
