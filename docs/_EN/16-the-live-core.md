@@ -15,6 +15,7 @@ and in the tests. This page explains how it works and how to use it in your own 
 | `live_record.c` | REC (overdub) and CAPTURE |
 | `live_history.c` | undo / redo, clear, Creative Engine and Euclid on a track |
 | `live_scenes.c` | scenes, Morph, hold overrides, stutter |
+| `live_motion.c` | the motion lanes: a bar of 1/16 values per track, played in time as the engine's MOTION source |
 | `live_cmd.c` | commands from the event queue; the MIDI front door (`ols_live_input`) |
 | `creative.c` | the Creative Engine: pure functions on a pattern |
 | `project.c` | a whole live set as bytes (flash, file), with a CRC |
@@ -37,7 +38,13 @@ Swing moves the off-beat 16ths later, by up to two thirds of a step. Each note c
 (0–100 %, rolled once per pass) and a **ratchet** (2–4 quick hits inside its length).
 
 MIDI clock in (24 pulses per quarter = 4 ticks each) plays smoothly between pulses at the measured tempo, and
-catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus start and stop.
+catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus start and stop; with the transport
+stopped the pulses go on at the tempo (on the free-running counter), so a machine shows the tempo before START.
+
+**Motion lanes** (`live_motion.c`): each track has 16 values (one per 1/16 of a bar, round and round). At each step
+the transport reaches, the value goes to the engine's `motion` (0..1), the VA's MOTION modulation source.
+`LIVE_MOTION_WRITE` (target, v) gives the step playing now the value (the lane starts flat at the first one), heard at
+once; `LIVE_MOTION_CLEAR` switches the lane off and gives the engine 0. Stopped, a lane keeps its last value.
 
 ## Undo per track, loops on the grid
 
@@ -103,8 +110,9 @@ All of them are pure functions (`creative.h`) and are tested for order, range an
 
 ## Live sets (projects)
 
-`ols_project_save` writes "OLSP" version 1: tempo, swing, quantize, then per track the mute, gain, engine kind,
-every parameter and the loop, then the scenes, and a CRC-32 at the end. `ols_project_load` checks everything
+`ols_project_save` writes "OLSP" version 2: tempo, swing, quantize, then per track the mute, gain, engine kind,
+every parameter and the loop, then the scenes, then the motion lanes (per track: on, and its 16 steps if on), and a
+CRC-32 at the end. Version 1 (without the lanes) still loads, every lane off. `ols_project_load` checks everything
 before it changes anything. A set made with fewer parameters (0.1's 40) loads what fits. On the FM-1 a set takes
 two flash objects. On the desktop it is the file `openvalive.set`.
 

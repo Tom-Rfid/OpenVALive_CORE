@@ -9,10 +9,10 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 
 | App button | FM-1 | SMK-37 | Alone | Held (layer) |
 |---|---|---|---|---|
-| `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order) | line reset (key 1), drum map (keys 6 / 7), wheel BEND / PAN (key 14) |
+| `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; the last one, **DIST** in green, on a synth line or A) | line reset (key 1), drum map (keys 6 / 7), wheel BEND / PAN (key 14) |
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes (at once), then A VOL, QUANTIZE, CLOCK, EUCLID, CONTROLLER (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapped: a loop lets go | perform layer, title "∞ DIV / FILTER": loops 1–5 valid on release (1/32 by OCT+), SLICER (the selected track; OCT- / OCT+ its length) and the other effects at once, in groups: time, filters, sound, cuts |
-| `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer |
+| `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys); held + K1: the gestures' **FORCE** (VEL, 0–100 % by 10 %, 50 % at power-on); held + K2, the loop playing: **MOTION REC** (the selected synth track's motion lane); held + 1st black key: **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | scenes layer: 1–8 LOAD, 9–16 SAVE (pink); GLO + SEL: MAP CONTROL; GLO + PLAY: chain |
 | `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (white key 7), SOUNDS (white key 8), LOOP EDIT (4th black key): valid on release (set-up keys blue) |
 | `B_SAVE` | SAVE | PARA | — (alone: nothing) | valid on release: white keys 1–8 LOAD USER 1–8, 9–16 SAVE as USER 1–8, 6th black key, between LOAD 8 and SAVE 1, **SAVE ALL** (the live set; blinks when something is to be saved) |
@@ -50,6 +50,45 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 | drum PERC keys (OPTION CONTROL) | PERC 1–4: G#3 D#4 G#4 D#5 | PERC 1–6: D#3 G#3 D#4 G#4 D#5 G#5 (`APP_PERC_FIRST` / `APP_PERC_COUNT`) |
 | key lights | the keys' LEDs | the screen keyboard (KEYS ON SCREEN), while a layer is held |
 
+## Knob pages (FX, both)
+
+SOUND → MOOD → LIVE → SETUP → USER → EQ → DRUM EQ (drum lines) → **DIST** (synth lines and A), in MAP CONTROL's
+order (each page can be moved or hidden there).
+
+| Page (colour) | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| **DIST** (green) | MODE: TUBE (soft, the drive of every sound before), HARD (hard clip), FOLD (wavefolder) | DRIVE | CRUSH | VOLUME |
+
+Each synth track (and A) keeps its own DIST: they are the sound's parameters (saved with it, in scenes and live sets).
+With DRIVE at 0 the mode changes nothing.
+
+## The creative layer in detail (ARP held, both)
+
+On a track, a white key is taken when ARP is let go first (mint), given up when the key is let go first; on A it acts
+at once. Each gesture is one UNDO step (ENV). The **FORCE** (ARP held + K1; shown at the right of the title) says how
+strong a gesture is: a fixed 0–100 % (50 % at power-on), or VEL (as hard as the key is hit).
+
+| Key | Gesture | What the FORCE does |
+|---|---|---|
+| 1 MUT | MUTATE: some notes move to other pitches of the loop, velocities and steps nudged | how many |
+| 2 HUM | HUMANIZE: small timing and velocity variations | how much |
+| 3 FIL | FILL: notes added in the gaps, louder towards the end | how many |
+| 4 SMP | SIMPLIFY: the weakest notes (quiet, off-beat) go first, the downbeats stay | how many |
+| 5 / 6 RO< RO> | ROTATE: the loop shifted one step left / right | — |
+| 7 REV | REVERSE | — |
+| 8 / 9 T-1 T+1 | TRANSPOSE one semitone down / up | — |
+| 10 EXP / 11 CON | EXPAND (twice as long, twice as slow) / CONTRACT (half) | — |
+| 12 CHA | CHANCE: the off-beat notes get a probability (100 % down to 40 % at full FORCE), the beats always play | how low; **0 %: every note plays again** |
+| 13 RAT | RATCHET: some notes become 2–4 quick hits | how many (up to 40 % of the notes); **0 %: every ratchet removed** |
+| 14 / 15 O- O+ | OCTAVE down / up | — |
+| 1st black MCL | MOTION CLEAR: the selected track's motion lane off | — |
+
+**The motion lane** (ARP held + K2, the loop playing): one value per 1/16 of a bar, round and round. While ARP is
+held, each step the playhead passes takes K2's value: turn K2 during a bar and the movement plays again on every bar.
+It is the sound's **MOTION** modulation source: a sound with no MOTION slot gets one in its first free matrix slot
+(MOTION → CUTOFF, +50 %), so the lane is heard at once; SOUND EDIT changes where it goes (pitch, PW, reso, level...).
+Stopped, K2 records nothing ("PLAY TO RECORD"). The lanes are saved in the live set (SAVE ALL).
+
 ## Settings (OPTION CONTROL, both)
 
 | Row | Values | What |
@@ -60,6 +99,11 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 | KEYS ON SCREEN | ON / OFF | the screen keyboard while a layer is held |
 | HELP AT START | ON / OFF | after the logo, two help pages in turn every 3 s: KEY COLOURS (blue, pink, mint) and IN PLAY (EDIT tapped: FULL LOOP AT END, held: PART LIVE LOOP; REC: LIVE OVERDUB). Notes leave them up; SEL (NOTE on the SMK-37) turns them off for good (HELP AT START OFF, that press does nothing else); any other button or a knob closes them (and does its job). A logo cut short (a key, a button) skips them; after three rounds (18 s) they go by themselves |
 | T1–T4, A NEW SOUND | SAME PAGE / a page | the knob page a new sound brings |
+
+**MIDI clock** (SEL + white keys, valid on release): 8th **CKI** CLOCK IN (follows a MIDI clock: start, continue,
+stop, the tempo measured), 9th **CKO** CLOCK OUT (24 pulses a beat and START / STOP; the pulses go on with the
+transport stopped, so a machine shows the tempo before START). Both are kept by SAVE ALL (they come back at power-on).
+SEL held + PRESET: MIDI IN channel, or CLOCK only (a drum machine leads without playing its notes).
 
 ## Lights
 
@@ -76,7 +120,7 @@ Key names on the screen (3 characters at most, 5x7 pixels, written top to bottom
 | SEL | M1 M2 M3 M4 · — · AV QNT CKI CKO · E3 E4 E5 (yellow) E6 E7 E8 · MID | 1st MA · 3rd LE (blue, violet key) · 4th CLR (red) |
 | SEQ | L1 L2 L4 L8 L16 · SLC (violet) DLY (yellow) · FL- FL+ (orange) · DRV CRU (yellow) · BRK SOL DRM OUT (red) · OFF | — |
 | GLO | SC1–SC8 · SV1–SV8 (yellow) | — |
-| ARP | MUT HUM FIL SMP RO< RO> REV · T-1 (red) T+1 (green) · EXP CON CHA RAT · O- (red) O+ (green) | — |
+| ARP | MUT HUM FIL SMP RO< RO> REV · T-1 (red) T+1 (green) · EXP CON CHA RAT · O- (red) O+ (green) | 1st MCL (red) |
 | HOME | PNC · RST (green) · STP (red) · 7th OPT · 8th SND | 4th LE |
 | FX | RST (red) · 6th ORG · 7th GM · 14th PAN (SMK-37) | — |
 | SAVE | U1–U8 · SU1–SU8 | 6th ALL |

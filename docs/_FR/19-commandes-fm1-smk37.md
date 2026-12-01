@@ -10,10 +10,10 @@ pédale, plus de touches).
 
 | Bouton de l'app | FM-1 | SMK-37 | Seul | Tenu (couche) |
 |---|---|---|---|---|
-| `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL) | remise à zéro de la ligne (touche 1), carte batterie (6 / 7), molette BEND / PAN (14) |
+| `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL ; la dernière, **DIST** en vert, sur une piste synthé ou A) | remise à zéro de la ligne (touche 1), carte batterie (6 / 7), molette BEND / PAN (14) |
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes (tout de suite), puis A VOL, QUANTIZE, CLOCK, EUCLID, CONTROLLER (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapé : la boucle se relâche | couche jeu, titre « ∞ DIV / FILTER » : boucles 1–5 validées au relâché (1/32 par OCT+), SLICER (la piste choisie ; OCT- / OCT+ sa longueur) et les autres effets tout de suite, par groupes : temps, filtres, son, coupures |
-| `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative |
+| `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative (touches blanches) ; tenu + K1 : la **FORCE** des gestes (VEL, 0–100 % par 10 %, 50 % à l'allumage) ; tenu + K2, la boucle en lecture : **MOTION REC** (la piste de mouvement de la piste synthé choisie) ; tenu + 1re touche noire : **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | couche scènes : 1–8 LOAD, 9–16 SAVE (roses) ; GLO + SEL : MAP CONTROL ; GLO + PLAY : chaîne |
 | `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (touche blanche 7), SOUNDS (touche blanche 8), LOOP EDIT (4e touche noire) : validés au relâché |
 | `B_SAVE` | SAVE | PARA | — (seul : rien) | validé au relâché : touches blanches 1–8 LOAD USER 1–8, 9–16 SAVE en USER 1–8, 6e touche noire, entre LOAD 8 et SAVE 1, **SAVE ALL** (le live set ; clignote quand il y a quelque chose à sauver) |
@@ -51,6 +51,47 @@ pédale, plus de touches).
 | touches PERC de batterie (OPTION CONTROL) | PERC 1–4 : Sol#3 Ré#4 Sol#4 Ré#5 | PERC 1–6 : Ré#3 Sol#3 Ré#4 Sol#4 Ré#5 Sol#5 (`APP_PERC_FIRST` / `APP_PERC_COUNT`) |
 | lumières des touches | les LED des touches | le clavier à l'écran (KEYS ON SCREEN), couche tenue |
 
+## Pages des boutons rotatifs (FX, les deux)
+
+SOUND → MOOD → LIVE → SETUP → USER → EQ → DRUM EQ (pistes de batterie) → **DIST** (pistes synthé et A), dans l'ordre
+de MAP CONTROL (chaque page peut y être déplacée ou cachée).
+
+| Page (couleur) | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| **DIST** (vert) | MODE : TUBE (doux, le drive qu'avaient tous les sons), HARD (écrêtage dur), FOLD (wavefolder, repli de l'onde) | DRIVE | CRUSH | VOLUME |
+
+Chaque piste synthé (et A) garde sa propre DIST : ce sont des paramètres du son (gardés avec lui, dans les scènes et
+les live sets). Avec DRIVE à 0, le mode ne change rien.
+
+## La couche créative en détail (ARP tenu, les deux)
+
+Sur une piste, une touche blanche est prise quand ARP est relâché en premier (menthe), abandonnée quand la touche est
+relâchée en premier ; sur A, elle agit tout de suite. Chaque geste est un pas d'UNDO (ENV). La **FORCE** (ARP tenu +
+K1 ; affichée à droite du titre) dit la force d'un geste : fixe de 0 à 100 % (50 % à l'allumage), ou VEL (aussi fort
+que la touche est frappée).
+
+| Touche | Geste | Ce que fait la FORCE |
+|---|---|---|
+| 1 MUT | MUTATE : des notes changent de hauteur (parmi celles de la boucle), vélocités et pas un peu bougés | combien |
+| 2 HUM | HUMANIZE : de petits écarts de temps et de vélocité, comme un musicien | combien |
+| 3 FIL | FILL : des notes ajoutées dans les trous, plus fortes vers la fin | combien |
+| 4 SMP | SIMPLIFY : les notes les plus faibles (douces, à contretemps) partent d'abord, les temps forts restent | combien |
+| 5 / 6 RO< RO> | ROTATE : la boucle décalée d'un pas à gauche / à droite | — |
+| 7 REV | REVERSE : la boucle à l'envers | — |
+| 8 / 9 T-1 T+1 | TRANSPOSE d'un demi-ton vers le bas / le haut | — |
+| 10 EXP / 11 CON | EXPAND (deux fois plus longue, deux fois plus lente) / CONTRACT (la moitié) | — |
+| 12 CHA | CHANCE : les notes à contretemps reçoivent une probabilité (de 100 % à 40 % à pleine FORCE), les temps jouent toujours | jusqu'où ; **0 % : toutes les notes rejouent** |
+| 13 RAT | RATCHET : des notes deviennent 2 à 4 coups rapides | combien (jusqu'à 40 % des notes) ; **0 % : tous les ratchets enlevés** |
+| 14 / 15 O- O+ | OCTAVE vers le bas / le haut | — |
+| 1re noire MCL | MOTION CLEAR : la piste de mouvement de la piste choisie s'arrête | — |
+
+**La piste de mouvement** (ARP tenu + K2, la boucle en lecture) : une valeur par 1/16 de mesure, en boucle. Tant
+qu'ARP est tenu, chaque pas que la tête de lecture passe prend la valeur de K2 : tourne K2 pendant une mesure, le
+mouvement rejoue à chaque mesure. C'est la source de modulation **MOTION** du son : un son sans emplacement MOTION en
+reçoit un dans le premier emplacement libre de sa matrice (MOTION → CUTOFF, +50 %), pour qu'on l'entende tout de
+suite ; SOUND EDIT change ce qu'elle module (hauteur, PW, résonance, niveau…). À l'arrêt, K2 n'enregistre rien
+(« PLAY TO RECORD »). Les pistes de mouvement sont gardées dans le live set (SAVE ALL).
+
 ## Réglages (OPTION CONTROL, les deux)
 
 | Ligne | Valeurs | Rôle |
@@ -61,6 +102,12 @@ pédale, plus de touches).
 | KEYS ON SCREEN | ON / OFF | le clavier à l'écran quand une couche est tenue |
 | HELP AT START | ON / OFF | après le logo, deux pages d'aide qui alternent toutes les 3 s : KEY COLOURS (bleu, rose, menthe) et IN PLAY (EDIT tapé : FULL LOOP AT END, tenu : PART LIVE LOOP ; REC : LIVE OVERDUB). Les notes les laissent ; SEL (NOTE sur le SMK-37) les coupe pour de bon (HELP AT START OFF, cet appui ne fait rien d'autre) ; tout autre bouton ou un bouton rotatif les ferme (et fait son travail). Un logo coupé avant la fin (une touche, un bouton) les saute ; après trois tours (18 s) elles s'en vont seules |
 | T1–T4, A NEW SOUND | SAME PAGE / une page | la page de boutons qu'amène un nouveau son |
+
+**Horloge MIDI** (SEL + touches blanches, validées au relâché) : 8e **CKI** CLOCK IN (suit une horloge MIDI : start,
+continue, stop, le tempo mesuré), 9e **CKO** CLOCK OUT (24 impulsions par temps et START / STOP ; les impulsions
+continuent transport arrêté, pour qu'une machine affiche le tempo avant START). Les deux sont gardés par SAVE ALL
+(ils reviennent à l'allumage). SEL tenu + PRESET : le canal MIDI IN, ou CLOCK only (une boîte à rythmes mène sans
+jouer ses notes).
 
 ## Voyants
 
@@ -78,7 +125,7 @@ Noms des touches à l'écran (3 caractères au plus, 5x7 pixels, écrits de haut
 | SEL | M1 M2 M3 M4 · — · AV QNT CKI CKO · E3 E4 E5 (jaune) E6 E7 E8 · MID | 1re MA · 3e LE (bleu, touche violette) · 4e CLR (rouge) |
 | SEQ | L1 L2 L4 L8 L16 · SLC (violet) DLY (jaune) · FL- FL+ (orange) · DRV CRU (jaune) · BRK SOL DRM OUT (rouge) · OFF | — |
 | GLO | SC1–SC8 · SV1–SV8 (jaune) | — |
-| ARP | MUT HUM FIL SMP RO< RO> REV · T-1 (rouge) T+1 (vert) · EXP CON CHA RAT · O- (rouge) O+ (vert) | — |
+| ARP | MUT HUM FIL SMP RO< RO> REV · T-1 (rouge) T+1 (vert) · EXP CON CHA RAT · O- (rouge) O+ (vert) | 1re MCL (rouge) |
 | HOME | PNC · RST (vert) · STP (rouge) · 7e OPT · 8e SND | 4e LE |
 | FX | RST (rouge) · 6e ORG · 7e GM · 14e PAN (SMK-37) | — |
 | SAVE | U1–U8 · SU1–SU8 | 6e ALL |

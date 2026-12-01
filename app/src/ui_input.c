@@ -2312,7 +2312,7 @@ static uint32_t keys_armable(uint32_t buttons)
         return white_mask(OLS_USER_SOUNDS, 2 * OLS_USER_SOUNDS) | (1u << KEY_SAVE_ALL);
     }
     if (button_held(buttons, B_ARP)) {
-        return ui.on_a ? 0u : white_mask(0, 15) | 1u << BLACK_KEY[0];   /* (the 1st black key: MOTION CLEAR) */
+        return ui.on_a ? 0u : white_mask(0, 15);
     }
     if (button_held(buttons, BTN_PERFORM)) {
         return ui.on_a ? 0u : white_mask(0, 5);   /* the loops (the effects act at once) */
@@ -2426,6 +2426,11 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         }
     } else if (button_held(buttons, B_ARP)) {
         *dim = white_mask(0, 15);
+        if (!ui.on_a) {                         /* MOTION CLEAR (the 1st black key): acts at once; lit (violet) while
+                                                 * the track's motion lane plays */
+            *dim |= 1u << BLACK_KEY[0];
+            *lit |= live.track[mirror.track].motion_on ? 1u << BLACK_KEY[0] : 0u;
+        }
     } else if (!ui.on_a && live.track[mirror.track].kind == OLS_KIND_DRUM) {
         /* a drum track: kicks (C) and open hats (A#) blink every half second, snares (D, E) and the closed hat
          * (F#) lit */

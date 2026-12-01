@@ -9,7 +9,7 @@ which include this repository as a submodule.
 | Item | Where | Verified |
 |---|---|---|
 | DSP: PolyBLEP oscillators, ZDF SVF, ADSR, LFO, delay, chorus, phaser, 3-band master EQ | `core/dsp` | tests: pitch, aliasing, no NaN |
-| VA engine: 4 voices, poly / mono legato, 61 parameters, 43 presets (every one plays and ends: `tests/presets_test.c`), 5 ms smoothing, sample-accurate split render, sleep when silent | `core/engines/va` | tests; V0.1 subset measured on a real FM-1 |
+| VA engine: 4 voices, poly / mono legato, 62 parameters (evo; 61 on dev), 43 presets (every one plays and ends: `tests/presets_test.c`), 5 ms smoothing, sample-accurate split render, sleep when silent | `core/engines/va` | tests; V0.1 subset measured on a real FM-1 |
 | **VA modulation**: 4-slot matrix (9 sources, 11 destinations) at control rate, LFOs free or locked to the tempo (4 bars .. 1/32), RETRIG / ONE | `core/engines/va/engine_va_mod.c` | 170 Live Core checks (bit-identical without modulation, matrix, LFO timing, clock, projects) |
 | DRUM engine (808 family, synthesised), 5 kits, bells and triangles (agogo, mute) | `core/engines/drum` | tests (range, length, brightness) |
 | Sound bank: 48 factory sounds (9 families by character with USER) + 8 user sounds | `core/engines/bank.*` | tests |
@@ -23,11 +23,17 @@ which include this repository as a submodule.
 - Real FM-1, V0.1: ~5 % CPU per voice, 26 % worst case (PAD, 4 notes).
 - The V0.2+ Live Core and the modulation are measured in the device repositories' simulators; not yet on hardware.
 
+### Branch evo (1 December 2026, preview, not released)
+
+DIST page (TUBE / HARD / FOLD), motion lanes (ARP + K2), creative FORCE (ARP + K1), CLOCK IN / OUT kept and the
+clock sent while stopped. Tested on the PC (`tests/run_tests.sh`), in the FM-1 simulator and the SMK-37 host test;
+SMK-37 built by the CI (heap 58188 B, image within 0x51000). **Not yet tried on a keyboard.**
+
 ## Decisions
 
 - Licence **MIT**; nothing GPL here (the SMK-37 repository is the GPL one).
 - Engines are synthesised only (no samples). Performance gestures are named by **role** so they work on every engine.
-- Parameters are stored by number: new ones at the end (`OLS_MAX_PARAMS` 61; a full live set fits two FM-1 objects).
+- Parameters are stored by number: new ones at the end (`OLS_MAX_PARAMS` 62 on evo, 61 on dev; a full live set fits two FM-1 objects).
 - Branches: `dev` by default, `main` for releases.
 
 ## Next steps
