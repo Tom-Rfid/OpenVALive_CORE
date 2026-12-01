@@ -1,6 +1,18 @@
 # Changelog
 
-# Next (branch dev-quant)
+# Next (branch dev-sounds: TRIBAL, QUANTIZE AUTO and sounds.conf together)
+
+## 1 December 2026 — sounds.conf, sound numbers fixed for good
+
+- `sounds.conf`: the sounds by name, family by family: PRESET's order, the families' order, `~` hidden at start, `-`
+  left out of the firmware (its table not compiled), the sounds at start (T1–T4, A, the pads). `tools/sounds_conf.py`
+  checks it and writes `app/src/sound_conf.h` and `core/engines/va/va_built.h`; the tests check they match. A keyboard
+  may bring its own (`APP_SOUND_CONF`, `OLS_VA_BUILT`). Docs: the forking guide's section 3b.
+- Sound numbers fixed for good: synth sounds 0–95, drum kits from 96, USER from 112 (`bank.h`). Settings "OLSH"
+  (`hidden` 15 bytes): the last move of the numbers, from OLSG and every older format. A setting holding a sound left
+  out takes its line's sound at start.
+- OLSF's settings were read with a 9-byte `hidden` (dev-tribal): they are 10 bytes, as OLSG's (fixed).
+
 
 ## 1 December 2026 — QUANTIZE AUTO and its force, in OPTION CONTROL
 
