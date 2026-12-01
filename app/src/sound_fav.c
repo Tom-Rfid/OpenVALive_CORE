@@ -8,8 +8,6 @@
  *   MENU line    PRESET or OCT: MAP CONTROL / OPTIONS               a menu button (HOME FX ARP SEQ GLO SAVE): back,
  *                                                                    what changed kept past a power cycle */
 
-static const char *const FAMILY_NAME[FAMILIES] = { "ACID", "BASS", "DRUMS", "PERC", "LEAD", "KEYS", "SOFT", "FX",
-                                                   "DARK", "USER" };
 #define FAV_MENU_ROW FAMILIES                    /* the line under the families */
 
 static int fav_is_open(void) { return fav.open; }
@@ -18,7 +16,7 @@ static int fav_is_open(void) { return fav.open; }
 static uint32_t fav_list(int f, int32_t *out)
 {
     uint32_t n = 0;
-    for (int32_t pos = 0; pos < OLS_SOUND_TOTAL; pos++) {
+    for (int32_t pos = 0; pos < SOUND_POSITIONS; pos++) {
         int32_t s = sound_at(pos);
         if (sound_family(s) == f) {
             out[n++] = s;
@@ -56,7 +54,7 @@ static void fav_set(int32_t sound, int hide)
 
 static void fav_input(void)
 {
-    int32_t list[OLS_SOUND_TOTAL];
+    int32_t list[SOUND_POSITIONS];
     int on_menu = fav.family == FAV_MENU_ROW;
     uint32_t n = on_menu ? 0u : fav_list(fav.family + 1, list);
     uint32_t buttons = plat_buttons();
@@ -110,7 +108,7 @@ static void fav_input(void)
 
 static uint16_t fav_colour(int f)               /* a family: green all offered, blue some, red none */
 {
-    int32_t list[OLS_SOUND_TOTAL];
+    int32_t list[SOUND_POSITIONS];
     uint32_t n = fav_list(f + 1, list), shown = 0;
     for (uint32_t i = 0; i < n; i++) {
         shown += !sound_hidden(list[i]);
@@ -121,7 +119,7 @@ static uint16_t fav_colour(int f)               /* a family: green all offered, 
 /* under the title: the chosen sound's place, its family's name and ON / HIDDEN (the MENU line: where it goes) */
 static void fav_draw_place(void)
 {
-    int32_t list[OLS_SOUND_TOTAL];
+    int32_t list[SOUND_POSITIONS];
     cv_begin(240, FAV_ROW, C_BLACK);
     if (fav.family == FAV_MENU_ROW) {
         char h[40];
@@ -149,7 +147,7 @@ static void fav_draw_place(void)
 /* one family's line at y in the band being drawn */
 static void fav_draw_family(int f, int32_t y, int sel)
 {
-    int32_t list[OLS_SOUND_TOTAL];
+    int32_t list[SOUND_POSITIONS];
     uint32_t n = fav_list(f + 1, list);
     uint16_t lc = fav_colour(f);
     char ft[3] = "F1";

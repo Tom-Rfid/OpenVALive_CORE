@@ -48,9 +48,28 @@ static uint32_t scope_phase;                    /* decimation counter */
 
 /* ------------------------------------------------------------ names and defaults */
 
-/* a band ready to play: the acid (the first thing heard), bass, lead, drums (sound numbers of bank.h) */
-static const uint8_t DEFAULT_SOUND[TRACKS] = { VA_PRESET_ACID, VA_PRESET_BASS, VA_PRESET_LEAD,
-                                               OLS_SOUND_FIRST_DRUM + DR_KIT_808 };
+/* the sounds: which ones are built, PRESET's order and families, the sounds at start, the ones hidden at start
+ * (SOUND_ORDER, FAMILY_AT, FAMILY_NAME, SOUND_FAMILY, DEFAULT_SOUND, LIVE_DEFAULT_SOUND, PAD_KIT_DEFAULT,
+ * SOUND_HIDDEN_START): written from sounds.conf by tools/sounds_conf.py. A keyboard may bring its own (APP_SOUND_CONF) */
+#ifdef APP_SOUND_CONF
+#include APP_SOUND_CONF
+#else
+#include "sound_conf.h"
+#endif
+
+/* a factory sound this firmware has (sounds.conf: not left out), or a USER slot */
+static int sound_built(int32_t sound)
+{
+    if (sound >= OLS_SOUND_FIRST_USER) {
+        return sound < OLS_SOUND_TOTAL;
+    }
+    for (uint32_t p = 0; p < SOUND_ORDER_N; p++) {
+        if (SOUND_ORDER[p] == sound) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 /* synth voices per track: 11 at most in all, so four busy tracks stay inside the CPU */
 static const uint8_t VOICE_LIMIT[TRACKS] = { 4, 1, 2, 4 };
@@ -63,38 +82,7 @@ static const uint8_t VOICE_LIMIT[TRACKS] = { 4, 1, 2, 4 };
 #define T_LIVE 0xFDu                           /* event target: the live voice */
 #define T_PADS 0xFCu                           /* event target: the pads' drum kit (APP_CLIPS targets) */
 #define LIVE_VOICES 3u
-#define LIVE_DEFAULT_SOUND VA_PRESET_LEAD
 
-/* the order PRESET shows the factory sounds in (their numbers, kept in saves, do not change), nine families by
- * character, the most played first in each: acid, basses, drums, short percussive tones, leads, keys and chords, soft
- * and enveloping ones, effects and transitions, the dark and harsh ones last; the USER sounds follow. */
-static const uint8_t SOUND_ORDER[OLS_SOUND_COUNT] = {
-    VA_PRESET_ACID, VA_PRESET_SQUELCH, VA_PRESET_ACID_SQUARE, VA_PRESET_ACID_DEEP, VA_PRESET_ACID_SCREAM,
-    VA_PRESET_TALK,
-    VA_PRESET_BASS, VA_PRESET_SUB, VA_PRESET_REESE, VA_PRESET_PSY_BASS, VA_PRESET_DEEP_SUB, VA_PRESET_BOOM,
-    VA_PRESET_RUBBER, VA_PRESET_WOBBLE,
-    OLS_SOUND_FIRST_DRUM + DR_KIT_808, OLS_SOUND_FIRST_DRUM + DR_KIT_909, OLS_SOUND_FIRST_DRUM + DR_KIT_TIGHT,
-    OLS_SOUND_FIRST_DRUM + DR_KIT_LOFI, OLS_SOUND_FIRST_DRUM + DR_KIT_IRON,
-    VA_PRESET_PLUCK, VA_PRESET_BLEEP, VA_PRESET_CLICK, VA_PRESET_METAL, VA_PRESET_PLATE, VA_PRESET_BLIP,
-    VA_PRESET_DROPS, VA_PRESET_TRIBAL,
-    VA_PRESET_LEAD, VA_PRESET_GOA_LEAD, VA_PRESET_HOOVER, VA_PRESET_ARP, VA_PRESET_SAX, VA_PRESET_BRASS,
-    VA_PRESET_BAGPIPE, VA_PRESET_INIT,
-    VA_PRESET_STAB, VA_PRESET_DEEP_STAB, VA_PRESET_DUB_CHORD, VA_PRESET_POLY, VA_PRESET_ORGAN, VA_PRESET_VKEYS,
-    VA_PRESET_LUTE,
-    VA_PRESET_PAD, VA_PRESET_STRINGS, VA_PRESET_DEEP_PAD, VA_PRESET_STRINGS70, VA_PRESET_CHOIR, VA_PRESET_SWEEP,
-    VA_PRESET_FLUTE, VA_PRESET_WHALE,
-    VA_PRESET_RISER, VA_PRESET_DOWNLIFTER, VA_PRESET_NOISE, VA_PRESET_ZAP, VA_PRESET_LASER, VA_PRESET_DUB_SIREN,
-    VA_PRESET_SHAKER, VA_PRESET_RAIN, VA_PRESET_THUNDER,
-    VA_PRESET_DRONE, VA_PRESET_RUMBLE, VA_PRESET_WIND, VA_PRESET_HOLD, VA_PRESET_CREAK, VA_PRESET_GRUNGE,
-    VA_PRESET_SCREECH,
-};
-/* the families, by their first place in SOUND_ORDER: F1 acid, F2 bass, F3 drums, F4 perc (short tones: plucks, bleeps,
- * metal, drops, a hand drum), F5 lead (and INIT), F6 keys (stabs, chords, organ, keys), F7 soft (pads, strings, choir), F8 FX
- * (transitions, zaps, weather), F9 dark (drones, rumbles, creaks, the harsh ones); the USER sounds last ("US"). 9 sounds
- * a family at most. OCT- / OCT+ while a sound is chosen jump between them. */
-static const uint8_t FAMILY_AT[] = { 0, 6, 14, 19, 27, 35, 42, 50, 59 };
-#define FAMILIES 10                             /* 9 factory families, then USER */
-typedef char sound_order_complete[(OLS_SOUND_COUNT == 66) ? 1 : -1];   /* a sound added: put it in SOUND_ORDER */
 
 static engine_va_t lv PLAT_POOL;               /* the live voice: a VA engine without delay (the RAM goes to the loops);
                                                 * it renders into the Live Core's chunk buffers, free once it has rendered */
@@ -122,7 +110,7 @@ static struct {
 /* A plays synth sounds: the factory ones and the user sounds (a user sound that holds drums is skipped when chosen) */
 static int live_sound_ok(uint32_t sound)
 {
-    return sound < OLS_SOUND_FIRST_DRUM || (sound >= OLS_SOUND_FIRST_USER && sound < OLS_SOUND_TOTAL);
+    return sound < VA_PRESET_COUNT || (sound >= OLS_SOUND_FIRST_USER && sound < OLS_SOUND_TOTAL);
 }
 
 /* colours: the logo's, for what is selected (violet: a track, mint: A) and the pages */
@@ -216,7 +204,9 @@ static const uint8_t XFADE_BARS[4] = { 0, 1, 2, 4 };      /* a scene change: a c
 
 /* ------------------------------------------------------------ settings */
 
-#define SET_MAGIC 0x4F4C5347u                   /* "OLSG": settings format; any other value loads defaults */
+#define SET_MAGIC 0x4F4C5348u                   /* "OLSH": settings format; any other value loads defaults */
+#define SET_MAGIC_VG 0x4F4C5347u                /* "OLSG": 66 sounds numbered in a row (the drum kits from 61, USER
+                                                 * from 66), `hidden` 10 bytes */
 #define SET_MAGIC_VF 0x4F4C5346u                /* "OLSF": 65 sounds (the drum kits and USER 1 lower, `hidden` 9 bytes) */
 #define SET_MAGIC_VE 0x4F4C5345u                /* "OLSE": 60 sounds (the drum kits and USER 5 lower) */
 #define SET_MAGIC_VD 0x4F4C5344u                /* "OLSD": the same without the USER sounds' origins */
@@ -264,10 +254,29 @@ typedef struct {
                                                  * settings saved before it: AUTO at 60 % */
 } settings_t;
 #define QUANT_SET 0x80u
-typedef char settings_size_kept[(sizeof(settings_t) == 60u) ? 1 : -1];   /* (a field more: a new format) */
+typedef char settings_size_kept[(sizeof(settings_t) == 64u) ? 1 : -1];   /* (a field more: a new format) */
 #define USER_FROM_NONE 0xFFu
 
-/* OLSF's settings: as now, `hidden` for 65 sounds + USER (9 bytes, one less) */
+/* OLSG's settings: as now, `hidden` for 66 sounds + USER (10 bytes); the sounds numbered in a row */
+typedef struct {
+    uint32_t magic;
+    int8_t octave[TRACKS + 1];
+    uint8_t page;
+    uint8_t preset[TRACKS];
+    uint8_t controller, midi_ch, live_sound, arp_mode, drum_map, drum_ds, drum_gs, keys_screen, wheel_pan;
+    uint8_t hidden[10];
+    uint8_t perc[PERC_KEYS];
+    uint8_t eq[EQ_BANDS];
+    uint8_t new_page[TRACKS + 1];
+    uint8_t pad_kit;
+    uint8_t user_from[OLS_USER_SOUNDS];
+    uint8_t no_help;
+    uint8_t quant;
+} settings_vg_t;
+typedef char settings_vg_size[(sizeof(settings_vg_t) == 60u) ? 1 : -1];
+#define VA_SOUNDS_VG 61u                        /* OLSG's synth sounds */
+
+/* OLSF's settings: as OLSG, `hidden` for 65 sounds + USER (9 bytes, one less) */
 typedef struct {
     uint32_t magic;
     int8_t octave[TRACKS + 1];

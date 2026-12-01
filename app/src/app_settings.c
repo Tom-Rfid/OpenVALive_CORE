@@ -23,7 +23,7 @@ static void settings_fill_new(void)
         set.eq[b] = 128u;
     }
     ols_zero(set.new_page, sizeof set.new_page);
-    set.pad_kit = 0;
+    set.pad_kit = PAD_KIT_DEFAULT;
 }
 
 /* QUANTIZE and its force, from the settings (OPTION CONTROL): AUTO at 60 % until set */
@@ -46,7 +46,9 @@ static void conf_defaults(void)
     set.wheel_pan = 0;
     set.no_help = 0;                            /* the help pages at start */
     set.quant = 0;                              /* AUTO at 60 % */
-    ols_zero(set.hidden, sizeof set.hidden);  /* every sound offered */
+    for (uint32_t i = 0; i < sizeof set.hidden; i++) {   /* every sound offered but the ones sounds.conf hides (~) */
+        set.hidden[i] = SOUND_HIDDEN_START[i];
+    }
     settings_fill_new();
 }
 
@@ -82,7 +84,7 @@ static void apply_midi_channel(void)
 static int new_valid(void)
 {
     for (int u = 0; u < OLS_USER_SOUNDS; u++) {
-        if (set.user_from[u] >= OLS_SOUND_COUNT) {
+        if (!ols_sound_exists(set.user_from[u])) {
             set.user_from[u] = USER_FROM_NONE;  /* (not a reason to drop the settings) */
         }
     }
@@ -93,7 +95,7 @@ static int new_valid(void)
         set.quant = 0;                          /* (padding before: AUTO at 60 %) */
     }
     if (set.pad_kit >= DR_KIT_COUNT) {
-        set.pad_kit = 0;                        /* (padding before: not a reason to drop the settings) */
+        set.pad_kit = PAD_KIT_DEFAULT;          /* (padding before: not a reason to drop the settings) */
     }
     for (uint32_t j = 0; j < PERC_KEYS; j++) {
         if (set.perc[j] >= DRUM_PERCS) {
@@ -119,9 +121,12 @@ static int settings_valid(int loaded_size)
         }
     }
     for (int t = 0; t < TRACKS; t++) {
-        if (set.preset[t] >= OLS_SOUND_TOTAL) {
-            return 0;
+        if (!sound_built(set.preset[t])) {
+            set.preset[t] = DEFAULT_SOUND[t];   /* a sound this firmware leaves out (sounds.conf): the line's own */
         }
+    }
+    if (set.live_sound < OLS_SOUND_TOTAL && !sound_built(set.live_sound)) {
+        set.live_sound = LIVE_DEFAULT_SOUND;
     }
     return set.controller <= 1u && set.midi_ch <= MIDI_CH_CLOCK && set.arp_mode < ARP_MODES
            && live_sound_ok(set.live_sound) && set.drum_map <= DRUM_MAP_GM && set.drum_ds < DRUM_PERCS
@@ -132,15 +137,34 @@ static int settings_valid(int loaded_size)
  * after INIT, so those move 7 up (every older format ends here) */
 #define OLD_VA_SOUNDS 17u
 /* the sounds numbered from `first` (the drum kits, the USER sounds) move up past the synth sounds added since */
+/* a sound numbered the old way (every format before OLSH: the synth sounds, then from `first` the drum kits and the USER
+ * sounds in a row) -> its fixed number now (bank.h), or 0xFF */
+static uint32_t sound_old(uint32_t s, uint32_t first)
+{
+    if (s < first) {
+        return s;
+    }
+    s -= first;
+    return s < DR_KIT_COUNT ? OLS_SOUND_FIRST_DRUM + s
+           : (s - DR_KIT_COUNT < OLS_USER_SOUNDS ? OLS_SOUND_FIRST_USER + s - DR_KIT_COUNT : 0xFFu);
+}
+
 static void sounds_from(uint32_t first)
 {
     for (int t = 0; t < TRACKS; t++) {
-        if (set.preset[t] >= first) {
-            set.preset[t] = (uint8_t)(set.preset[t] + (VA_PRESET_COUNT - first));
-        }
+        set.preset[t] = (uint8_t)sound_old(set.preset[t], first);
     }
-    if (set.live_sound >= first && set.live_sound < 0xF0u) {
-        set.live_sound = (uint8_t)(set.live_sound + (VA_PRESET_COUNT - first));
+    if (set.live_sound < 0xF0u) {
+        set.live_sound = (uint8_t)sound_old(set.live_sound, first);
+    }
+}
+
+/* the USER sounds' origins (factory sounds) of a format whose drum kits started at `first` */
+static void origins_from(const uint8_t *old, uint32_t first)
+{
+    for (int u = 0; u < OLS_USER_SOUNDS; u++) {
+        uint32_t f = old ? sound_old(old[u], first) : 0xFFu;
+        set.user_from[u] = f < OLS_SOUND_FIRST_USER ? (uint8_t)f : USER_FROM_NONE;
     }
 }
 static void sounds_v7(void) { sounds_from(OLD_VA_SOUNDS); }
@@ -150,15 +174,50 @@ static void hidden_from(const uint8_t *old, uint32_t old_bytes, uint32_t first)
 {
     ols_zero(set.hidden, sizeof set.hidden);
     for (uint32_t s = 0; s < 8u * old_bytes; s++) {
-        uint32_t now = s < first ? s : s + (VA_PRESET_COUNT - first);
+        uint32_t now = sound_old(s, first);
         if (((old[s >> 3] >> (s & 7u)) & 1u) && now < OLS_SOUND_TOTAL) {
             set.hidden[now >> 3] = (uint8_t)(set.hidden[now >> 3] | (1u << (now & 7u)));
         }
     }
 }
 
-/* OLSF: 65 sounds (TRIBAL came after): `hidden` one byte shorter, the drum kits and USER sounds one lower */
 static uint8_t origins_migrated;                /* a migration set the USER sounds' origins itself */
+
+/* OLSG: the last format with the sounds numbered in a row (61 synth sounds, the drum kits from 61, USER from 66): the
+ * same fields, `hidden` 10 bytes; every sound to its fixed number (bank.h), for good */
+static int settings_migrate_vg(void)
+{
+    static settings_vg_t old;
+    ols_zero(&old, sizeof old);
+    int size = plat_store_load(OBJ_SETTINGS, &old, sizeof old);
+    if (size != (int)sizeof old || old.magic != SET_MAGIC_VG) {
+        return 0;
+    }
+    ols_zero(&set, sizeof set);
+    for (uint32_t i = 0; i < sizeof(settings_v9_t); i++) {  /* the same up to `hidden` */
+        ((uint8_t *)&set)[i] = ((const uint8_t *)&old)[i];
+    }
+    hidden_from(old.hidden, sizeof old.hidden, VA_SOUNDS_VG);
+    for (uint32_t j = 0; j < PERC_KEYS; j++) {
+        set.perc[j] = old.perc[j];
+    }
+    for (uint32_t b = 0; b < EQ_BANDS; b++) {
+        set.eq[b] = old.eq[b];
+    }
+    for (int l = 0; l <= TRACKS; l++) {
+        set.new_page[l] = old.new_page[l];
+    }
+    set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : PAD_KIT_DEFAULT;
+    origins_from(old.user_from, VA_SOUNDS_VG);
+    set.no_help = old.no_help;
+    set.quant = old.quant;
+    set.magic = SET_MAGIC;
+    sounds_from(VA_SOUNDS_VG);
+    origins_migrated = 1;
+    return settings_valid((int)sizeof set);
+}
+
+/* OLSF: 65 sounds (TRIBAL came after): `hidden` one byte shorter */
 
 static int settings_migrate_vf(void)
 {
@@ -183,11 +242,7 @@ static int settings_migrate_vf(void)
         set.new_page[l] = old.new_page[l];
     }
     set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : 0u;
-    for (int u = 0; u < OLS_USER_SOUNDS; u++) {   /* the origins: a drum kit moves up with the others */
-        uint8_t f = old.user_from[u];
-        set.user_from[u] = f < VA_SOUNDS_VF ? f : (f < VA_SOUNDS_VF + DR_KIT_COUNT
-                                                    ? (uint8_t)(f + (VA_PRESET_COUNT - VA_SOUNDS_VF)) : USER_FROM_NONE);
-    }
+    origins_from(old.user_from, VA_SOUNDS_VF);
     set.no_help = old.no_help;
     set.magic = SET_MAGIC;
     sounds_from(VA_SOUNDS_VF);
@@ -221,11 +276,7 @@ static int settings_migrate_ve(void)
         set.new_page[l] = old.new_page[l];
     }
     set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : 0u;
-    for (int u = 0; u < OLS_USER_SOUNDS; u++) {   /* the origins: a drum kit moves up with the others */
-        uint8_t f = ve ? old.user_from[u] : USER_FROM_NONE;
-        set.user_from[u] = f < VA_SOUNDS_VE ? f : (f < VA_SOUNDS_VE + DR_KIT_COUNT
-                                                    ? (uint8_t)(f + (VA_PRESET_COUNT - VA_SOUNDS_VE)) : USER_FROM_NONE);
-    }
+    origins_from(ve ? old.user_from : 0, VA_SOUNDS_VE);
     set.magic = SET_MAGIC;
     sounds_from(VA_SOUNDS_VE);
     origins_migrated = 1;
@@ -590,7 +641,7 @@ static void settings_load(void)
 {
     int size = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
     int as_stored = settings_valid(size);       /* (migrated or new: the next SAVE writes them) */
-    if (!as_stored && !settings_migrate_vf() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
+    if (!as_stored && !settings_migrate_vg() && !settings_migrate_vf() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
         && !settings_migrate_v3() && !settings_migrate_v2() && !settings_migrate_v1()) {
         settings_defaults();
     }

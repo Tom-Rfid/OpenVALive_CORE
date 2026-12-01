@@ -28,6 +28,14 @@ for f in $CORE core/api/ols_synth.c; do
 done
 if [ $STRICT_OK = 1 ]; then pass "core: strict build (-Werror -Wdouble-promotion)"; else fail "core: strict build"; fi
 
+# 1a. sounds.conf: the headers made from it are up to date, and the tool stops on a mistake in it
+if python3 tests/sounds_conf_test.py >$B/sounds_conf.log 2>&1; then
+    pass "sounds.conf: $(grep -c ' ok$' $B/sounds_conf.log) checks"
+else
+    cat $B/sounds_conf.log
+    fail "sounds.conf"
+fi
+
 # 1b. Live Core: clock, sequencer timing to the sample, record, capture, undo, Creative Engine,
 #     scenes, morph, project files, MIDI clock in, stutter
 if $CC -std=c99 -O2 -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -o $B/live_test tests/live_test.c $CORE -lm \
