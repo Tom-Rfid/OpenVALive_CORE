@@ -1,5 +1,18 @@
 # Changelog
 
+## 1 December 2026 — branch dev-sons (on dev-tribal, with evo): 13 sounds, 2 kits, the level classes
+
+- **Sounds** (inspired by the other FM-1 firmwares, made with this engine): PWM PAD, SYNTH BASS, FAT MONO, FOREST BASS,
+  AIRPORT PAD, BREATH, OB BRASS, HARP, GLASS, DUNGEON, MUSIC BOX, ACID FOLD (DIST FOLD), LIVING PAD (MOTION ready);
+  kits **DRUMS 606** and **DRUMS PSY**. 81 factory sounds, the families re-sorted (up to 11 a family, WHALE to DARK).
+- SOUNDS screen: 10 or 11 squares fit (smaller), the place in two digits ("10/11").
+- Settings **OLSH** (64 bytes: `hidden` for 96 sounds): OLSF (0.1.x) and OLSG (dev-tribal) migrate; the USER sounds
+  move past the two new kits (`sound_moved`). **Fixed**: dev-tribal read OLSF's `hidden` as 9 bytes (it is 10): the
+  PERC keys, EQ, pages and USER origins came one byte off.
+- **tools/levels**: the level classes (sustained, percussive, impulsive, bass, texture, drums), one script each and a
+  main one, `measure.c`, `render_demo.c` (a listening file); docs 23 (EN / FR). The sounds set before are not changed:
+  the report lists the ones to listen to.
+
 ## 1 December 2026 — branch evo: DIST page, motion lanes, creative FORCE, MIDI clock kept (preview, not released)
 
 - **DIST** page (green, the last in FX's turn; synth lines and A, each its own): MODE TUBE / HARD / FOLD, DRIVE, CRUSH,
