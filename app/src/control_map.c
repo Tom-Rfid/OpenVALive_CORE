@@ -204,7 +204,7 @@ static const char *conf_text(uint32_t c)
     if (c == CONF_HELP) {
         return set.no_help ? "OFF" : "ON";
     }
-    if (c == CONF_QUANT) {                      /* the Live Core's (kept with the live set) */
+    if (c == CONF_QUANT) {
         return QUANT_TEXT[mirror.quantize % 3u];
     }
     if (c == CONF_FORCE) {
@@ -234,15 +234,13 @@ static void conf_turn(uint32_t c, int32_t turn)
         set.keys_screen = (uint8_t)!set.keys_screen;
     } else if (c == CONF_HELP) {
         set.no_help = (uint8_t)!set.no_help;
-    } else if (c == CONF_QUANT || c == CONF_FORCE) {   /* the live set's, not the settings' */
+    } else if (c == CONF_QUANT || c == CONF_FORCE) {
         if (c == CONF_QUANT) {
             mirror.quantize = (uint8_t)clamp((int32_t)mirror.quantize + step, OLS_QUANT_OFF, OLS_QUANT_AUTO);
         } else {
             mirror.quant_force = (uint8_t)clamp((int32_t)mirror.quant_force + 10 * step, 0, 100);   /* by 10 % */
         }
         quant_send();
-        mark_dirty();
-        return;
     } else {
         return;
     }
@@ -270,8 +268,6 @@ static void conf_default(uint32_t c)
         mirror.quantize = OLS_QUANT_AUTO;
         mirror.quant_force = OLS_QUANT_FORCE;
         quant_send();
-        mark_dirty();
-        return;
     } else {
         return;
     }

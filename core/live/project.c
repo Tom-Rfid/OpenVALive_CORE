@@ -110,15 +110,14 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
     put8(&w, 'P');
     put8(&w, PROJECT_VERSION);
     put8(&w, L->track_count);
-    put8(&w, L->quantize == OLS_QUANT_16 ? 1u : 0u);   /* bit 0: 1/16 (all a set before AUTO knew) */
+    put8(&w, L->quantize != OLS_QUANT_OFF ? 1u : 0u);   /* bit 0: quantize (for older readers; not read back) */
     put8(&w, L->current);
     put16(&w, (uint32_t)bpm10);
     put8(&w, (uint32_t)(L->swing * 255.0f + 0.5f));
     put8(&w, L->scene_current);
     put8(&w, L->xfade_bars);
     put8(&w, L->metronome);
-    put8(&w, 0x80u | L->quant_force);           /* (was reserved: 0) the force, top bit set */
-    put8(&w, 1u + L->quantize);                 /* (was reserved: 0) the QUANT, 1 + OLS_QUANT_* */
+    put16(&w, 0);                               /* reserved */
 
     for (int t = 0; t < L->track_count; t++) {
         write_track(&w, &L->track[t]);
@@ -189,18 +188,13 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
     uint32_t scene_current = get8(&r);
     uint32_t xfade = get8(&r);
     uint32_t metronome = get8(&r);
-    uint32_t force = get8(&r), quant = get8(&r);   /* 0, 0: a set saved before QUANT AUTO and the force */
+    r.pos += 2;
     if (tracks > OLS_TRACKS || bpm10 < 200u || bpm10 > 3000u) {
         return 0;
     }
     if (L != 0) {
         clock_set_bpm(&L->clock, (float)bpm10 * 0.1f);
-        if (quant >= 1u && quant <= 1u + OLS_QUANT_AUTO) {
-            L->quantize = (uint8_t)(quant - 1u);
-        } else {
-            L->quantize = (flags & 1u) ? OLS_QUANT_16 : OLS_QUANT_AUTO;   /* an older set: OFF was the default then */
-        }
-        L->quant_force = (force & 0x80u) && (force & 0x7Fu) <= 100u ? (uint8_t)(force & 0x7Fu) : OLS_QUANT_FORCE;
+        (void)flags;                            /* (bit 0: QUANTIZE once; now the host's setting, kept by it) */
         L->swing = (float)swing * (1.0f / 255.0f);
         L->current = (uint8_t)(current < L->track_count ? current : 0u);
         L->scene_current = (uint8_t)(scene_current < OLS_SCENES ? scene_current : 0u);

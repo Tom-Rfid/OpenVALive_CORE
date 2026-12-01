@@ -870,8 +870,8 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
             *text = XFADE_TEXT[ui.xfade & 3u];
             break;
         case 2:
-            *bar = (float)live.quantize * 0.5f;
-            *text = QUANT_TEXT[live.quantize % 3u];
+            *bar = 0.0f;                        /* (free: QUANT is in OPTION CONTROL) */
+            *text = "";
             break;
         default:
             *bar = (float)live.track[t].pat.length / (float)OLS_MAX_TICKS;

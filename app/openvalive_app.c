@@ -92,6 +92,8 @@ void app_init(void)
     ui_started = 0;
     settings_load();
     apply_midi_channel();
+    live.quantize = quant_mode();                 /* (OPTION CONTROL's, kept with the settings) */
+    live.quant_force = quant_force();
     live_voice_sound(set.live_sound);             /* audio not running yet: straight in */
 #ifdef APP_CLIPS
     engine_drum_init(&pad_drum);                  /* the pads' drum kit */

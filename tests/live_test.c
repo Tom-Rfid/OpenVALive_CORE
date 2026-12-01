@@ -249,21 +249,13 @@ static void test_quantize(void)
     take_of(flam, 3, OLS_QUANT_16, 100);
     CHECK(tick_of(1) == 96 && tick_of(2) == 100, "a flam moves as one (%u %u)", tick_of(1), tick_of(2));
 
-    /* the QUANT and the force go with the live set */
+    /* QUANT is the host's setting: a live set opened does not change it */
     static uint8_t buf[65536];
-    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_16, 30, 0.0f, 0);
+    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_OFF, 0, 0.0f, 0);
     uint32_t size = ols_project_save(&live, buf, sizeof buf);
-    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_AUTO, 60, 0.0f, 0);
+    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_16, 30, 0.0f, 0);
     CHECK(size && ols_project_load(&live, buf, size) && live.quantize == OLS_QUANT_16 && live.quant_force == 30,
-          "QUANT and its force kept in the live set (%u, %u)", live.quantize, live.quant_force);
-    buf[14] = buf[15] = 0;                     /* a set saved before: no force, no QUANT (bit 0 of the flags: off) */
-    buf[6] = 0;
-    uint32_t crc = ols_crc32(buf, size - 4u);  /* (the set's own check, written again) */
-    for (int i = 0; i < 4; i++) {
-        buf[size - 4u + (uint32_t)i] = (uint8_t)(crc >> (8 * i));
-    }
-    CHECK(ols_project_load(&live, buf, size) && live.quantize == OLS_QUANT_AUTO && live.quant_force == OLS_QUANT_FORCE,
-          "an older set: AUTO at 60 %%");
+          "a live set leaves QUANT and its force as they are (%u, %u)", live.quantize, live.quant_force);
     ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_AUTO, OLS_QUANT_FORCE, 0.0f, 0);
 }
 
