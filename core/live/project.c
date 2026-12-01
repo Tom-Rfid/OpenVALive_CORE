@@ -84,7 +84,7 @@ static void write_track(writer_t *w, const ols_track_t *tr)
         put16(w, n->len);
         put8(w, n->note);
         put8(w, n->vel);
-        put8(w, n->chance);
+        put8(w, n->chance & 0x7Fu);          /* (a take's mark, live_record.c, is not kept) */
         put8(w, n->ratchet);
     }
 }
@@ -110,7 +110,7 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
     put8(&w, 'P');
     put8(&w, PROJECT_VERSION);
     put8(&w, L->track_count);
-    put8(&w, L->quantize ? 1u : 0u);
+    put8(&w, L->quantize != OLS_QUANT_OFF ? 1u : 0u);   /* bit 0: quantize (for older readers; not read back) */
     put8(&w, L->current);
     put16(&w, (uint32_t)bpm10);
     put8(&w, (uint32_t)(L->swing * 255.0f + 0.5f));
@@ -194,7 +194,7 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
     }
     if (L != 0) {
         clock_set_bpm(&L->clock, (float)bpm10 * 0.1f);
-        L->quantize = (uint8_t)(flags & 1u);
+        (void)flags;                            /* (bit 0: QUANTIZE once; now the host's setting, kept by it) */
         L->swing = (float)swing * (1.0f / 255.0f);
         L->current = (uint8_t)(current < L->track_count ? current : 0u);
         L->scene_current = (uint8_t)(scene_current < OLS_SCENES ? scene_current : 0u);

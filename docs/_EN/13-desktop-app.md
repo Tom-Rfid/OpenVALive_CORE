@@ -32,7 +32,7 @@ The commands avoid every note key of both layouts, so they are the same in QWERT
 | `c` | **CAPTURE** the phrase you just played |
 | `x` / `X` | undo / redo |
 | `v` | mute the track |
-| `i` | quantize on / off |
+| `i` | quantize OFF / 1/16 / AUTO in turn (the force stays) |
 | `!` | panic |
 | Up / Down | octave |
 | Left / Right | sound of the track: 17 synths, 4 drum kits |

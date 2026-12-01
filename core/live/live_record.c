@@ -3,8 +3,13 @@
  * live_record.c : recording into a track, and Capture.
  *
  * Recording (REC while playing): a note enters the pattern when its key is
- * released, with its real length. A take (REC on .. off) is one undo step. Timing is kept as played (96 PPQN), or
- * rounded to the 16th when quantize is on.
+ * released, with its real length. A take (REC on .. off) is one undo step. Timing is kept as played (96 PPQN) while
+ * the take runs; when it ends, QUANT recalls the take's notes to the grid (take_quantize): the first note on the
+ * 16th and the whole take shifted as much (the gaps between notes as played), then each note a share of the way
+ * (the force) to its grid line, so the loop sits in time and still sounds played. A note far from the grid (a third
+ * of a step or more: a triplet, a push) is left where it is. AUTO finds rolls (three hits or more, each less than
+ * 3/4 of a 16th after the last) and draws them to the 32nd or the 16th triplet, whichever their pace is nearer;
+ * a flam (two hits within 5 ticks) moves as one.
  *
  * Capture: every note played is kept in a ring of the last 128 notes,
  * recording or not, transport running or not. CAPTURE turns the last phrase
@@ -63,10 +68,118 @@ static void capture_note_off(ols_live_t *L, int track, uint8_t note)
 
 /* ---------------------------------------------------------------- recording */
 
-static uint32_t quantized(const ols_pattern_t *p, uint32_t pos)
+/* the take's notes carry this bit in `chance` (0..100: the bit is free, and >= 100 plays always) until it ends */
+#define TAKE_MARK 0x80u
+#define FLAM_TICKS 5u                           /* hits this close are one (a flam): ~26 ms at 120 BPM */
+#define ROLL_GAP (OLS_TICKS_PER_STEP * 3u / 4u)   /* hits closer than this, three or more: a roll */
+#define ROLL_MIN 3u
+
+static uint32_t nearest(uint32_t pos, uint32_t grid)
 {
-    uint32_t step = (pos + OLS_TICKS_PER_STEP / 2u) / OLS_TICKS_PER_STEP;
-    return (step * OLS_TICKS_PER_STEP) % p->length;
+    return (pos + grid / 2u) / grid * grid;
+}
+
+/* the marked notes of a track to the grid (see the top); the first note was at `first` (0xFFFF: unknown) */
+static void take_quantize(ols_live_t *L, ols_track_t *tr, uint32_t first)
+{
+    ols_pattern_t *p = &tr->pat, *s = &L->scratch;
+    s->length = p->length;
+    s->count = 0;
+    uint16_t kept = 0;
+    for (uint16_t i = 0; i < p->count; i++) {   /* the take's notes out, in order */
+        ols_note_t n = p->n[i];
+        if (n.chance & TAKE_MARK) {
+            n.chance &= (uint8_t)~TAKE_MARK;
+            s->n[s->count++] = n;
+        } else {
+            p->n[kept++] = n;
+        }
+    }
+    p->count = kept;
+    if (s->count == 0u) {
+        return;
+    }
+    if (L->quantize != OLS_QUANT_OFF) {
+        int32_t len = (int32_t)p->length;
+        if (first < p->length) {                /* the first note on the 16th, all the take with it */
+            int32_t shift = (int32_t)nearest(first, OLS_TICKS_PER_STEP) - (int32_t)first;
+            for (uint16_t i = 0; i < s->count; i++) {
+                s->n[i].tick = (uint16_t)(((int32_t)s->n[i].tick + shift + len) % len);
+            }
+            pattern_sort(s);
+        }
+        /* the hits (a flam is one: lead[] its first note) and each hit's grid */
+        uint8_t lead[OLS_PATTERN_NOTES], grid[OLS_PATTERN_NOTES];
+        for (uint16_t i = 0; i < s->count; i++) {
+            lead[i] = (uint8_t)((i > 0u && (uint32_t)(s->n[i].tick - s->n[lead[i - 1]].tick) <= FLAM_TICKS) ? lead[i - 1] : i);
+            grid[i] = OLS_TICKS_PER_STEP;
+        }
+        if (L->quantize == OLS_QUANT_AUTO) {   /* rolls: runs of hits, each close after the last */
+            uint16_t i = 0;
+            while (i < s->count) {
+                uint16_t j = i, hits = 1;
+                uint32_t last = s->n[i].tick;
+                for (uint16_t k = (uint16_t)(i + 1u); k < s->count; k++) {
+                    if (lead[k] != k) {
+                        j = k;                          /* (a flam's second note: same hit) */
+                        continue;
+                    }
+                    if ((uint32_t)s->n[k].tick - last >= ROLL_GAP) {
+                        break;
+                    }
+                    last = s->n[k].tick;
+                    hits++;
+                    j = k;
+                }
+                if (hits >= ROLL_MIN) {
+                    uint32_t pace = (last - s->n[i].tick) / (hits - 1u);
+                    uint8_t g = pace * 2u < 12u + 16u ? 12u : 16u;   /* the 32nd or the 16th triplet */
+                    for (uint16_t k = i; k <= j; k++) {
+                        grid[k] = g;
+                    }
+                }
+                i = (uint16_t)(j + 1u);
+            }
+        }
+        int32_t force = L->quant_force;
+        int32_t move = 0;
+        for (uint16_t i = 0; i < s->count; i++) {
+            if (lead[i] == i) {                 /* a hit: a share of the way to its grid line, unless far from it */
+                int32_t pos = s->n[i].tick, g = grid[i];
+                int32_t d = (int32_t)nearest((uint32_t)pos, (uint32_t)g) - pos;
+                int32_t far = (d < 0 ? -d : d) * 3 >= g;
+                move = far ? 0 : (d * force + (d < 0 ? -50 : 50)) / 100;
+            }
+            s->n[i].tick = (uint16_t)(((int32_t)s->n[i].tick + move + len) % len);
+        }
+    }
+    for (uint16_t i = 0; i < s->count; i++) {   /* back in, in order (a note on another of its own: one) */
+        const ols_note_t *n = &s->n[i];
+        int at = pattern_add(p, n->tick, n->len, n->note, n->vel);
+        if (at >= 0) {
+            p->n[at].chance = n->chance;
+            p->n[at].ratchet = n->ratchet;
+        }
+    }
+}
+
+void live_take_begin(ols_live_t *L)
+{
+    L->take_on = 1;
+    L->take_first = 0xFFFFu;
+}
+
+/* the take ends: its notes to the grid, on every track (the take's track, or another one selected while it ran) */
+void live_take_end(ols_live_t *L)
+{
+    if (!L->take_on) {
+        return;
+    }
+    for (int t = 0; t < L->track_count; t++) {
+        take_quantize(L, &L->track[t], L->take_first);
+    }
+    L->take_on = 0;
+    L->changes++;
 }
 
 void live_record_note_on(ols_live_t *L, int track, uint8_t note, uint8_t vel)
@@ -83,6 +196,10 @@ void live_record_note_on(ols_live_t *L, int track, uint8_t note, uint8_t vel)
     h->vel = vel;
     h->start = L->clock.tick;
     h->pos = (uint16_t)live_track_pos(L, tr, L->clock.tick);
+    if (L->take_on == 1u) {
+        L->take_first = h->pos;                 /* the take's first note: QUANT sets it on the 16th */
+        L->take_on = 2;
+    }
 }
 
 void live_record_note_off(ols_live_t *L, int track, uint8_t note)
@@ -99,15 +216,9 @@ void live_record_note_off(ols_live_t *L, int track, uint8_t note)
         tr->held_count--;
 
         uint32_t len = L->clock.tick > h.start ? L->clock.tick - h.start : 1u;
-        uint32_t pos = L->quantize ? quantized(&tr->pat, h.pos) : h.pos;
-
-        pattern_add(&tr->pat, pos, len, note, h.vel);
-
-        /* quantized ahead of the playhead: it would sound again right now */
-        uint32_t here = live_track_pos(L, tr, L->clock.tick);
-        if (pos > h.pos && pos > here) {
-            tr->suppress_note = note;
-            tr->suppress_tick = (uint16_t)pos;
+        int at = pattern_add(&tr->pat, h.pos, len, note, h.vel);
+        if (at >= 0 && L->take_on) {
+            tr->pat.n[at].chance |= TAKE_MARK;  /* to the grid when the take ends */
         }
         L->changes++;
         return;
@@ -179,8 +290,12 @@ static int capture_notes(ols_live_t *L, int take)
             continue;
         }
         uint32_t len = c->len ? c->len : OLS_TICKS_PER_STEP;
-        pattern_add(&tr->pat, (c->t - origin) % length, len, c->note, c->vel);
+        int at = pattern_add(&tr->pat, (c->t - origin) % length, len, c->note, c->vel);
+        if (at >= 0) {
+            tr->pat.n[at].chance |= TAKE_MARK;
+        }
     }
+    take_quantize(L, tr, (oldest_t - origin) % length);   /* the phrase is a take: to the grid (QUANT) */
 
     if (!grid && !L->clock.external) {
         /* carry on in time: the transport starts where the phrase is now */

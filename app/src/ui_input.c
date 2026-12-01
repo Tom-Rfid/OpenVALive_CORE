@@ -6,7 +6,7 @@
  *   PRESET (turn)    sound of the track (12 synths, 3 drum kits)    K1..K4   the knob page
  *   SELECT past 4    A: the live line (keys play A's own sound, live; gestures act on every track)
  *   FX               next knob page (on release): SOUND (the track's 4 macros) / MACRO (ENERGY SPACE TENSION DENSITY,
- *                    on every track) / LIVE (MORPH SWING PUMP LEVEL) / SETUP (MIDI IN, XFADE, QUANTIZE, BARS) / USER
+ *                    on every track) / LIVE (MORPH SWING PUMP LEVEL) / SETUP (MIDI IN, XFADE, -, BARS) / USER
  *   GLO + PLAY       scene chain on / off (the stored scenes in turn)   GLO + ALGO   bars per scene 4 / 8 / 16
  *   GLO + SEL        MAP CONTROL: the pages, what the knobs of MACRO LIVE EQ USER control
  *   ARP + SEL        SOUND EDIT: every parameter of the track's sound, the modulation matrix (src/sound_edit.c)
@@ -35,7 +35,7 @@
  *                    on A: hold the key = while held, tap = latched. SEQ tapped: the loop lets go (A: every loop).
  *                    Tracks taken out come back on the next bar, on the one.
  *   SEL  tracks      MUTE 1 2 3 4 (at once), (free), A VOL (the levels brought together over the longest loop), then
- *                    valid on release (SEL let go first): QUANTIZE, CLOCK IN, CLOCK OUT, EUCLID 3..8 hits, CONTROLLER;
+ *                    valid on release (SEL let go first): CLOCK IN, CLOCK OUT, EUCLID 3..8 hits, CONTROLLER;
  *                    black keys: 1st MUTE ALL 4 (A plays on), 3rd LOOP EDIT (at once), 4th CLEAR TRACK (A: every
  *                    track; valid on release)
  *
@@ -135,9 +135,19 @@ static int loop_step(int w, int dir)            /* the loop dir steps from w, -1
 static struct {
     uint8_t track;
     float bpm;
-    uint8_t quantize, clock_in, clock_out;
+    uint8_t quantize, quant_force, clock_in, clock_out;   /* quantize: OLS_QUANT_*, the force 0..100 % */
     int8_t scene_prev, scene_last;               /* the two last recalled scenes: Morph goes between them */
-} mirror = { 0, 120.0f, 0, 0, 0, -1, -1 };
+} mirror = { 0, 120.0f, OLS_QUANT_AUTO, OLS_QUANT_FORCE, 0, 0, -1, -1 };
+
+static const char *const QUANT_TEXT[3] = { "OFF", "1/16", "AUTO" };
+
+/* QUANTIZE (OFF, 1/16, AUTO: the 16th, and rolls to the 32nd or the triplet) and its force (how far a take's notes go
+ * to the grid): OPTION CONTROL's, kept with the settings, not changed while playing */
+static void quant_send(void)
+{
+    set.quant = (uint8_t)(QUANT_SET | (mirror.quantize & 3u) | ((mirror.quant_force / 10u) << 2));
+    send_live(LIVE_QUANTIZE, mirror.quantize, mirror.quant_force, 0.0f, 0);
+}
 
 static void select_line(int32_t to);           /* (encoders, below) */
 
@@ -236,7 +246,7 @@ static const char *armed_name(uint8_t role, int w)
         return set.wheel_pan ? "WHEEL BEND" : "WHEEL PAN";   /* what letting go switches the wheel to */
     }
     if (role == KEY_ARMED_SEL) {                /* the tracks layer's set-up keys */
-        static const char *const SEL_NAME[11] = { "CLEAR TRACK", "QUANTIZE", "CLOCK IN", "CLOCK OUT", "EUCLID 3", "EUCLID 4",
+        static const char *const SEL_NAME[11] = { "CLEAR TRACK", "", "CLOCK IN", "CLOCK OUT", "EUCLID 3", "EUCLID 4",
                                                   "EUCLID 5", "EUCLID 6", "EUCLID 7", "EUCLID 8", "FULL MIDI" };
         return w >= 5 && w <= 15 ? SEL_NAME[w - 5] : (w == SEL_AVOL ? "A VOL" : "");
     }
@@ -825,9 +835,7 @@ static void track_key(int w)
             say_undo("CLEAR");
         }
     } else if (w == 6) {
-        mirror.quantize = (uint8_t)!mirror.quantize;
-        send_live(LIVE_QUANTIZE, mirror.quantize, 0, 0.0f, 0);
-        app_say("QUANTIZE", mirror.quantize ? "1/16" : "OFF");
+        /* free: QUANTIZE is in OPTION CONTROL now (a setting, not a live gesture) */
     } else if (w == 7) {
         mirror.clock_in = (uint8_t)!mirror.clock_in;
         send_live(LIVE_EXTERNAL_CLOCK, mirror.clock_in, 0, 0.0f, 0);
@@ -1970,10 +1978,7 @@ static void setup_knob(uint32_t k, int32_t turn)
         }
         break;
     }
-    case 2:
-        mirror.quantize = step > 0;
-        send_live(LIVE_QUANTIZE, mirror.quantize, 0, 0.0f, 0);
-        app_say("QUANTIZE", mirror.quantize ? "1/16" : "OFF");
+    case 2:                                     /* free: QUANTIZE is in OPTION CONTROL now */
         break;
     default: {                                  /* loop length of the selected track, in bars (A has no loop) */
         if (ui.on_a) {
@@ -2168,9 +2173,6 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         }
         if (!ui.on_a) {
             *lit |= 1u << KEY_SEL_LEDIT;        /* LOOP EDIT: acts at once (violet) */
-        }
-        if (live.quantize) {
-            *lit |= 1u << WHITE_KEY[6];
         }
         if (live.clock.external) {
             *lit |= 1u << WHITE_KEY[7];

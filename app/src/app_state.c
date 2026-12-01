@@ -210,7 +210,7 @@ static const uint8_t CONTROLLER_CC[KNOB_COUNT] = { 74, 71, 75, 94 };
 static const char *const LIVE_NAME[KNOB_COUNT] = { "MORPH", "SWING", "PUMP", "LEVEL" };
 
 /* SETUP: preparation, not for the middle of a set */
-static const char *const SETUP_NAME[KNOB_COUNT] = { "MIDI IN", "XFADE", "QUANT", "BARS" };
+static const char *const SETUP_NAME[KNOB_COUNT] = { "MIDI IN", "XFADE", "", "BARS" }   /* (K3 free: QUANT is in OPTION CONTROL) */;
 static const uint8_t CHAIN_BARS[3] = { 4, 8, 16 };          /* scene chain: bars per scene */
 static const uint8_t XFADE_BARS[4] = { 0, 1, 2, 4 };      /* a scene change: a cut, or a cross-fade of n bars */
 
@@ -259,7 +259,11 @@ typedef struct {
                                                  * "U3 ACID 303"), USER_FROM_NONE unknown */
     uint8_t no_help;                            /* 1: no help pages after the boot screen (HELP AT START OFF); in what
                                                  * was padding, so 0 (help on) in settings saved before it */
+    uint8_t quant;                              /* QUANTIZE and QUANT FORCE (OPTION CONTROL): QUANT_SET | the mode
+                                                 * (OLS_QUANT_*) | the force / 10 << 2; in what was padding, so 0 in
+                                                 * settings saved before it: AUTO at 60 % */
 } settings_t;
+#define QUANT_SET 0x80u
 typedef char settings_size_kept[(sizeof(settings_t) == 60u) ? 1 : -1];   /* (a field more: a new format) */
 #define USER_FROM_NONE 0xFFu
 

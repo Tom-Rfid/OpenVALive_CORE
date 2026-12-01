@@ -26,6 +26,17 @@ static void settings_fill_new(void)
     set.pad_kit = 0;
 }
 
+/* QUANTIZE and its force, from the settings (OPTION CONTROL): AUTO at 60 % until set */
+static uint8_t quant_mode(void)
+{
+    return (set.quant & QUANT_SET) ? (uint8_t)(set.quant & 3u) : OLS_QUANT_AUTO;
+}
+
+static uint8_t quant_force(void)
+{
+    return (set.quant & QUANT_SET) ? (uint8_t)(((set.quant >> 2) & 15u) * 10u) : OLS_QUANT_FORCE;
+}
+
 static void conf_defaults(void)
 {
     set.drum_map = DRUM_MAP_ORIGINAL;
@@ -34,6 +45,7 @@ static void conf_defaults(void)
     set.keys_screen = APP_KEYS_SCREEN;
     set.wheel_pan = 0;
     set.no_help = 0;                            /* the help pages at start */
+    set.quant = 0;                              /* AUTO at 60 % */
     ols_zero(set.hidden, sizeof set.hidden);  /* every sound offered */
     settings_fill_new();
 }
@@ -76,6 +88,9 @@ static int new_valid(void)
     }
     if (set.no_help > 1u) {
         set.no_help = 0;                        /* (padding before: not a reason to drop the settings) */
+    }
+    if (!(set.quant & QUANT_SET) || (set.quant & 3u) > OLS_QUANT_AUTO || ((set.quant >> 2) & 15u) > 10u) {
+        set.quant = 0;                          /* (padding before: AUTO at 60 %) */
     }
     if (set.pad_kit >= DR_KIT_COUNT) {
         set.pad_kit = 0;                        /* (padding before: not a reason to drop the settings) */
