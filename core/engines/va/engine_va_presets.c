@@ -42,7 +42,7 @@ const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_RUMBLE] = "RUMBLE", [VA_PRESET_HOOVER] = "HOOVER", [VA_PRESET_GOA_LEAD] = "GOA LEAD",
     [VA_PRESET_SQUELCH] = "SQUELCH", [VA_PRESET_RUBBER] = "RUBBER", [VA_PRESET_BLEEP] = "BLEEP",
     [VA_PRESET_CLICK] = "CLICK", [VA_PRESET_SAX] = "RAVE SAX", [VA_PRESET_LUTE] = "LUTE", [VA_PRESET_FLUTE] = "FLUTE",
-    [VA_PRESET_BAGPIPE] = "BAGPIPE", [VA_PRESET_DROPS] = "DROPS",
+    [VA_PRESET_BAGPIPE] = "BAGPIPE", [VA_PRESET_DROPS] = "DROPS", [VA_PRESET_TRIBAL] = "TRIBAL",
 };
 
 /* Choices are spread over 0..1: these values land in the middle of each one. */
@@ -779,6 +779,17 @@ static const va_change_t DROPS[] = {
     {VA_P_A_ATTACK, 0.0f}, {VA_P_A_DECAY, 0.5f}, {VA_P_A_SUSTAIN, 0.0f}, {VA_P_A_RELEASE, 0.4f},
     {VA_P_DELAY_TIME, 0.45f}, {VA_P_DELAY_FB, 0.45f}, {VA_P_DELAY_MIX, 0.35f}, {VA_P_VOLUME, 1.0f},
 };
+/* a hand drum (djembe, tom): the triangle and the sub fall a few semitones in 0.1 s (the filter envelope bends the
+ * pitch), a slap of noise on the strike, a short skin; each hit a little apart (random pitch), softer played lighter */
+static const va_change_t TRIBAL[] = {
+    {VA_P_OSC1_WAVE, WAVE_TRIANGLE}, {VA_P_MIX_OSC2, 0.0f}, {VA_P_MIX_SUB, 1.0f}, {VA_P_MIX_NOISE, 0.2f},
+    {VA_P_CUTOFF, 0.45f}, {VA_P_RESO, 0.15f}, {VA_P_FENV_AMT, 0.72f}, {VA_P_F_ATTACK, 0.0f}, {VA_P_F_DECAY, 0.18f},
+    {VA_P_F_SUSTAIN, 0.0f}, {VA_P_MOD1_SRC, MOD_SRC(VA_SRC_FENV)}, {VA_P_MOD1_DST, MOD_DST(VA_DST_PITCH)},
+    {VA_P_MOD1_AMT, 0.58f}, {VA_P_MOD2_SRC, MOD_SRC(VA_SRC_RANDOM)}, {VA_P_MOD2_DST, MOD_DST(VA_DST_PITCH)},
+    {VA_P_MOD2_AMT, 0.52f}, {VA_P_A_ATTACK, 0.0f}, {VA_P_A_DECAY, 0.42f}, {VA_P_A_SUSTAIN, 0.0f},
+    {VA_P_A_RELEASE, 0.3f}, {VA_P_VEL_SENS, 0.8f}, {VA_P_DRIVE, 0.5f}, {VA_P_DELAY_TIME, 0.35f},
+    {VA_P_DELAY_FB, 0.25f}, {VA_P_DELAY_MIX, 0.12f}, {VA_P_VOLUME, 1.0f},
+};
 
 #define CHANGES(t) { t, (uint8_t)(sizeof t / sizeof t[0]) }
 static const struct {
@@ -844,6 +855,7 @@ static const struct {
     [VA_PRESET_FLUTE] = CHANGES(FLUTE),
     [VA_PRESET_BAGPIPE] = CHANGES(BAGPIPE),
     [VA_PRESET_DROPS] = CHANGES(DROPS),
+    [VA_PRESET_TRIBAL] = CHANGES(TRIBAL),
 };
 
 void engine_va_load_preset(engine_va_t *e, va_preset_t preset)

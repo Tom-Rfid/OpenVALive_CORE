@@ -191,6 +191,7 @@ typedef enum {
     VA_PRESET_FLUTE,
     VA_PRESET_BAGPIPE,
     VA_PRESET_DROPS,
+    VA_PRESET_TRIBAL,       /* a hand drum: a tom's pitch drop, a slap of noise */
     VA_PRESET_COUNT
 } va_preset_t;
 
