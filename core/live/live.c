@@ -29,6 +29,7 @@ void ols_live_init(ols_live_t *L, const ols_engine_t *engines, int count, float 
         tr->suppress_note = 0xFF;
         tr->last_note = 60;
         tr->last_vel = 100;
+        tr->motion_step = OLS_MOTION_NONE;
         pattern_clear(&tr->pat, OLS_TICKS_PER_BAR);
     }
 
@@ -61,6 +62,10 @@ void ols_live_set_engine(ols_live_t *L, int track, ols_engine_t engine, uint8_t 
     tr->held_count = 0;
     tr->engine = engine;
     tr->kind = kind;
+    tr->motion_step = OLS_MOTION_NONE;          /* the motion lane goes on with the new engine */
+    if (tr->motion_on && engine.api->motion != 0 && !L->clock.running) {
+        engine.api->motion(engine.ctx, (float)tr->motion[0] * (1.0f / 255.0f));
+    }
     /* the track's macros apply to the new engine too */
     for (int m = 0; m < OLS_MACRO_COUNT; m++) {
         if (L->macro[track][m] != 0.5f) {
@@ -328,6 +333,7 @@ static void sequencer_tick(ols_live_t *L, uint32_t now)
         live_stutter_end(L);              /* the slice ended: back where the music is, in time */
     }
     metronome_tick(L, now);
+    live_motion_tick(L, now);
     if (now % OLS_TICKS_PER_BAR == 0u) {
         bar_start(L, now);
     }

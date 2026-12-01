@@ -5,7 +5,7 @@
 #include "project.h"
 #include "live_internal.h"
 
-#define PROJECT_VERSION 1u
+#define PROJECT_VERSION 2u                 /* 2: the motion lanes after the scenes; 1 (without them) still loads */
 #define HEADER_SIZE 16u
 
 /* ---------------------------------------------------------------- CRC-32 */
@@ -143,6 +143,16 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
         }
     }
 
+    for (int t = 0; t < L->track_count; t++) {  /* (version 2) the motion lanes: on, then its steps */
+        const ols_track_t *tr = &L->track[t];
+        put8(&w, tr->motion_on);
+        if (tr->motion_on) {
+            for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+                put8(&w, tr->motion[s]);
+            }
+        }
+    }
+
     put32(&w, ols_crc32(buf, w.len));
     return w.overflow ? 0u : w.len;
 }
@@ -177,7 +187,8 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
     reader_t r = { buf, len - 4u, 0, 0 };
 
     r.pos = 4;                                  /* "OLSP", checked by the caller */
-    if (get8(&r) != PROJECT_VERSION) {
+    uint32_t version = get8(&r);
+    if (version < 1u || version > PROJECT_VERSION) {
         return 0;
     }
     uint32_t tracks = get8(&r);
@@ -285,6 +296,23 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
             scene->valid = 1;
         }
     }
+
+    for (uint32_t t = 0; t < tracks; t++) {     /* the motion lanes (version 2; version 1: every lane off) */
+        ols_track_t *tr = (L != 0 && t < L->track_count) ? &L->track[t] : 0;
+        uint32_t on = version >= 2u ? get8(&r) : 0u;
+        if (on > 1u) {
+            return 0;
+        }
+        if (tr != 0) {
+            tr->motion_on = (uint8_t)on;
+        }
+        for (uint32_t s = 0; on && s < OLS_MOTION_STEPS; s++) {
+            uint32_t v = get8(&r);
+            if (tr != 0) {
+                tr->motion[s] = (uint8_t)v;
+            }
+        }
+    }
     return !r.bad && r.pos == r.len;
 }
 
@@ -302,6 +330,7 @@ OLS_COLD int ols_project_load(ols_live_t *L, const uint8_t *buf, uint32_t len)
         return 0;
     }
     parse(L, buf, len);
+    live_motion_resend(L);
     /* a loaded set starts with a clean history */
     L->undo_base = L->undo_top = 0;
     L->changes++;
