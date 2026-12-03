@@ -93,6 +93,8 @@ void app_init(void)
     settings_load();
     apply_midi_channel();
     apply_clock_settings();
+    live.quantize = quant_mode();                 /* (OPTION CONTROL's, kept with the settings) */
+    live.quant_force = quant_force();
     live_voice_sound(set.live_sound);             /* audio not running yet: straight in */
 #ifdef APP_CLIPS
     engine_drum_init(&pad_drum);                  /* the pads' drum kit */
@@ -110,6 +112,7 @@ static void sync_mirror(void)
     mirror.track = live.current;
     mirror.bpm = live.clock.bpm;
     mirror.quantize = live.quantize;
+    mirror.quant_force = live.quant_force;
     mirror.clock_in = live.clock.external;
     mirror.clock_out = live.send_clock;
     ui.metronome = live.metronome;

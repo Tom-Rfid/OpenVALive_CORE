@@ -80,7 +80,7 @@ typedef enum {
     LIVE_STUTTER,              /* b = 1 on / 0 off, id = on: repeat length in ticks, off: 1 = now (else at the end of
                                 * the slice playing: the music stays in time), target = a track or OLS_TRACK_ALL */
     LIVE_OVERRIDE,             /* b = 1 hold / 0 release, id = OLS_ROLE_*, v = value, target = track or OLS_TRACK_ALL */
-    LIVE_QUANTIZE,             /* b = 0 off / 1 to the 16th */
+    LIVE_QUANTIZE,             /* b = OLS_QUANT_OFF / _16 / _AUTO, id = the force 0..100 % */
     LIVE_EXTERNAL_CLOCK,       /* b = 0 internal / 1 follow MIDI clock */
     LIVE_SEND_CLOCK,           /* b = 0 / 1: MIDI clock and transport out */
     LIVE_GAIN,                 /* v = track gain 0..2, target = track */
@@ -100,6 +100,9 @@ typedef enum {
                                 * the slice's length in ticks (24 = a 1/16; open the first half, shut the second) */
     LIVE_MOTION_WRITE,         /* target = track, v = 0..1: the motion lane's step playing now takes v (the lane on) */
     LIVE_MOTION_CLEAR,         /* target = track: its motion lane off (its engine's MOTION back to 0) */
+    LIVE_QUIET,                /* b = 1: the selected track is taken again (LOOP REC armed, EDIT held): its old notes go
+                                * quiet, only the keys and the take's own notes sound; 0: they play again. A punch's end,
+                                * CAPTURE and STOP end it too */
     LIVE_CMD_COUNT
 } ols_live_cmd_t;
 
@@ -177,6 +180,14 @@ typedef struct {
     float base;                /* value to restore on release */
 } ols_override_t;
 
+/* the take's notes, recalled to the grid when it ends (REC off, the punch let go, STOP, CAPTURE): its first note on the
+ * 16th and every note shifted as much, then each note drawn quant_force % of the way to its grid; AUTO finds runs of
+ * hits faster than the 16th (a roll) and draws them to the 32nd or the 16th triplet */
+#define OLS_QUANT_OFF 0u
+#define OLS_QUANT_16 1u
+#define OLS_QUANT_AUTO 2u
+#define OLS_QUANT_FORCE 60u    /* the force by default */
+
 typedef struct {
     ols_clock_t clock;
     ols_track_t track[OLS_TRACKS];
@@ -184,8 +195,23 @@ typedef struct {
     uint8_t current;           /* selected track: keys, MIDI in, record, creative */
     uint8_t recording;
     uint8_t punch;             /* 1: the recording replaces (LIVE_PUNCH): old notes go as the playhead passes them */
-    uint8_t quantize;
+    uint8_t quantize;          /* a take's notes drawn to the grid when it ends: OLS_QUANT_OFF / _16 / _AUTO */
+    uint8_t quant_force;       /* how far, 0..100 % of the way (live_record.c take_quantize) */
+    uint8_t take_on;           /* 1: a take runs, 2: its first note is known (take_first) */
+    uint16_t take_first;       /* where the take's first note started in its loop, as played */
     uint32_t punch_start;      /* clock tick of the punch: after one loop length it only adds */
+    uint8_t quiet;             /* track + 1 being taken again (LIVE_QUIET): only its take's notes play; 0: none */
+    /* the LOOP REC take (LIVE_CAPTURE_ARM, then its first note): it grows by the track's own length (el_ref) while it
+     * is played across the point it started from, and plays itself back there when nothing more is played */
+    uint8_t el_armed;          /* armed (EDIT tapped): waits for its first note on el_track */
+    uint8_t el_on;             /* running, from its first note (el_t0, clock ticks) */
+    uint8_t el_closed;         /* played back: no note at the last crossing (el_close_j); a note reopens it */
+    uint8_t el_done;           /* it ended by itself (the crossing after a play-back, or the longest loop) */
+    uint8_t el_pushed;         /* its undo step is pushed (the loop it replaces) */
+    uint8_t el_track;
+    uint16_t el_close_j;       /* the crossing it closed at: 1 = el_t0 + el_ref */
+    uint32_t el_t0, el_ref;    /* its first note, the length it grows by (ticks) */
+    uint32_t el_len;           /* the loop's length if it ended now (ticks) */
     float swing;               /* 0..1: 1 pushes every off-beat 16th by two thirds of a step */
     float master;              /* mix gain */
     uint32_t rng;

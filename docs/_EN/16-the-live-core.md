@@ -10,7 +10,7 @@ and in the tests. This page explains how it works and how to use it in your own 
 |---|---|
 | `live_types.h` | time units (96 ticks per quarter note), notes, patterns, a tiny random generator |
 | `clock.c` | the master clock: internal tempo or MIDI clock in, a free-running counter for CAPTURE |
-| `pattern.c` | a loop: up to 96 notes sorted by time, 1 step to 8 bars |
+| `pattern.c` | a loop: up to 96 notes sorted by time, 1 step to 12 bars |
 | `live.c` | tracks, transport, the sequencer and the mix (the render) |
 | `live_record.c` | REC (overdub) and CAPTURE |
 | `live_history.c` | undo / redo, clear, Creative Engine and Euclid on a track |
@@ -58,8 +58,20 @@ once; `LIVE_MOTION_CLEAR` switches the lane off and gives the engine 0. Stopped,
 ## REC and CAPTURE
 
 - **REC** (overdub): a note enters the loop when its key is released, with its real length and its timing as
-  played. With **quantize** on, it snaps to the 16th. A note that snaps just ahead of the playhead is not played
-  twice. A whole take (REC on to REC off) is one undo step.
+  played; the take plays back as you played it while it runs. A whole take (REC on to REC off) is one undo step.
+- **QUANTIZE** (`L->quantize`: `OLS_QUANT_OFF`, `OLS_QUANT_16`, `OLS_QUANT_AUTO`, the default; `L->quant_force`,
+  0..100 %, 60 by default; `LIVE_QUANTIZE` b = the mode, id = the force): when a take ends (REC off, the punch let
+  go, STOP, CAPTURE), its notes are recalled to the grid, in two steps:
+  1. the take's first note goes on the nearest 16th, and the whole take moves as much: the gaps between the notes
+     stay as played;
+  2. each note goes FORCE % of the way to its own grid line (0 %: as played, 100 %: on the grid). A note a third of
+     a step or more from it (a triplet, a push) stays where it is; a flam (two hits within 5 ticks, 26 ms at
+     120 BPM) moves as one.
+
+  AUTO also finds rolls: three hits or more, each less than 3/4 of a 16th after the last; their grid is the 32nd or
+  the 16th triplet, whichever their pace is nearer. 1/16 keeps the 16th everywhere. The take's notes carry a mark
+  (`chance`'s top bit) until it ends, so the notes already in the loop never move. The host keeps QUANTIZE and its
+  force (OPTION CONTROL on the FM-1 and the SMK-37): a live set does not change them.
 - **CAPTURE**: the last 128 notes are always kept, recording or not, transport running or not. CAPTURE walks back
   from the newest note of the selected track and stops at a silence of 1.5 bars, or at 8 bars. It rounds the
   length to 1, 2, 4 or 8 bars, then:
@@ -67,8 +79,17 @@ once; `LIVE_MOTION_CLEAR` switches the lane off and gives the engine 0. Stopped,
   - if it was **stopped**, the first note becomes the downbeat and the transport starts at the point of the
     phrase where you are now. The loop carries on in time with your playing.
 - **A take** (`LIVE_CAPTURE_ARM`, then `LIVE_CAPTURE` with b = 1; EDIT tapped on the FM-1 and the SMK-37): the ring
-  starts afresh at the arm; at the end, every note of the track since the arm makes the loop, even across a long
-  silence, and its length runs from the first note to the end of the take.
+  starts afresh at the arm, and the take is **elastic** (`live_record.c`): its length is a whole number of the
+  track's own loop (an empty track: the longest loop that plays), 4 bars → 4, 8 or 12 (12 bars at most).
+  - Ended before the point it started from comes round again (its first note + that length, a *crossing*), it keeps
+    the track's length: what was played past the loop's end folds onto its start.
+  - Played across a crossing, it grows by one length. A note an 8th or less after a crossing is the phrase's last
+    note on the "1": it folds onto the start, no more bars.
+  - At a crossing it plays itself back (the old loop goes to the undo step). A note played then, past that 8th,
+    reopens it: the play-back stops at once and the take goes on. A whole round played back untouched, or the
+    longest loop reached, ends it by itself; EDIT, another line or a menu button end it too. One undo step.
+  - With no loop anywhere to measure by, the take runs to EDIT: every note since the arm, its length from the first
+    note to the end, rounded to 1, 2, 4 or 8 bars.
 
 ## Undo
 
@@ -110,7 +131,7 @@ All of them are pure functions (`creative.h`) and are tested for order, range an
 
 ## Live sets (projects)
 
-`ols_project_save` writes "OLSP" version 2: tempo, swing, quantize, then per track the mute, gain, engine kind,
+`ols_project_save` writes "OLSP" version 2: tempo, swing, quantize (a bit for older readers, not read back), then per track the mute, gain, engine kind,
 every parameter and the loop, then the scenes, then the motion lanes (per track: on, and its 16 steps if on), and a
 CRC-32 at the end. Version 1 (without the lanes) still loads, every lane off. `ols_project_load` checks everything
 before it changes anything. A set made with fewer parameters (0.1's 40) loads what fits. On the FM-1 a set takes

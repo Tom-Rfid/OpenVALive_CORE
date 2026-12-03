@@ -26,6 +26,17 @@ static void settings_fill_new(void)
     set.pad_kit = 0;
 }
 
+/* QUANTIZE and its force, from the settings (OPTION CONTROL): AUTO at 60 % until set */
+static uint8_t quant_mode(void)
+{
+    return (set.quant & QUANT_SET) ? (uint8_t)(set.quant & 3u) : OLS_QUANT_AUTO;
+}
+
+static uint8_t quant_force(void)
+{
+    return (set.quant & QUANT_SET) ? (uint8_t)(((set.quant >> 2) & 15u) * 10u) : OLS_QUANT_FORCE;
+}
+
 static void conf_defaults(void)
 {
     set.drum_map = DRUM_MAP_ORIGINAL;
@@ -34,6 +45,7 @@ static void conf_defaults(void)
     set.keys_screen = APP_KEYS_SCREEN;
     set.wheel_pan = 0;
     set.no_help = 0;                            /* the help pages at start */
+    set.quant = 0;                              /* AUTO at 60 % */
     ols_zero(set.hidden, sizeof set.hidden);  /* every sound offered */
     settings_fill_new();
 }
@@ -52,7 +64,6 @@ static void settings_defaults(void)
     set.midi_ch = 0;
     set.live_sound = LIVE_DEFAULT_SOUND;
     set.arp_mode = ARP_OFF;
-    set.spare = 0;
     set.clock = 0;                              /* CLOCK IN and OUT off */
     conf_defaults();
 }
@@ -88,6 +99,9 @@ static int new_valid(void)
     }
     if (set.clock > (CLOCK_IN_BIT | CLOCK_OUT_BIT)) {
         set.clock = 0;                          /* (padding before: not a reason to drop the settings) */
+    }
+    if (!(set.quant & QUANT_SET) || (set.quant & 3u) > OLS_QUANT_AUTO || ((set.quant >> 2) & 15u) > 10u) {
+        set.quant = 0;                          /* (padding before: AUTO at 60 %) */
     }
     if (set.pad_kit >= DR_KIT_COUNT) {
         set.pad_kit = 0;                        /* (padding before: not a reason to drop the settings) */
@@ -203,7 +217,7 @@ static int settings_migrate_vfg(void)
         set.user_from[u] = origin_moved(old.user_from[u], first);
     }
     set.no_help = old.no_help;
-    set.spare = old.spare;
+    set.quant = old.quant;                      /* (dev-quant's QUANT; 0 before it: AUTO at 60 %) */
     set.clock = old.clock;                      /* (evo's MIDI clock; 0 before it) */
     set.magic = SET_MAGIC;
     sounds_from(first);

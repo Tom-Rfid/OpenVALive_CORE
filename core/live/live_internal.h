@@ -60,6 +60,12 @@ void live_motion_write(ols_live_t *L, int t, float v);
 void live_motion_clear(ols_live_t *L, int t);
 void live_motion_resend(ols_live_t *L);
 
+/* the take's notes carry this bit in `chance` (0..100: the bit is free, and >= 100 plays always) until it ends */
+#define TAKE_MARK 0x80u
+
+void live_elastic_tick(ols_live_t *L, uint32_t now);   /* the LOOP REC take at the point it started from */
+void live_elastic_cancel(ols_live_t *L);               /* STOP, REC: the take given up (a loop played back stays) */
+
 /* live_scenes.c */
 void live_stutter_end(ols_live_t *L);
 void live_xfade_begin(ols_live_t *L, int slot, uint32_t now);
@@ -68,5 +74,7 @@ void live_xfade_step(ols_live_t *L, uint32_t now);
 /* live_record.c */
 void live_record_note_on(ols_live_t *L, int track, uint8_t note, uint8_t vel);
 void live_record_note_off(ols_live_t *L, int track, uint8_t note);
+void live_take_begin(ols_live_t *L);
+void live_take_end(ols_live_t *L);
 
 #endif /* OLS_LIVE_INTERNAL_H */

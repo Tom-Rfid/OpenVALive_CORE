@@ -223,7 +223,7 @@ static const uint8_t CONTROLLER_CC[KNOB_COUNT] = { 74, 71, 75, 94 };
 static const char *const LIVE_NAME[KNOB_COUNT] = { "MORPH", "SWING", "PUMP", "LEVEL" };
 
 /* SETUP: preparation, not for the middle of a set */
-static const char *const SETUP_NAME[KNOB_COUNT] = { "MIDI IN", "XFADE", "QUANT", "BARS" };
+static const char *const SETUP_NAME[KNOB_COUNT] = { "MIDI IN", "XFADE", "", "BARS" }   /* (K3 free: QUANT is in OPTION CONTROL) */;
 static const uint8_t CHAIN_BARS[3] = { 4, 8, 16 };          /* scene chain: bars per scene */
 static const uint8_t XFADE_BARS[4] = { 0, 1, 2, 4 };      /* a scene change: a cut, or a cross-fade of n bars */
 
@@ -273,10 +273,13 @@ typedef struct {
                                                  * "U3 ACID 303"), USER_FROM_NONE unknown */
     uint8_t no_help;                            /* 1: no help pages after the boot screen (HELP AT START OFF); in what
                                                  * was padding, so 0 (help on) in settings saved before it */
-    uint8_t spare;                              /* (kept for QUANT, on the dev-quant branch) */
+    uint8_t quant;                              /* QUANTIZE and QUANT FORCE (OPTION CONTROL): QUANT_SET | the mode
+                                                 * (OLS_QUANT_*) | the force / 10 << 2; in what was padding, so 0 in
+                                                 * settings saved before it: AUTO at 60 % */
     uint8_t clock;                              /* CLOCK IN (CLOCK_IN_BIT) and CLOCK OUT (CLOCK_OUT_BIT), SEL + white
                                                  * keys 7 / 8; in what was padding, so 0 (both off) before it */
 } settings_t;
+#define QUANT_SET 0x80u
 #define FORCE_VEL 0xFFu                         /* ui.force: each gesture as hard as its key is hit */
 #define FORCE_DEFAULT 50u
 #define CLOCK_IN_BIT 1u
@@ -299,7 +302,7 @@ typedef struct {
     uint8_t pad_kit;
     uint8_t user_from[OLS_USER_SOUNDS];
     uint8_t no_help;
-    uint8_t spare, clock;
+    uint8_t quant, clock;
 } settings_vfg_t;
 typedef char settings_vfg_size[(sizeof(settings_vfg_t) == 60u) ? 1 : -1];
 #define VA_SOUNDS_VF 60u                        /* OLSF's synth sounds (TRIBAL came after) */

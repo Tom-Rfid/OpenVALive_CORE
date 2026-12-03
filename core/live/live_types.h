@@ -18,7 +18,7 @@
 #define OLS_TICKS_PER_STEP 24u             /* a 16th note */
 #define OLS_STEPS_PER_BAR 16u
 #define OLS_TICKS_PER_BAR 384u             /* 4/4 */
-#define OLS_MAX_BARS 8u
+#define OLS_MAX_BARS 12u                   /* a LOOP REC take grows 4 -> 8 -> 12 bars */
 #define OLS_MAX_TICKS (OLS_MAX_BARS * OLS_TICKS_PER_BAR)
 
 #ifndef OLS_TRACKS

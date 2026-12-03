@@ -1,5 +1,40 @@
 # Changelog
 
+# Next (dev)
+
+## 3 December 2026 — LOOP REC: an elastic take (4 → 8 → 12 bars)
+
+- The take keeps the track's own length (an empty track: the longest loop that plays) and grows by that length when
+  played across the point it started from: 4 → 8 → 12 bars (`OLS_MAX_BARS` is now 12). A note an 8th or less after
+  that point is the phrase's end on the "1": no more bars. Ended before it, the end folds onto the loop's start.
+- Silent at that point, the take plays itself back; a note played then reopens it (the play-back stops at once); a
+  round untouched or 12 bars end it by itself ("LOOP CAPTURED T2 8 BARS"). One undo step.
+- On the screen: the line green, orange once it grows, the bars it would have on its right ("8 BARS", "8 BARS >"
+  while it plays itself back). With no loop anywhere, LOOP REC is as before (1, 2, 4 or 8 bars at EDIT).
+
+## 3 December 2026 — LOOP REC and the punch: the track's old loop goes quiet
+
+- From EDIT pressed (LOOP REC armed, or held for a punch) until the take ends, the selected track's old notes are
+  silent (`LIVE_QUIET`): only the keys and the take's own notes sound; the other tracks play on. The punch's notes
+  play when the loop comes round. EDIT, a menu button, STOP or another line ends it.
+- Another line selected during a LOOP REC take ends the take on its own track (ENV undoes it).
+
+## 2 December 2026 — OPTION CONTROL: M-FLASHER MODE (a target with APP_UPDATE_MODE: the SMK-37)
+
+- The chip's update mode on demand, for M-Flasher: PRESET turned twice within 3 s. Nothing at power-on (SEQ + REC
+  there stopped the MIDI update). Tried on the SMK-37: M-Flasher sees it, FLASH-SMK37.bat still updates it.
+
+## 1 December 2026 — QUANTIZE AUTO and its force, in OPTION CONTROL (tried on the keyboard 2 Dec: it works)
+
+- A take's notes are recalled to the grid when it ends (REC off, the punch let go, STOP, CAPTURE): its first note on
+  the 16th and the whole take moved as much, then each note FORCE % of the way to its grid line (60 % by default);
+  a note a third of a step or more away stays (triplets, pushes), a flam moves as one. While the take runs it plays
+  as played; the take and its recall are one undo step.
+- QUANTIZE: OFF / 1/16 / AUTO (default): AUTO finds rolls (3 hits or more, each closer than 3/4 of a 16th) and draws
+  them to the 32nd or the 16th triplet. The old QUANTIZE (1/16, the whole way, at the key's release) is gone.
+- QUANTIZE and QUANT FORCE (by 10 %) are OPTION CONTROL rows, kept with the settings (a live set leaves them): SETUP's
+  K3 and SEL's 7th white key (QNT) are free. The desktop app's `i` goes OFF / 1/16 / AUTO.
+
 ## 1 December 2026 — branch dev-sons (on dev-tribal, with evo): 13 sounds, 2 kits, the level classes
 
 - **Sounds** (inspired by the other FM-1 firmwares, made with this engine): PWM PAD, SYNTH BASS, FAT MONO, FOREST BASS,
