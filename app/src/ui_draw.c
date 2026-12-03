@@ -176,7 +176,11 @@ static void draw_header(void)
 
         /* MASTER (dark orange) over the CPU load (dark blue, red past 80 %) */
         char vol[12];
-        int_text((int32_t)APP_MASTER_PCT(), vol);
+        uint32_t pct = APP_MASTER_PCT();
+        if (set.max_vol && pct > set.max_vol) {
+            pct = set.max_vol;                  /* MAX VOLUME: what comes out */
+        }
+        int_text((int32_t)pct, vol);
         text_cat(vol, "%");
         cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
         char cpu[12];

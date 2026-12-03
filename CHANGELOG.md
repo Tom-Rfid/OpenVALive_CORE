@@ -2,6 +2,13 @@
 
 # Next (dev)
 
+## 3 December 2026 — OPTION CONTROL: MAX VOLUME (branch dev-sons)
+
+- A ceiling for MASTER, 20..100 % by 5 (100 % by default: none): past it, MASTER turns up nothing; the header shows
+  the level that comes out. Kept in the settings' free byte (`max_vol`, 0 = none): OLSI's size does not change, older
+  settings read as 100 %. Applied in `write_output` (one word the UI sets, the audio reads). For every device and
+  every sound set. Tests: FM-1 simulator (`menus.txt`: 80 % → `master_cap` 3277).
+
 ## 3 December 2026 — branch dev-sons: sounds.conf, sound numbers fixed for good, settings OLSI (dev-sounds dropped)
 
 - `sounds.conf` (from the dev-sounds branch, now on dev-sons with its 81 sounds): the sounds by name, family by

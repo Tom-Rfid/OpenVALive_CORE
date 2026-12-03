@@ -125,7 +125,7 @@ void app_update_mode(void);
 #define CONF_UPDATE_ROWS 0
 #endif
 enum { CONF_PLAY_MODE, CONF_DRUM_MAP, CONF_PERC, CONF_KEYS_SCREEN = CONF_PERC + APP_PERC_COUNT, CONF_HELP, CONF_QUANT, CONF_FORCE,
-       CONF_UPDATE, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
+       CONF_MAX_VOL, CONF_UPDATE, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
        CONF_MENU = CONF_NEW_PAGE + TRACKS + 1, CONF_ROWS };
 /* the menu buttons: one pressed leaves a set-up screen (what it changed is kept) */
 #define MENU_BUTTONS ((1u << B_HOME) | (1u << B_GLO) | (1u << BTN_PAGES) | (1u << B_ARP) | (1u << BTN_PERFORM) \
@@ -202,7 +202,8 @@ static void conf_name(uint32_t c, char *t)
         copy_text(t, c == CONF_PLAY_MODE ? "PLAY MODE" : (c == CONF_DRUM_MAP ? "DRUM KEYS"
                      : (c == CONF_KEYS_SCREEN ? "KEYS ON SCREEN" : (c == CONF_HELP ? "HELP AT START"
                      : (c == CONF_QUANT ? "QUANTIZE" : (c == CONF_FORCE ? "QUANT FORCE"
-                     : (CONF_UPDATE_ROWS && c == CONF_UPDATE ? "M-FLASHER MODE" : "MENU")))))), 16);
+                     : (c == CONF_MAX_VOL ? "MAX VOLUME"
+                     : (CONF_UPDATE_ROWS && c == CONF_UPDATE ? "M-FLASHER MODE" : "MENU"))))))), 16);
     }
 }
 
@@ -229,6 +230,15 @@ static const char *conf_text(uint32_t c)
     }
     if (c == CONF_QUANT) {
         return QUANT_TEXT[mirror.quantize % 3u];
+    }
+    if (c == CONF_MAX_VOL) {
+        static char vol[8];
+        if (!set.max_vol) {
+            return "100 %";
+        }
+        int_text(set.max_vol, vol);
+        text_cat(vol, " %");
+        return vol;
     }
     if (c == CONF_FORCE) {
         static char force[8];
@@ -267,6 +277,11 @@ static void conf_turn(uint32_t c, int32_t turn)
         mapui.drawn = 0;
         return;
 #endif
+    } else if (c == CONF_MAX_VOL) {         /* 20..100 % by 5 (100 % kept as 0: no ceiling) */
+        int32_t pct = set.max_vol ? (int32_t)set.max_vol : 100;
+        pct = clamp(pct + (int32_t)MAX_VOL_STEP * step, (int32_t)MAX_VOL_MIN, 100);
+        set.max_vol = (uint8_t)(pct >= 100 ? 0 : pct);
+        set_master_cap(set.max_vol);
     } else if (c == CONF_QUANT || c == CONF_FORCE) {
         if (c == CONF_QUANT) {
             mirror.quantize = (uint8_t)clamp((int32_t)mirror.quantize + step, OLS_QUANT_OFF, OLS_QUANT_AUTO);
@@ -297,6 +312,9 @@ static void conf_default(uint32_t c)
         set.keys_screen = APP_KEYS_SCREEN;
     } else if (c == CONF_HELP) {
         set.no_help = 0;                        /* ON */
+    } else if (c == CONF_MAX_VOL) {
+        set.max_vol = 0;                        /* no ceiling */
+        set_master_cap(0);
     } else if (c == CONF_QUANT || c == CONF_FORCE) {
         mirror.quantize = OLS_QUANT_AUTO;
         mirror.quant_force = OLS_QUANT_FORCE;

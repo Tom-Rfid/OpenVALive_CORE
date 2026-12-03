@@ -46,6 +46,7 @@ static void conf_defaults(void)
     set.wheel_pan = 0;
     set.no_help = 0;                            /* the help pages at start */
     set.quant = 0;                              /* AUTO at 60 % */
+    set.max_vol = 0;                            /* no ceiling: 100 % */
     for (uint32_t i = 0; i < sizeof set.hidden; i++) {   /* every sound offered but the ones sounds.conf hides (~) */
         set.hidden[i] = SOUND_HIDDEN_START[i];
     }
@@ -98,6 +99,9 @@ static int new_valid(void)
     }
     if (set.no_help > 1u) {
         set.no_help = 0;                        /* (padding before: not a reason to drop the settings) */
+    }
+    if (set.max_vol != 0u && (set.max_vol < MAX_VOL_MIN || set.max_vol >= 100u || set.max_vol % MAX_VOL_STEP)) {
+        set.max_vol = 0;                        /* (not a reason to drop the settings: no ceiling) */
     }
     if (set.clock > (CLOCK_IN_BIT | CLOCK_OUT_BIT)) {
         set.clock = 0;                          /* (padding before: not a reason to drop the settings) */

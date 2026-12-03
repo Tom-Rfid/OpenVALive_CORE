@@ -256,9 +256,12 @@ typedef struct {
                                                  * settings saved before it: AUTO at 60 % */
     uint8_t clock;                              /* CLOCK IN (CLOCK_IN_BIT) and CLOCK OUT (CLOCK_OUT_BIT), SEL + white
                                                  * keys 7 / 8; in what was padding, so 0 (both off) before it */
-    uint8_t spare;                              /* (padding, 0) */
+    uint8_t max_vol;                            /* MAX VOLUME (OPTION CONTROL): the MASTER's ceiling, 20..95 % by 5;
+                                                 * 0: none (100 %), as in settings saved before it */
 } settings_t;
 #define QUANT_SET 0x80u
+#define MAX_VOL_MIN 20u                         /* MAX VOLUME's lowest ceiling, % (never silent by mistake) */
+#define MAX_VOL_STEP 5u
 #define FORCE_VEL 0xFFu                         /* ui.force: each gesture as hard as its key is hit */
 #define FORCE_DEFAULT 50u
 #define CLOCK_IN_BIT 1u

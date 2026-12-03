@@ -93,6 +93,7 @@ void app_init(void)
     settings_load();
     apply_midi_channel();
     apply_clock_settings();
+    set_master_cap(set.max_vol);                  /* MAX VOLUME, before the audio starts */
     live.quantize = quant_mode();                 /* (OPTION CONTROL's, kept with the settings) */
     live.quant_force = quant_force();
     live_voice_sound(set.live_sound);             /* audio not running yet: straight in */
@@ -359,6 +360,10 @@ int app_expect(const char *what, int *got)
         *got = set.page;                        /* PAGE_*: SOUND 0 MACRO 1 LIVE 2 SETUP 3 USER 4 DRUM EQ 5 EQ 6 */
     } else if (!strcmp(what, "eq_bass")) {
         *got = set.eq[0];                       /* 0..255, 128 flat */
+    } else if (!strcmp(what, "max_vol")) {
+        *got = set.max_vol;                     /* MAX VOLUME, % (0: none) */
+    } else if (!strcmp(what, "master_cap")) {
+        *got = master_cap_q12;                  /* the MASTER's ceiling, Q12 (4096: none) */
     } else if (!strcmp(what, "perc_g#4")) {
         *got = drum_key_note(68);               /* G#4: PERC 3 on the FM-1 */
     } else if (!strcmp(what, "perc_g#3")) {

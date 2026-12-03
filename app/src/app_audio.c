@@ -351,9 +351,21 @@ static void usb_midi_out(void *ctx, uint8_t status, uint8_t d1, uint8_t d2)
     plat_midi_send(cin | (uint32_t)status << 8 | (uint32_t)d1 << 16 | (uint32_t)d2 << 24, TO_USB);
 }
 
+/* MAX VOLUME: the MASTER's ceiling (Q12, 4096 = none), set by the UI in one store, read here */
+static volatile uint32_t master_cap_q12 = 4096u;
+
+static void set_master_cap(uint32_t max_vol_pct)
+{
+    master_cap_q12 = max_vol_pct ? (max_vol_pct * 4096u + 50u) / 100u : 4096u;
+}
+
 /* float [-1, 1] -> Q23 stereo, with the MASTER gain smoothed per sample (no clicks). */
 static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
+    uint32_t cap = master_cap_q12;
+    if (master_q12 > cap) {
+        master_q12 = cap;                       /* MAX VOLUME: past it the MASTER turns up nothing */
+    }
     /* full scale of a Q23 sample is 8388607 */
     float gain_target = out_hold ? 0.0f : (float)master_q12 * (1.0f / 4096.0f) * 8388000.0f;
     uint32_t w = scope_write;
