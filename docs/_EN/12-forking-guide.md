@@ -30,6 +30,7 @@ OpenVALive before loads defaults instead of misreading your data.
 
 | You want to... | Change | Keep untouched if possible |
 |---|---|---|
+| the sounds: which ones, their order, the families, the sounds at start | `sounds.conf` (section 3b) | the sound numbers (`bank.h`) |
 | a new sound engine | add `core/engines/<name>/` ([07](07-writing-an-engine.md)) | `core/dsp/` APIs |
 | a different UI on the FM-1 | `app/src/ui_*.c` | `app_audio.c` (the real-time rules) |
 | other knobs / MIDI CCs | `KNOB_PARAM` in `app_state.c`, `midi_in_map_cc` in `app.c` | — |
@@ -37,6 +38,41 @@ OpenVALive before loads defaults instead of misreading your data.
 | better DSP | `core/dsp/*` + a test in `tests/` | function names and signatures |
 
 The more your changes live in **new files**, the easier it is to pull upstream fixes (`git pull upstream main`).
+
+## 3b. The sounds: `sounds.conf`
+
+`sounds.conf` (at the top of this repository) lists every sound by its name as the screen shows it, family by family:
+
+```
+[PERC]
+PLUCK
+~METAL        # built, hidden at start (the SOUNDS screen offers it again)
+-CLICK        # not built: left out of the firmware (~190 bytes of flash each)
+
+[START]
+T1 = ACID 303
+A = LEAD      # a synth sound
+PADS = DRUMS 808
+```
+
+- **The order**: inside a family, the lines are PRESET's order; the families' order is OCT- / OCT+'s (F1 first).
+  The nine families (ACID BASS DRUMS PERC LEAD KEYS SOFT FX DARK) keep their names; their order and their sounds are
+  free, each keeps at least one sound.
+- **Every sound** is in one family (with `-` if you don't want it). A drum kit with `-` is not offered (its code stays:
+  the drum engine is one).
+- **[START]**: the sounds at power-on (T1–T4, A, the SMK-37's pads), before any settings are saved; a setting or a line
+  that holds a sound left out takes its line's sound here.
+- After a change: `python3 tools/sounds_conf.py`. It stops on a mistake (a name it does not know, a sound twice or in
+  no family, a family missing or with nothing built, a start sound left out) and writes `app/src/sound_conf.h` and
+  `core/engines/va/va_built.h`; `tests/run_tests.sh` fails while they do not match the file.
+- **A keyboard's own file**: copy `sounds.conf` into the keyboard's repository (`targets/<board>/sounds.conf`), write
+  its headers there with `python3 va/tools/sounds_conf.py targets/<board>/sounds.conf --app
+  targets/<board>/sound_conf.h --va targets/<board>/va_built.h`, and build with `APP_SOUND_CONF` and `OLS_VA_BUILT`
+  naming them (`-DAPP_SOUND_CONF='"…/sound_conf.h"' -DOLS_VA_BUILT='"…/va_built.h"'`).
+- **Sound numbers are fixed for good** (`core/engines/bank.h`): synth sounds 0–95, drum kits from 96, USER 1–8 from
+  112. A new synth sound takes the next free number at the end of `va_preset_t`; the settings, the live sets and the
+  USER sounds' origins never move. To add one: its table in `engine_va_presets.c`, its name, a line in `sounds.conf`,
+  then `python3 tools/level_sounds.py` to set its level.
 
 ## 4. Rules that keep it working
 

@@ -2,6 +2,20 @@
 
 # Next (dev)
 
+## 3 December 2026 — branch dev-sons: sounds.conf, sound numbers fixed for good, settings OLSI (dev-sounds dropped)
+
+- `sounds.conf` (from the dev-sounds branch, now on dev-sons with its 81 sounds): the sounds by name, family by
+  family: PRESET's order, the families' order, `~` hidden at start, `-` left out of the firmware (its table not
+  compiled), the sounds at start (T1–T4, A, the pads). `tools/sounds_conf.py` checks it (also: 11 sounds a family at
+  most, the SOUNDS screen's squares) and writes `app/src/sound_conf.h` and `core/engines/va/va_built.h`; the tests
+  check they match. A keyboard may bring its own (`APP_SOUND_CONF`, `OLS_VA_BUILT`). Docs: the forking guide's 3b.
+- Sound numbers fixed for good: synth sounds 0–95, drum kits from 96, USER from 112 (`bank.h`). Settings **"OLSI"**
+  (68 bytes: `hidden` 15 bytes, QUANT, CLOCK, a spare byte): from dev-sons' OLSH (74 synth sounds, 7 kits), OLSG,
+  OLSF and every older format, each sound to its number. dev-sounds' own "OLSH" (another layout under the same name)
+  is not read: its settings go back to the defaults.
+- dev merged into dev-sons (QUANTIZE AUTO, M-FLASHER MODE, the elastic LOOP REC): QUANT takes the byte evo kept free
+  for it, before CLOCK. The demo is bit-identical (`cmp`).
+
 ## 3 December 2026 — LOOP REC: an elastic take (4 → 8 → 12 bars)
 
 - The take keeps the track's own length (an empty track: the longest loop that plays) and grows by that length when
