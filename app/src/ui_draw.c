@@ -94,6 +94,8 @@ static void draw_header(void)
             c1 = C_GREEN;
         } else if (ui.msg_style == MSG_PRESS) { /* "REC (arrow down) PLAY FIRST": green, a button to press */
             c0 = c1 = C_GREEN;
+        } else if (ui.msg_style == MSG_WARN) {  /* "HOLD = PUNCH": orange, mind what the gesture does */
+            c0 = c1 = C_ORANGE;
         }
         int32_t x = 8;
         if (ui.msg_inf) {                       /* PERFORM: the loops (divided) and the filters */
@@ -744,7 +746,9 @@ static void draw_track(int t)
     int capturing = ui.cap_on && t == ui.cap_track;
     /* the elastic take (core live_record.c): green while it would end in the track's own length (or plays itself
      * back), orange once played past the point it started from (it grows) */
-    int growing = capturing && live.el_on && !live.el_closed && live.clock.tick - live.el_t0 >= live.el_ref;
+    int freeloop = capturing && live.el_on && live.el_free;   /* FREE LOOP: its own length, yellow */
+    int growing = capturing && live.el_on && !live.el_free && !live.el_closed
+                  && live.clock.tick - live.el_t0 >= live.el_ref;
     /* recording: from the first note taken (or the punch), the playhead paints the line pink where it records, so
      * the take's start is seen coming back round (when to stop); let go, it paints it back as it passes */
     uint8_t *painting = rec_painting;
@@ -782,7 +786,8 @@ static void draw_track(int t)
         last_x[t] = (int16_t)px;
         for (int32_t c = 0; c < 240; c++) {
             if ((pink[t][c >> 3] >> (c & 7)) & 1u) {
-                cv_rect(c, y0, 1, TRACK_ROW_H - 1, growing ? RGB(130, 62, 16) : (capturing ? RGB(24, 120, 52) : C_PINK_BG));
+                cv_rect(c, y0, 1, TRACK_ROW_H - 1, freeloop ? RGB(120, 100, 10)
+                        : (growing ? RGB(130, 62, 16) : (capturing ? RGB(24, 120, 52) : C_PINK_BG)));
             }
         }
     }
@@ -814,11 +819,15 @@ static void draw_track(int t)
         cv_rect(x, y, w, 3, note_colour);
     }
     if (capturing && live.el_on && live.el_ref) {
-        char b[12] = "";
-        int_text((int32_t)(live.el_len / OLS_TICKS_PER_BAR), b);     /* the bars it would have, ended now */
+        char b[16] = "";
+        if (freeloop) {
+            text_cat(b, "FREE ");
+        }
+        int_text((int32_t)(live.el_len / OLS_TICKS_PER_BAR), b + (freeloop ? 5 : 0));   /* the bars it would have now */
         text_cat(b, live.el_closed ? " BARS >" : " BARS");           /* ">": it plays itself back */
-        cv_rect(183, y0 + 2, 56, TRACK_ROW_H - 4, RGB(0, 0, 0));      /* readable over the notes */
-        cv_text(186, y0 + 3, &FONT_XS, b, growing ? C_ORANGE : C_MINT);
+        int32_t bx = freeloop ? 166 : 186;
+        cv_rect(bx - 3, y0 + 2, 239 - bx + 3, TRACK_ROW_H - 4, RGB(0, 0, 0));   /* readable over the notes */
+        cv_text(bx, y0 + 3, &FONT_XS, b, freeloop ? C_YELLOW : (growing ? C_ORANGE : C_MINT));
     }
 
     /* playhead */

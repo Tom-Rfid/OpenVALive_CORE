@@ -2,6 +2,14 @@
 
 # Next (dev)
 
+## 3 December 2026 — FREE LOOP (EDIT tapped twice), "HOLD = PUNCH"
+
+- EDIT tapped twice within 0.4 s (no note between): FREE LOOP, measured by nothing, no crossing: from its first note
+  to EDIT, to the nearest whole bar (1 to 12: 3, 5, 7 too); it becomes the track's length, the next take's reference.
+  The line yellow, "FREE 3 BARS" on its right (`LIVE_CAPTURE_ARM` b = 2).
+- EDIT held 0.4 s without a note: "HOLD = PUNCH / PLAY TO REPLACE" in orange (a punch, not a LOOP REC); let go
+  without playing, nothing happens (it used to arm a LOOP REC).
+
 ## 3 December 2026 — LOOP REC: an elastic take (4 → 8 → 12 bars)
 
 - The take keeps the track's own length (an empty track: the longest loop that plays) and grows by that length when

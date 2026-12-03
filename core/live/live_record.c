@@ -203,6 +203,11 @@ static int el_note(ols_live_t *L, uint32_t *age, ols_capture_note_t **out)
 /* the loop's length if the take ended now: the last note (not counting one on a crossing's "1") in whole el_refs */
 static uint32_t el_length(ols_live_t *L)
 {
+    if (L->el_free) {                           /* FREE LOOP: from its first note to now, to the nearest whole bar */
+        uint32_t span = L->clock.tick - L->el_t0, bars = (span + OLS_TICKS_PER_BAR / 2u) / OLS_TICKS_PER_BAR;
+        bars = bars < 1u ? 1u : (bars > OLS_MAX_BARS ? OLS_MAX_BARS : bars);
+        return bars * OLS_TICKS_PER_BAR;
+    }
     uint32_t r = L->el_ref, last = 0, age = L->cap_count;
     ols_capture_note_t *c;
     while (el_note(L, &age, &c)) {
@@ -259,6 +264,7 @@ static void el_finish(ols_live_t *L)
     L->el_on = 0;
     L->el_armed = 0;
     L->el_closed = 0;
+    L->el_free = 0;
     L->el_done = 1;
     L->cap_count = 0;                             /* the notes are used: the next capture starts afresh */
     L->quiet = 0;
@@ -269,10 +275,20 @@ void live_elastic_cancel(ols_live_t *L)
     L->el_on = 0;
     L->el_armed = 0;
     L->el_closed = 0;
+    L->el_free = 0;
 }
 
 void live_elastic_tick(ols_live_t *L, uint32_t now)
 {
+    if (L->el_free) {                           /* FREE LOOP: no crossing; it ends by EDIT, or at 12 bars */
+        if (now - L->el_t0 >= OLS_MAX_TICKS) {
+            el_commit(L);
+            el_finish(L);
+        } else {
+            L->el_len = el_length(L);
+        }
+        return;
+    }
     uint32_t r = L->el_ref, rel = now - L->el_t0;
     if (rel == 0u || rel % r != 0u) {
         return;
@@ -304,7 +320,7 @@ static void el_note_on(ols_live_t *L, int track)
         for (int t = 0; t < L->track_count; t++) {
             any |= L->track[t].pat.count != 0u;
         }
-        if (!any) {
+        if (!any && !L->el_free) {
             L->el_armed = 0;                      /* no loop anywhere to measure by: the take runs to EDIT (1, 2, 4, 8
                                                    * bars, "FULL LOOP AT END") */
             return;
@@ -493,6 +509,7 @@ OLS_COLD void ols_live_capture_arm(ols_live_t *L)
     L->el_closed = 0;
     L->el_done = 0;
     L->el_pushed = 0;
+    L->el_free = 0;
     L->el_track = L->current;
 }
 

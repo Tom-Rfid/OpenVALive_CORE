@@ -93,7 +93,8 @@ typedef enum {
     LIVE_RESTART,              /* every track back to its start, now (internal clock; external: the clock decides) */
     LIVE_NOTE_EDIT,            /* a loop's note: target = track, b = ols_note_edit_t, id = note index, v = the value */
     LIVE_PAN,                  /* target = track, v = -1 left .. 1 right (a spring-loaded wheel: back to 0) */
-    LIVE_CAPTURE_ARM,          /* a take starts afresh: the notes played from now on, LIVE_CAPTURE b = 1 makes the loop */
+    LIVE_CAPTURE_ARM,          /* a take starts afresh: the notes played from now on, LIVE_CAPTURE b = 1 makes the loop;
+                                * b = 2: a FREE LOOP (its own length, whole bars at the end, the track's next reference) */
     LIVE_SLICE,                /* b = 1 on / 0 off: the target track (or OLS_TRACK_ALL) opened and shut; id (on, !0):
                                 * the slice's length in ticks (24 = a 1/16; open the first half, shut the second) */
     LIVE_QUIET,                /* b = 1: the selected track is taken again (LOOP REC armed, EDIT held): its old notes go
@@ -199,6 +200,7 @@ typedef struct {
     uint8_t el_done;           /* it ended by itself (the crossing after a play-back, or the longest loop) */
     uint8_t el_pushed;         /* its undo step is pushed (the loop it replaces) */
     uint8_t el_track;
+    uint8_t el_free;           /* FREE LOOP: not measured; whole bars from its first note to EDIT (1..12), no crossing */
     uint16_t el_close_j;       /* the crossing it closed at: 1 = el_t0 + el_ref */
     uint32_t el_t0, el_ref;    /* its first note, the length it grows by (ticks) */
     uint32_t el_len;           /* the loop's length if it ended now (ticks) */

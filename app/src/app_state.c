@@ -140,7 +140,7 @@ static int live_sound_ok(uint32_t sound)
 #define C_RED RGB(235, 40, 40)
 #define C_VALUE RGB(130, 118, 178)               /* the values over their bars: grey violet, one colour
                                                   * (two colours cut a number in two as it changes) */
-enum { MSG_PLAIN, MSG_ARMED, MSG_TAKEN, MSG_NOT_TAKEN, MSG_PRESS };   /* press: "REC (arrow down) PLAY FIRST" in green */   /* armed: "LET GO .." green; taken: mint; not: orange */
+enum { MSG_PLAIN, MSG_ARMED, MSG_TAKEN, MSG_NOT_TAKEN, MSG_PRESS, MSG_WARN };   /* warn: orange, a gesture to mind */   /* press: "REC (arrow down) PLAY FIRST" in green */   /* armed: "LET GO .." green; taken: mint; not: orange */
 #define C_DARK_ORANGE RGB(200, 96, 20)
 #define C_LOOP_BG RGB(110, 18, 18)              /* a track whose loop (stutter) runs */
 
@@ -445,6 +445,9 @@ static struct {
                                                  * EDIT or a menu button takes it, a stop, REC or another line */
     uint8_t cap_armed;                          /* EDIT tapped while playing: the take waits for its first note */
     uint8_t edit_used;                          /* this EDIT press ended a take: nothing more on its release */
+    uint8_t cap_free;                           /* EDIT tapped twice: FREE LOOP, its own length (whole bars at EDIT) */
+    uint8_t edit_hint;                          /* EDIT held without a note: "HOLD = PUNCH" shows; let go, nothing */
+    uint32_t cap_armed_ms, edit_down_ms;        /* when the take was armed, when EDIT went down */
     uint8_t msg_inf;                            /* an infinity sign before the title (PERFORM: "∞ DIV / FILTER") */
     const char *msg_right;                      /* and at its right (SEL held: "A VOL"), 0 none */
     uint32_t msg_until;

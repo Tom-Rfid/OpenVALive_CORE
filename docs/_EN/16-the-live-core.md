@@ -83,6 +83,9 @@ catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus 
     longest loop reached, ends it by itself; EDIT, another line or a menu button end it too. One undo step.
   - With no loop anywhere to measure by, the take runs to EDIT: every note since the arm, its length from the first
     note to the end, rounded to 1, 2, 4 or 8 bars.
+  - **FREE LOOP** (`LIVE_CAPTURE_ARM` with b = 2; EDIT tapped twice within 0.4 s): measured by nothing, no crossing:
+    its length runs from its first note to EDIT, to the nearest whole bar (1 to 12, 3, 5, 7 too), and becomes the
+    track's length, the next take's reference. 12 bars end it by itself.
 
 ## Undo
 

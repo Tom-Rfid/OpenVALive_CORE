@@ -1041,6 +1041,7 @@ static void key_pressed(uint32_t k, uint32_t buttons)
     if (button_held(buttons, B_EDIT) && !ui.on_a && !ui.punch && live.clock.running && !live.recording) {
         send_live(LIVE_PUNCH, 1, 0, 0.0f, 0);   /* EDIT held + a note: record over, until EDIT is let go */
         ui.punch = 1;
+        ui.edit_hint = 0;
         char t[24] = "LET GO ";
         text_cat(t, BTN_NAME[B_EDIT]);
         text_cat(t, ": STOP");
@@ -1237,6 +1238,20 @@ static void button_pressed(uint32_t b, uint32_t buttons)
         break;
     case B_EDIT:                                /* a take running: it ends here; else on release: a take armed, or the
                                                  * end of a punch */
+        ui.edit_down_ms = plat_ms();
+        ui.edit_hint = 0;
+        if (ui.cap_armed && !ui.cap_on && !ui.cap_free && plat_ms() - ui.cap_armed_ms < 400u) {
+            ui.cap_free = 1;                    /* tapped twice: FREE LOOP, its own length (the track's next reference) */
+            ui.edit_used = 1;
+            send_live(LIVE_CAPTURE_ARM, 2, 0, 0.0f, 0);
+            char t[24] = "PLAY: ";
+            text_cat(t, BTN_NAME[B_EDIT]);
+            text_cat(t, " ENDS");
+            app_say("FREE LOOP", t);
+            ui.msg_style = MSG_ARMED;
+            ui.msg_until = plat_ms() + 1500u;
+            break;
+        }
         ui.punch = 0;
         ui.edit_used = ui.cap_armed;
         take_end();
@@ -1415,6 +1430,7 @@ static void take_end(void)
     }
     ui.cap_armed = 0;
     ui.cap_on = 0;
+    ui.cap_free = 0;
     send_live(LIVE_QUIET, 0, 0, 0.0f, 0);       /* the track's old loop plays again (given up), or the new one */
 }
 
@@ -1447,13 +1463,22 @@ static void edit_released(void)
         ui.edit_used = 0;
         return;
     }
+    if (ui.edit_hint) {                         /* held, "HOLD = PUNCH", nothing played: let go, nothing happens */
+        ui.edit_hint = 0;
+        ui.msg_until = 0;
+        send_live(LIVE_QUIET, 0, 0, 0.0f, 0);
+        return;
+    }
     if (!live.clock.running || ui.on_a) {
         send_live(LIVE_QUIET, 0, 0, 0.0f, 0);
         say_not_now("LOOP REC");                /* a loop is made while playing (PLAY first), on a track */
         return;
     }
-    send_live(LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0); /* tapped: a take waits for its first note, until EDIT again */
+    send_live(LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0); /* tapped: a take waits for its first note, until EDIT again (tapped
+                                                 * again within 0.4 s: FREE LOOP) */
     ui.cap_armed = 1;
+    ui.cap_free = 0;
+    ui.cap_armed_ms = plat_ms();
     ui.cap_on = 0;
     ui.cap_track = mirror.track;
     char t[24] = "PLAY: ";
@@ -1507,6 +1532,14 @@ static void validate_released(void)
 
 static void scan_buttons(uint32_t buttons)
 {
+    if (button_held(buttons, B_EDIT) && button_held(ui.buttons, B_EDIT) && !ui.edit_hint && !ui.punch
+        && !ui.edit_used && live.clock.running && !ui.on_a && !live.recording
+        && plat_ms() - ui.edit_down_ms >= 400u) {
+        ui.edit_hint = 1;                       /* EDIT held, no note yet: a punch, not a LOOP REC */
+        app_say("HOLD = PUNCH", "PLAY TO REPLACE");
+        ui.msg_style = MSG_WARN;
+        ui.msg_until = plat_ms() + 60000u;      /* (while it is held) */
+    }
     for (uint32_t b = 0; b < NB; b++) {
         uint32_t bit = 1u << b;
         if ((buttons & bit) && !(ui.buttons & bit)) {

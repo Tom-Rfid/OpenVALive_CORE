@@ -87,6 +87,9 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
     de menu aussi. Un seul pas d'annulation.
   - Sans aucune boucle pour mesurer, la prise va jusqu'à EDIT : toutes les notes depuis l'armement, sa longueur de la
     première note à la fin, arrondie à 1, 2, 4 ou 8 mesures.
+  - **FREE LOOP** (`LIVE_CAPTURE_ARM` avec b = 2 ; EDIT tapé deux fois en 0,4 s) : mesurée sur rien, sans recoupement :
+    sa longueur va de sa première note à EDIT, à la mesure entière la plus proche (1 à 12, 3, 5, 7 aussi), et devient
+    la longueur de la piste, la référence de la prise suivante. 12 mesures la terminent d'elle-même.
 
 ## Annuler
 

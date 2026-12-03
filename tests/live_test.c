@@ -480,6 +480,38 @@ static void test_elastic(void)
     ols_live_stop(&live);
 }
 
+/* FREE LOOP (EDIT tapped twice): its own length, whole bars from its first note to EDIT, no crossing */
+static void test_free_loop(void)
+{
+    elastic_setup();
+    ols_live_command(&live, LIVE_CAPTURE_ARM, 2, 0, 0.0f, 0);
+    CHECK(live.el_armed && live.el_free, "free loop: armed");
+    for (uint32_t b = 0; b < 20; b++) {
+        hit(BAR + b * 96u, (uint8_t)(60 + b));            /* bars 2..6: across the 4-bar point, not closed */
+    }
+    to_tick(BAR + 5u * BAR + 100u);                         /* 5 bars and a beat after its first note */
+    CHECK(live.el_on && !live.el_closed && live.el_len == 5u * BAR, "free loop: no crossing, 5 bars so far (%u)",
+          live.el_len / BAR);
+    ols_live_command(&live, LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    CHECK(live.track[0].pat.length == 5u * BAR && live.track[0].pat.count == 20 && !live.el_free,
+          "free loop: 5 bars, to the nearest bar (%u bars, %u notes)", live.track[0].pat.length / BAR,
+          live.track[0].pat.count);
+    /* the next take on this track is measured by those 5 bars */
+    ols_live_command(&live, LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0);
+    hit(live.clock.tick + 10u, 70);
+    CHECK(live.el_on && live.el_ref == 5u * BAR, "free loop: the track's next reference (%u bars)", live.el_ref / BAR);
+    ols_live_command(&live, LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    /* 2 bars and a half less a beat: 2 bars; 3 bars odd lengths too */
+    elastic_setup();
+    ols_live_command(&live, LIVE_CAPTURE_ARM, 2, 0, 0.0f, 0);
+    hit(BAR, 60);
+    hit(2u * BAR, 61);
+    to_tick(BAR + 3u * BAR - 120u);
+    ols_live_command(&live, LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    CHECK(live.track[0].pat.length == 3u * BAR, "free loop: 3 bars (%u)", live.track[0].pat.length / BAR);
+    ols_live_stop(&live);
+}
+
 static void test_capture_stopped(void)
 {
     setup_probes();
@@ -1429,6 +1461,7 @@ int main(void)
     test_capture_take();
     test_quiet();
     test_elastic();
+    test_free_loop();
     test_undo_depth();
     test_creative();
     test_scenes_morph_override();
