@@ -10,7 +10,7 @@ and in the tests. This page explains how it works and how to use it in your own 
 |---|---|
 | `live_types.h` | time units (96 ticks per quarter note), notes, patterns, a tiny random generator |
 | `clock.c` | the master clock: internal tempo or MIDI clock in, a free-running counter for CAPTURE |
-| `pattern.c` | a loop: up to 96 notes sorted by time, 1 step to 8 bars |
+| `pattern.c` | a loop: up to 96 notes sorted by time, 1 step to 12 bars |
 | `live.c` | tracks, transport, the sequencer and the mix (the render) |
 | `live_record.c` | REC (overdub) and CAPTURE |
 | `live_history.c` | undo / redo, clear, Creative Engine and Euclid on a track |
@@ -72,8 +72,17 @@ catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus 
   - if it was **stopped**, the first note becomes the downbeat and the transport starts at the point of the
     phrase where you are now. The loop carries on in time with your playing.
 - **A take** (`LIVE_CAPTURE_ARM`, then `LIVE_CAPTURE` with b = 1; EDIT tapped on the FM-1 and the SMK-37): the ring
-  starts afresh at the arm; at the end, every note of the track since the arm makes the loop, even across a long
-  silence, and its length runs from the first note to the end of the take.
+  starts afresh at the arm, and the take is **elastic** (`live_record.c`): its length is a whole number of the
+  track's own loop (an empty track: the longest loop that plays), 4 bars → 4, 8 or 12 (12 bars at most).
+  - Ended before the point it started from comes round again (its first note + that length, a *crossing*), it keeps
+    the track's length: what was played past the loop's end folds onto its start.
+  - Played across a crossing, it grows by one length. A note an 8th or less after a crossing is the phrase's last
+    note on the "1": it folds onto the start, no more bars.
+  - At a crossing it plays itself back (the old loop goes to the undo step). A note played then, past that 8th,
+    reopens it: the play-back stops at once and the take goes on. A whole round played back untouched, or the
+    longest loop reached, ends it by itself; EDIT, another line or a menu button end it too. One undo step.
+  - With no loop anywhere to measure by, the take runs to EDIT: every note since the arm, its length from the first
+    note to the end, rounded to 1, 2, 4 or 8 bars.
 
 ## Undo
 

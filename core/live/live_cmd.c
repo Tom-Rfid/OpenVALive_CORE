@@ -102,6 +102,7 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         if (!L->recording) {
             live_take_end(L);                   /* its notes to the grid (QUANT) */
         } else {
+            live_elastic_cancel(L);             /* (a LOOP REC take is given up) */
             ols_live_undo_push(L, L->current);  /* the whole take is one undo step */
             live_take_begin(L);
             record_on_muted(L);

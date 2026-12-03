@@ -161,6 +161,172 @@ static void take_quantize(ols_live_t *L, ols_track_t *tr, uint32_t first)
     }
 }
 
+/* ---------------------------------------------------------------- the LOOP REC take: an elastic loop
+ *
+ * Its length is a whole number of the track's own loop (el_ref: 4 bars -> 4, 8, 12). Played past the point it started
+ * from (el_t0 + el_ref, a "crossing"), it grows; a note an 8th or less after a crossing is the phrase's last note on
+ * the "1", not more bars. At a crossing it plays itself back (committed to the track, the old loop in the undo step);
+ * a note played then (past that 8th) reopens it: the play-back stops at once and the take goes on. It ends with EDIT
+ * (LIVE_CAPTURE 1), another line, or by itself at the next crossing after a play-back, or at the longest loop. */
+
+#define EL_TOL (OLS_PPQN / 2u)                  /* an 8th after a crossing: still the phrase's end */
+
+static uint32_t el_reference(const ols_live_t *L, int track)
+{
+    const ols_track_t *tr = &L->track[track];
+    uint32_t r = tr->pat.length;
+    if (tr->pat.count == 0u) {                  /* an empty track: the longest loop that plays, as a reference */
+        uint32_t longest = 0;
+        for (int t = 0; t < L->track_count; t++) {
+            if (L->track[t].pat.count && L->track[t].pat.length > longest) {
+                longest = L->track[t].pat.length;
+            }
+        }
+        r = longest ? longest : r;
+    }
+    return r < OLS_TICKS_PER_STEP ? OLS_TICKS_PER_STEP : (r > OLS_MAX_TICKS ? OLS_MAX_TICKS : r);
+}
+
+/* the take's notes in the ring, oldest first: index by age, -1 at the end */
+static int el_note(ols_live_t *L, uint32_t *age, ols_capture_note_t **out)
+{
+    while (*age > 0u) {
+        ols_capture_note_t *c = capture_at(L, --*age);
+        if (c->track == L->el_track && c->on_grid && c->t >= L->el_t0) {
+            *out = c;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the loop's length if the take ended now: the last note (not counting one on a crossing's "1") in whole el_refs */
+static uint32_t el_length(ols_live_t *L)
+{
+    uint32_t r = L->el_ref, last = 0, age = L->cap_count;
+    ols_capture_note_t *c;
+    while (el_note(L, &age, &c)) {
+        uint32_t rel = c->t - L->el_t0;
+        if (rel >= r && rel % r < EL_TOL) {
+            continue;
+        }
+        last = rel > last ? rel : last;
+    }
+    uint32_t k = last / r + 1u, most = OLS_MAX_TICKS / r;
+    return (k > most ? (most ? most : 1u) : k) * r;
+}
+
+/* the take into the track (one undo step for the whole take), in time where it was played */
+static void el_commit(ols_live_t *L)
+{
+    int track = L->el_track;
+    ols_track_t *tr = &L->track[track];
+    if (!L->el_pushed) {
+        ols_live_undo_push(L, track);
+        L->el_pushed = 1;
+    }
+    uint32_t len = el_length(L), now = capture_now(L), age = L->cap_count;
+    live_sequencer_notes_off(L, tr);
+    pattern_clear(&tr->pat, len);
+    ols_capture_note_t *c;
+    while (el_note(L, &age, &c)) {
+        uint32_t d = c->len ? c->len : (now > c->t ? now - c->t : OLS_TICKS_PER_STEP);
+        d = d > len ? len : (d < 1u ? 1u : d);
+        int at = pattern_add(&tr->pat, c->t % len, d, c->note, c->vel);
+        if (at >= 0) {
+            tr->pat.n[at].chance |= TAKE_MARK;
+        }
+    }
+    take_quantize(L, tr, L->el_t0 % len);         /* the take to the grid (QUANT) */
+    L->el_len = len;
+    L->quiet = 0;                                 /* the track plays the take */
+    L->changes++;
+}
+
+/* a note after a play-back: the old loop back (quiet), the take goes on */
+static void el_reopen(ols_live_t *L)
+{
+    ols_track_t *tr = &L->track[L->el_track];
+    live_sequencer_notes_off(L, tr);
+    ols_live_undo_track(L, L->el_track);
+    L->el_pushed = 0;
+    L->el_closed = 0;
+    L->quiet = (uint8_t)(L->el_track + 1);
+}
+
+static void el_finish(ols_live_t *L)
+{
+    L->el_on = 0;
+    L->el_armed = 0;
+    L->el_closed = 0;
+    L->el_done = 1;
+    L->cap_count = 0;                             /* the notes are used: the next capture starts afresh */
+    L->quiet = 0;
+}
+
+void live_elastic_cancel(ols_live_t *L)
+{
+    L->el_on = 0;
+    L->el_armed = 0;
+    L->el_closed = 0;
+}
+
+void live_elastic_tick(ols_live_t *L, uint32_t now)
+{
+    uint32_t r = L->el_ref, rel = now - L->el_t0;
+    if (rel == 0u || rel % r != 0u) {
+        return;
+    }
+    uint32_t j = rel / r;
+    if (L->el_closed) {
+        if (j > L->el_close_j) {
+            el_finish(L);                         /* played back a whole round untouched: it stays */
+        }
+        return;
+    }
+    el_commit(L);                                 /* the crossing: it plays itself back */
+    if ((j + 1u) * r > OLS_MAX_TICKS) {
+        el_finish(L);                             /* the longest loop: no more bars */
+        return;
+    }
+    L->el_closed = 1;
+    L->el_close_j = (uint16_t)j;
+}
+
+static void el_note_on(ols_live_t *L, int track)
+{
+    if (!L->el_armed || track != L->el_track || !L->clock.running || L->recording) {
+        return;
+    }
+    uint32_t now = L->clock.tick;
+    if (!L->el_on) {
+        int any = 0;
+        for (int t = 0; t < L->track_count; t++) {
+            any |= L->track[t].pat.count != 0u;
+        }
+        if (!any) {
+            L->el_armed = 0;                      /* no loop anywhere to measure by: the take runs to EDIT (1, 2, 4, 8
+                                                   * bars, "FULL LOOP AT END") */
+            return;
+        }
+        L->el_on = 1;
+        L->el_t0 = now;
+        L->el_ref = el_reference(L, track);
+        L->el_len = L->el_ref;
+        L->el_closed = 0;
+        return;
+    }
+    uint32_t rel = now - L->el_t0;
+    if (L->el_closed) {
+        if (rel / L->el_ref == L->el_close_j && rel % L->el_ref < EL_TOL) {
+            el_commit(L);                         /* the "1": the take's last note, played back with it */
+        } else {
+            el_reopen(L);                         /* still playing: the take goes on */
+        }
+    }
+    L->el_len = el_length(L);
+}
+
 void live_take_begin(ols_live_t *L)
 {
     L->take_on = 1;
@@ -183,6 +349,7 @@ void live_take_end(ols_live_t *L)
 void live_record_note_on(ols_live_t *L, int track, uint8_t note, uint8_t vel)
 {
     capture_note_on(L, track, note, vel);
+    el_note_on(L, track);
 
     ols_track_t *tr = &L->track[track];
     if (!L->recording || !L->clock.running || track != L->current
@@ -203,6 +370,9 @@ void live_record_note_on(ols_live_t *L, int track, uint8_t note, uint8_t vel)
 void live_record_note_off(ols_live_t *L, int track, uint8_t note)
 {
     capture_note_off(L, track, note);
+    if (L->el_on && L->el_closed && track == L->el_track) {
+        el_commit(L);                             /* its length known now */
+    }
 
     ols_track_t *tr = &L->track[track];
     for (int i = 0; i < tr->held_count; i++) {
@@ -318,9 +488,29 @@ OLS_COLD int ols_live_capture(ols_live_t *L)
 OLS_COLD void ols_live_capture_arm(ols_live_t *L)
 {
     L->cap_count = 0;
+    L->el_armed = 1;                              /* the elastic take waits for its first note on this track */
+    L->el_on = 0;
+    L->el_closed = 0;
+    L->el_done = 0;
+    L->el_pushed = 0;
+    L->el_track = L->current;
 }
 
 OLS_COLD int ols_live_capture_take(ols_live_t *L)
 {
+    if (L->el_armed) {
+        int made = L->el_on;
+        if (made) {
+            if (!L->el_closed || !L->el_pushed) {
+                el_commit(L);
+            }
+            el_finish(L);
+        } else {
+            live_elastic_cancel(L);
+        }
+        L->el_done = 0;                           /* (ended by EDIT, not by itself) */
+        L->quiet = 0;
+        return made;
+    }
     return capture_notes(L, 1);
 }

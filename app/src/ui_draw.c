@@ -729,7 +729,22 @@ static void draw_track(int t)
         ui.cap_on = 0;                          /* (a stop, REC, another line: the take is given up) */
         ui.cap_armed = 0;
     }
+    if (ui.cap_on && t == ui.cap_track && live.el_done && !live.el_on) {
+        ui.cap_on = 0;                          /* the take ended by itself: played back a round untouched, or the
+                                                 * longest loop */
+        ui.cap_armed = 0;
+        char m[12] = "T1 ";
+        m[1] = (char)('1' + t);
+        int_text((int32_t)(p->length / OLS_TICKS_PER_BAR), m + 3);
+        text_cat(m, " BARS");
+        app_say("LOOP CAPTURED", m);
+        ui.msg_style = MSG_TAKEN;
+        ui.msg_until = plat_ms() + 1200u;
+    }
     int capturing = ui.cap_on && t == ui.cap_track;
+    /* the elastic take (core live_record.c): green while it would end in the track's own length (or plays itself
+     * back), orange once played past the point it started from (it grows) */
+    int growing = capturing && live.el_on && !live.el_closed && live.clock.tick - live.el_t0 >= live.el_ref;
     /* recording: from the first note taken (or the punch), the playhead paints the line pink where it records, so
      * the take's start is seen coming back round (when to stop); let go, it paints it back as it passes */
     uint8_t *painting = rec_painting;
@@ -767,7 +782,7 @@ static void draw_track(int t)
         last_x[t] = (int16_t)px;
         for (int32_t c = 0; c < 240; c++) {
             if ((pink[t][c >> 3] >> (c & 7)) & 1u) {
-                cv_rect(c, y0, 1, TRACK_ROW_H - 1, capturing ? RGB(24, 120, 52) : C_PINK_BG);
+                cv_rect(c, y0, 1, TRACK_ROW_H - 1, growing ? RGB(130, 62, 16) : (capturing ? RGB(24, 120, 52) : C_PINK_BG));
             }
         }
     }
@@ -797,6 +812,13 @@ static void draw_track(int t)
             w = STRIP_X + STRIP_W - x;
         }
         cv_rect(x, y, w, 3, note_colour);
+    }
+    if (capturing && live.el_on && live.el_ref) {
+        char b[12] = "";
+        int_text((int32_t)(live.el_len / OLS_TICKS_PER_BAR), b);     /* the bars it would have, ended now */
+        text_cat(b, live.el_closed ? " BARS >" : " BARS");           /* ">": it plays itself back */
+        cv_rect(183, y0 + 2, 56, TRACK_ROW_H - 4, RGB(0, 0, 0));      /* readable over the notes */
+        cv_text(186, y0 + 3, &FONT_XS, b, growing ? C_ORANGE : C_MINT);
     }
 
     /* playhead */

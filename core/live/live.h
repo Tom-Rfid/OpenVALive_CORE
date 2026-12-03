@@ -191,6 +191,17 @@ typedef struct {
     uint16_t take_first;       /* where the take's first note started in its loop, as played */
     uint32_t punch_start;      /* clock tick of the punch: after one loop length it only adds */
     uint8_t quiet;             /* track + 1 being taken again (LIVE_QUIET): only its take's notes play; 0: none */
+    /* the LOOP REC take (LIVE_CAPTURE_ARM, then its first note): it grows by the track's own length (el_ref) while it
+     * is played across the point it started from, and plays itself back there when nothing more is played */
+    uint8_t el_armed;          /* armed (EDIT tapped): waits for its first note on el_track */
+    uint8_t el_on;             /* running, from its first note (el_t0, clock ticks) */
+    uint8_t el_closed;         /* played back: no note at the last crossing (el_close_j); a note reopens it */
+    uint8_t el_done;           /* it ended by itself (the crossing after a play-back, or the longest loop) */
+    uint8_t el_pushed;         /* its undo step is pushed (the loop it replaces) */
+    uint8_t el_track;
+    uint16_t el_close_j;       /* the crossing it closed at: 1 = el_t0 + el_ref */
+    uint32_t el_t0, el_ref;    /* its first note, the length it grows by (ticks) */
+    uint32_t el_len;           /* the loop's length if it ended now (ticks) */
     float swing;               /* 0..1: 1 pushes every off-beat 16th by two thirds of a step */
     float master;              /* mix gain */
     uint32_t rng;

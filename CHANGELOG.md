@@ -2,6 +2,16 @@
 
 # Next (dev)
 
+## 3 December 2026 — LOOP REC: an elastic take (4 → 8 → 12 bars)
+
+- The take keeps the track's own length (an empty track: the longest loop that plays) and grows by that length when
+  played across the point it started from: 4 → 8 → 12 bars (`OLS_MAX_BARS` is now 12). A note an 8th or less after
+  that point is the phrase's end on the "1": no more bars. Ended before it, the end folds onto the loop's start.
+- Silent at that point, the take plays itself back; a note played then reopens it (the play-back stops at once); a
+  round untouched or 12 bars end it by itself ("LOOP CAPTURED T2 8 BARS"). One undo step.
+- On the screen: the line green, orange once it grows, the bars it would have on its right ("8 BARS", "8 BARS >"
+  while it plays itself back). With no loop anywhere, LOOP REC is as before (1, 2, 4 or 8 bars at EDIT).
+
 ## 3 December 2026 — LOOP REC and the punch: the track's old loop goes quiet
 
 - From EDIT pressed (LOOP REC armed, or held for a punch) until the take ends, the selected track's old notes are

@@ -10,7 +10,7 @@ web et dans les tests. Cette page explique comment il marche et comment l'utilis
 |---|---|
 | `live_types.h` | unités de temps (96 ticks par noire), notes, motifs, un petit générateur aléatoire |
 | `clock.c` | l'horloge maître : tempo interne ou horloge MIDI, un compteur libre pour CAPTURE |
-| `pattern.c` | une boucle : jusqu'à 96 notes triées, de 1 pas à 8 mesures |
+| `pattern.c` | une boucle : jusqu'à 96 notes triées, de 1 pas à 12 mesures |
 | `live.c` | pistes, transport, séquenceur et mixage (le rendu) |
 | `live_record.c` | REC (overdub) et CAPTURE |
 | `live_history.c` | annuler / rétablir, effacer, Creative Engine et Euclide sur une piste |
@@ -75,8 +75,18 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
   - s'il était **arrêté**, la première note devient le premier temps et le transport démarre à l'endroit de la
     phrase où l'on se trouve. La boucle continue en rythme avec ce qu'on jouait.
 - **Prise** (`LIVE_CAPTURE_ARM`, puis `LIVE_CAPTURE` avec b = 1 ; EDIT tapé sur le FM-1 et le SMK-37) : l'anneau repart
-  de zéro à l'armement ; à la fin, toutes les notes de la piste depuis l'armement font la boucle, même après un long
-  silence, et sa longueur va de la première note à la fin de la prise.
+  de zéro à l'armement, et la prise est **élastique** (`live_record.c`) : sa longueur est un nombre entier de la
+  boucle de la piste (une piste vide : la plus longue boucle qui joue), 4 mesures → 4, 8 ou 12 (12 mesures au plus).
+  - Finie avant que son point de départ revienne (sa première note + cette longueur, un *recoupement*), elle garde la
+    longueur de la piste : ce qui a été joué après la fin de la boucle se replie sur son début.
+  - Jouée à travers un recoupement, elle grandit d'une longueur. Une note une croche ou moins après un recoupement
+    est la dernière note de la phrase, sur le « 1 » : elle se replie sur le début, pas de mesures en plus.
+  - À un recoupement, elle se rejoue (l'ancienne boucle va dans le pas d'annulation). Une note jouée alors, après
+    cette croche, la rouvre : la relecture s'arrête tout de suite et la prise continue. Un tour entier rejoué sans
+    rien toucher, ou la boucle la plus longue atteinte, la termine d'elle-même ; EDIT, une autre ligne ou un bouton
+    de menu aussi. Un seul pas d'annulation.
+  - Sans aucune boucle pour mesurer, la prise va jusqu'à EDIT : toutes les notes depuis l'armement, sa longueur de la
+    première note à la fin, arrondie à 1, 2, 4 ou 8 mesures.
 
 ## Annuler
 

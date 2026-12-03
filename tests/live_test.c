@@ -361,6 +361,125 @@ static void test_quiet(void)
     CHECK(live.quiet == 0, "STOP ends quiet");
 }
 
+/* ---------------------------------------------------------------- the elastic LOOP REC take */
+
+#define BAR OLS_TICKS_PER_BAR
+static void to_tick(uint32_t t)
+{
+    if (live.clock.tick < t) {
+        run((t - live.clock.tick) * TICK);
+    }
+}
+static void hit(uint32_t t, uint8_t note)
+{
+    to_tick(t);
+    ols_live_note_on(&live, 0, note, 100);
+    to_tick(t + 12u);
+    ols_live_note_off(&live, 0, note);
+}
+/* track 0 holds a 4-bar loop (one note), the transport plays, LOOP REC is armed: the take is measured by 4 bars */
+static void elastic_setup(void)
+{
+    setup_probes();
+    ols_live_stop(&live);
+    live.current = 0;
+    for (int t = 0; t < OLS_TRACKS; t++) {
+        live.track[t].pat.count = 0;
+    }
+    pattern_set_length(&live.track[0].pat, 4u * BAR);
+    pattern_add(&live.track[0].pat, 0, 24, 40, 100);
+    ols_live_play(&live);
+    ols_live_command(&live, LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0);
+}
+static int has_note(uint8_t note)
+{
+    for (uint16_t i = 0; i < live.track[0].pat.count; i++) {
+        if (live.track[0].pat.n[i].note == note) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void test_elastic(void)
+{
+    /* started in bar 2, the last note in bar 5 (before the point it started from), EDIT: back to 4 bars, folded */
+    elastic_setup();
+    for (uint32_t b = 0; b < 12; b++) {
+        hit(BAR + b * 96u, (uint8_t)(60 + b));            /* a beat each, bars 2..4 */
+    }
+    hit(4u * BAR + 96u, 80);                               /* bar 5, beat 2: in the green */
+    to_tick(4u * BAR + 200u);
+    ols_live_command(&live, LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    CHECK(live.track[0].pat.length == 4u * BAR && live.track[0].pat.count == 13 && !has_note(40),
+          "elastic: ended before the start point = the track's 4 bars, the end folded on bar 1 (%u bars, %u notes)",
+          live.track[0].pat.length / BAR, live.track[0].pat.count);
+    CHECK(!live.el_on && !live.el_armed && live.quiet == 0, "elastic: EDIT ends it");
+
+    /* played across the start point (past an 8th): 8 bars */
+    elastic_setup();
+    for (uint32_t b = 0; b < 20; b++) {
+        hit(BAR + b * 96u, (uint8_t)(60 + b));            /* bars 2..6 */
+    }
+    to_tick(6u * BAR + 50u);
+    CHECK(live.el_on && !live.el_closed && live.el_len == 8u * BAR, "elastic: still played past the start point: "
+          "it grows (%u bars)", live.el_len / BAR);
+    ols_live_command(&live, LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    CHECK(live.track[0].pat.length == 8u * BAR && live.track[0].pat.count == 20, "elastic: 8 bars (%u, %u notes)",
+          live.track[0].pat.length / BAR, live.track[0].pat.count);
+
+    /* a note an 8th or less after the start point is the phrase's end on the "1": no more bars */
+    elastic_setup();
+    hit(BAR, 60);
+    hit(3u * BAR, 61);
+    hit(5u * BAR + 30u, 62);                               /* 30 ticks after the start point (an 8th = 48) */
+    to_tick(5u * BAR + 100u);
+    ols_live_command(&live, LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    CHECK(live.track[0].pat.length == 4u * BAR && live.track[0].pat.count == 3, "elastic: the \"1\" stays in 4 bars "
+          "(%u bars, %u notes)", live.track[0].pat.length / BAR, live.track[0].pat.count);
+
+    /* nothing played at the start point: it plays itself back; a round untouched and it is done */
+    elastic_setup();
+    hit(BAR, 60);
+    hit(2u * BAR, 61);
+    to_tick(5u * BAR - 2u);
+    probe[0].on_count = 0;
+    to_tick(5u * BAR + 1u);
+    CHECK(live.el_on && live.el_closed && live.track[0].pat.length == 4u * BAR && has_note(60) && !has_note(40)
+          && live.quiet == 0, "elastic: silent at the start point: the take plays back");
+    to_tick(5u * BAR + 30u);
+    CHECK(probe[0].on_count == 1 && probe[0].on_note[0] == 60, "elastic: ...from its first note (%d)",
+          probe[0].on_count);
+    to_tick(9u * BAR + 2u);
+    CHECK(!live.el_on && live.el_done && live.track[0].pat.length == 4u * BAR, "elastic: a round untouched: done");
+    ols_live_undo_track(&live, 0);
+    CHECK(has_note(40) && live.track[0].pat.count == 1, "elastic: one undo puts the old loop back");
+
+    /* played again after the play-back: it stops at once, the take goes on (8 bars) */
+    elastic_setup();
+    hit(BAR, 60);
+    hit(2u * BAR, 61);
+    to_tick(5u * BAR + 10u);
+    CHECK(live.el_closed, "elastic: playing back");
+    hit(5u * BAR + 200u, 62);
+    CHECK(!live.el_closed && has_note(40) && live.quiet == 1, "elastic: a note: the play-back stops, the old loop "
+          "back under quiet");
+    to_tick(6u * BAR);
+    ols_live_command(&live, LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    CHECK(live.track[0].pat.length == 8u * BAR && live.track[0].pat.count == 3, "elastic: reopened: 8 bars (%u, %u)",
+          live.track[0].pat.length / BAR, live.track[0].pat.count);
+
+    /* the longest loop: 12 bars, it ends by itself */
+    elastic_setup();
+    for (uint32_t b = 0; b < 45; b++) {
+        hit(BAR + b * 96u, (uint8_t)(40 + b));             /* bars 2..12, and on */
+    }
+    to_tick(13u * BAR + 1u);
+    CHECK(!live.el_on && live.el_done && live.track[0].pat.length == 12u * BAR, "elastic: 12 bars at most, then it "
+          "ends (%u bars)", live.track[0].pat.length / BAR);
+    ols_live_stop(&live);
+}
+
 static void test_capture_stopped(void)
 {
     setup_probes();
@@ -1309,6 +1428,7 @@ int main(void)
     test_capture_running();
     test_capture_take();
     test_quiet();
+    test_elastic();
     test_undo_depth();
     test_creative();
     test_scenes_morph_override();
