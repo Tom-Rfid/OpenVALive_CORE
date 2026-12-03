@@ -96,6 +96,9 @@ typedef enum {
     LIVE_CAPTURE_ARM,          /* a take starts afresh: the notes played from now on, LIVE_CAPTURE b = 1 makes the loop */
     LIVE_SLICE,                /* b = 1 on / 0 off: the target track (or OLS_TRACK_ALL) opened and shut; id (on, !0):
                                 * the slice's length in ticks (24 = a 1/16; open the first half, shut the second) */
+    LIVE_QUIET,                /* b = 1: the selected track is taken again (LOOP REC armed, EDIT held): its old notes go
+                                * quiet, only the keys and the take's own notes sound; 0: they play again. A punch's end,
+                                * CAPTURE and STOP end it too */
     LIVE_CMD_COUNT
 } ols_live_cmd_t;
 
@@ -187,6 +190,7 @@ typedef struct {
     uint8_t take_on;           /* 1: a take runs, 2: its first note is known (take_first) */
     uint16_t take_first;       /* where the take's first note started in its loop, as played */
     uint32_t punch_start;      /* clock tick of the punch: after one loop length it only adds */
+    uint8_t quiet;             /* track + 1 being taken again (LIVE_QUIET): only its take's notes play; 0: none */
     float swing;               /* 0..1: 1 pushes every off-beat 16th by two thirds of a step */
     float master;              /* mix gain */
     uint32_t rng;

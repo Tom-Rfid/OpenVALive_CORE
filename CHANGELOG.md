@@ -2,6 +2,13 @@
 
 # Next (dev)
 
+## 3 December 2026 — LOOP REC and the punch: the track's old loop goes quiet
+
+- From EDIT pressed (LOOP REC armed, or held for a punch) until the take ends, the selected track's old notes are
+  silent (`LIVE_QUIET`): only the keys and the take's own notes sound; the other tracks play on. The punch's notes
+  play when the loop comes round. EDIT, a menu button, STOP or another line ends it.
+- Another line selected during a LOOP REC take ends the take on its own track (ENV undoes it).
+
 ## 2 December 2026 — OPTION CONTROL: M-FLASHER MODE (a target with APP_UPDATE_MODE: the SMK-37)
 
 - The chip's update mode on demand, for M-Flasher: PRESET turned twice within 3 s. Nothing at power-on (SEQ + REC

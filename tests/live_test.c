@@ -315,6 +315,52 @@ static void test_punch(void)
     ols_live_stop(&live);
 }
 
+/* LIVE_QUIET (EDIT pressed: LOOP REC armed, a punch): the track's old loop goes quiet, the keys and the take sound */
+static void test_quiet(void)
+{
+    setup_probes();
+    ols_live_stop(&live);
+    live.current = 0;
+    pattern_set_length(&live.track[0].pat, OLS_TICKS_PER_BAR);
+    live.track[0].pat.count = 0;
+    for (int st = 0; st < 4; st++) {
+        pattern_add(&live.track[0].pat, (uint32_t)st * 96u + 12u, 24, (uint8_t)(60 + st), 100);
+    }
+    ols_live_play(&live);
+    run(OLS_TICKS_PER_BAR * TICK);
+    CHECK(probe[0].on_count == 4, "the loop plays (%d notes)", probe[0].on_count);
+    ols_live_command(&live, LIVE_QUIET, 1, 0, 0.0f, 0);
+    probe[0].on_count = 0;
+    run(OLS_TICKS_PER_BAR * TICK);
+    CHECK(probe[0].on_count == 0, "quiet: the old loop is silent (%d notes)", probe[0].on_count);
+    ols_live_note_on(&live, 0, 72, 100);       /* the keys still sound */
+    run(12 * TICK);
+    ols_live_note_off(&live, 0, 72);
+    CHECK(probe[0].on_count == 1 && probe[0].on_note[0] == 72, "quiet: the key sounds");
+    /* a punch while quiet: the notes it records play when the loop comes round, the old ones do not */
+    ols_live_command(&live, LIVE_PUNCH, 1, 0, 0.0f, 0);
+    ols_live_note_on(&live, 0, 74, 100);
+    run(12 * TICK);
+    ols_live_note_off(&live, 0, 74);
+    probe[0].on_count = 0;
+    run(OLS_TICKS_PER_BAR * TICK);
+    int took = 0, old = 0;
+    for (int i = 0; i < probe[0].on_count && i < 64; i++) {
+        took += probe[0].on_note[i] == 74;
+        old += probe[0].on_note[i] >= 60 && probe[0].on_note[i] <= 63;
+    }
+    CHECK(took == 1 && old == 0, "quiet punch: the take plays (%d), the old notes do not (%d)", took, old);
+    ols_live_command(&live, LIVE_PUNCH, 0, 0, 0.0f, 0);
+    CHECK(live.quiet == 0, "EDIT let go: quiet ends");
+    probe[0].on_count = 0;
+    run(OLS_TICKS_PER_BAR * TICK);
+    CHECK(probe[0].on_count == 1 && probe[0].on_note[0] == 74, "...the loop the punch left plays (%d notes)",
+          probe[0].on_count);                  /* (a whole bar punched: the old notes were all replaced) */
+    ols_live_command(&live, LIVE_QUIET, 1, 0, 0.0f, 0);
+    ols_live_stop(&live);
+    CHECK(live.quiet == 0, "STOP ends quiet");
+}
+
 static void test_capture_stopped(void)
 {
     setup_probes();
@@ -1262,6 +1308,7 @@ int main(void)
     test_punch();
     test_capture_running();
     test_capture_take();
+    test_quiet();
     test_undo_depth();
     test_creative();
     test_scenes_morph_override();

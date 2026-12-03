@@ -113,6 +113,7 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         }
         break;
     case LIVE_CAPTURE:
+        L->quiet = 0;
         if (b) {
             ols_live_capture_take(L);
         } else {
@@ -153,6 +154,17 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
             live_take_end(L);
             L->recording = 0;
             L->punch = 0;
+        }
+        if (!b) {
+            L->quiet = 0;                       /* EDIT let go: the old notes play again (what the punch left) */
+        }
+        break;
+    case LIVE_QUIET:
+        if (b && L->current < L->track_count) {
+            L->quiet = (uint8_t)(L->current + 1);
+            live_sequencer_notes_off(L, &L->track[L->current]);    /* what the old loop holds stops now */
+        } else if (!b) {
+            L->quiet = 0;
         }
         break;
     case LIVE_UNDO:

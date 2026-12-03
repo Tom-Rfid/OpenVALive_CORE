@@ -68,8 +68,6 @@ static void capture_note_off(ols_live_t *L, int track, uint8_t note)
 
 /* ---------------------------------------------------------------- recording */
 
-/* the take's notes carry this bit in `chance` (0..100: the bit is free, and >= 100 plays always) until it ends */
-#define TAKE_MARK 0x80u
 #define FLAM_TICKS 5u                           /* hits this close are one (a flam): ~26 ms at 120 BPM */
 #define ROLL_GAP (OLS_TICKS_PER_STEP * 3u / 4u)   /* hits closer than this, three or more: a roll */
 #define ROLL_MIN 3u

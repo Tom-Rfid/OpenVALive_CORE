@@ -225,7 +225,8 @@ static void play_track_tick(ols_live_t *L, int t, uint32_t now)
                 set_skip_bit(tr, i, 1);
             }
         }
-        if (skip_bit(tr, i) || ols_live_track_silent(L, t)) {
+        if (skip_bit(tr, i) || ols_live_track_silent(L, t)
+            || (L->quiet == (uint8_t)(t + 1) && !(n->chance & TAKE_MARK))) {  /* taken again: the old notes wait */
             continue;
         }
 
@@ -671,6 +672,7 @@ void ols_live_stop(ols_live_t *L)
     }
     L->recording = 0;
     L->punch = 0;
+    L->quiet = 0;
     live_stutter_end(L);
     L->rec_from = 0;
     /* what waited for a bar happens now */

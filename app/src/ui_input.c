@@ -1240,6 +1240,10 @@ static void button_pressed(uint32_t b, uint32_t buttons)
         ui.punch = 0;
         ui.edit_used = ui.cap_armed;
         take_end();
+        if (!ui.edit_used && live.clock.running && !ui.on_a && !live.recording) {
+            send_live(LIVE_QUIET, 1, 0, 0.0f, 0);   /* the track is taken again: its old loop goes quiet, only the
+                                                     * keys sound (until the take or the punch ends) */
+        }
         break;
     case B_ENV:
         if (ui.on_a) {
@@ -1411,6 +1415,7 @@ static void take_end(void)
     }
     ui.cap_armed = 0;
     ui.cap_on = 0;
+    send_live(LIVE_QUIET, 0, 0, 0.0f, 0);       /* the track's old loop plays again (given up), or the new one */
 }
 
 /* REC let go: record on / off (a take is made while the loops play: PLAY first), unless it served RESET */
@@ -1443,6 +1448,7 @@ static void edit_released(void)
         return;
     }
     if (!live.clock.running || ui.on_a) {
+        send_live(LIVE_QUIET, 0, 0, 0.0f, 0);
         say_not_now("LOOP REC");                /* a loop is made while playing (PLAY first), on a track */
         return;
     }
@@ -1547,6 +1553,9 @@ static int32_t detents(int role)
 /* the line selected: a track, or A (TRACKS) */
 static void select_line(int32_t to)
 {
+    if (ui.cap_armed && (to == TRACKS || to != (int32_t)mirror.track)) {
+        take_end();                             /* another line: the loop take ends on its own track (ENV undoes it) */
+    }
     ui.pend_sound = -1;                         /* a sound waiting for SEL is given up */
     ui.turned_at = 0;
     ui.redraw = 1;

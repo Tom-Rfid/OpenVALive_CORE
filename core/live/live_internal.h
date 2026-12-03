@@ -54,6 +54,9 @@ static inline uint16_t live_param_count(const ols_track_t *tr)
 /* live.c */
 void live_sequencer_notes_off(ols_live_t *L, ols_track_t *tr);
 
+/* the take's notes carry this bit in `chance` (0..100: the bit is free, and >= 100 plays always) until it ends */
+#define TAKE_MARK 0x80u
+
 /* live_scenes.c */
 void live_stutter_end(ols_live_t *L);
 void live_xfade_begin(ols_live_t *L, int slot, uint32_t now);
