@@ -1061,10 +1061,32 @@ static uint32_t app_play_vel(uint32_t key_note, uint32_t velocity)
     return velocity < 1u ? 1u : velocity;
 }
 
-/* the note a key of the selected line plays (a target whose keys skip key_pressed uses it too: the SMK-37) */
+/* SCALE LOCK: each scale's notes from C, one bit a semitone (bit 0 C .. bit 11 B) */
+static const uint16_t SCALE_BITS[SCALES] = {
+    0xFFFu,                                     /* OFF: every key */
+    0xAB5u,                                     /* MAJOR: C D E F G A B */
+    0x5ADu,                                     /* MINOR: C D Eb F G Ab Bb */
+    0x295u,                                     /* PENTA: C D E G A (every key sounds right together) */
+    0x4A9u,                                     /* PENTA MIN: C Eb F G Bb */
+    0x4E9u,                                     /* BLUES: C Eb F F# G Bb */
+};
+static const char *const SCALE_TEXT[SCALES] = { "OFF", "MAJOR", "MINOR", "PENTA", "PENTA MIN", "BLUES" };
+
+/* a key's note on the scale: itself if it is in it, else the scale's note just below (C always is) */
+static uint32_t scale_note(uint32_t note)
+{
+    uint16_t bits = SCALE_BITS[set.scale % SCALES];
+    while (note > 0u && !((bits >> (note % 12u)) & 1u)) {
+        note--;
+    }
+    return note;
+}
+
+/* the note a key of the selected line plays (a target whose keys skip key_pressed uses it too: the SMK-37): a drum
+ * line its drum, a synth line the key's note, on the scale if SCALE LOCK is on */
 static uint8_t app_play_note(uint32_t note)
 {
-    return !ui.on_a && live.track[mirror.track].kind == OLS_KIND_DRUM ? drum_key_note(note) : (uint8_t)note;
+    return !ui.on_a && live.track[mirror.track].kind == OLS_KIND_DRUM ? drum_key_note(note) : (uint8_t)scale_note(note);
 }
 
 /* a user sound brings back the octave it was kept with (a factory sound keeps the line's) */

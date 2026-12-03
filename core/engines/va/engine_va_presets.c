@@ -48,6 +48,12 @@ const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_OB_BRASS] = "OB BRASS", [VA_PRESET_HARP] = "HARP", [VA_PRESET_GLASS] = "GLASS",
     [VA_PRESET_DUNGEON] = "DUNGEON", [VA_PRESET_MUSIC_BOX] = "MUSIC BOX", [VA_PRESET_ACID_FOLD] = "ACID FOLD",
     [VA_PRESET_LIVING_PAD] = "LIVING PAD",
+    [VA_PRESET_SPARKLE] = "SPARKLE", [VA_PRESET_WAND] = "WAND", [VA_PRESET_BUBBLES] = "BUBBLES",
+    [VA_PRESET_RAINBOW] = "RAINBOW", [VA_PRESET_MEOW] = "MEOW", [VA_PRESET_BIRD] = "BIRD", [VA_PRESET_FROG] = "FROG",
+    [VA_PRESET_BEE] = "BEE", [VA_PRESET_DUCK] = "DUCK", [VA_PRESET_TOY_PIANO] = "TOY PIANO", [VA_PRESET_XYLO] = "XYLO",
+    [VA_PRESET_BOING] = "BOING", [VA_PRESET_ACCORDION] = "ACCORDION", [VA_PRESET_TUBA] = "TUBA",
+    [VA_PRESET_BOUNCE_BASS] = "BOUNCE BASS", [VA_PRESET_FALL] = "FALL", [VA_PRESET_SLIDE] = "SLIDE",
+    [VA_PRESET_HONK] = "HONK", [VA_PRESET_ZIP] = "ZIP", [VA_PRESET_SPLASH] = "SPLASH",
 };
 
 /* Choices are spread over 0..1: these values land in the middle of each one. */
@@ -922,7 +928,181 @@ static const va_change_t LIVING_PAD[] = {
     {VA_P_CHORUS_MIX, Q(0.6f)}, {VA_P_DELAY_MIX, Q(0.2f)}, {VA_P_DELAY_TONE, Q(0.3f)}, {VA_P_VOLUME, Q(0.53f)},
 };
 
-/* a synth sound left out (sounds.conf "-", va_built.h VA_ON_x 0): no changes, its table unused and dropped */
+/* ---- the kids theme's sounds (profiles/kids/sounds.conf builds them; electro leaves them out) ----
+ * Made with this engine only, no samples. The matrix's FENV -> PITCH bends a note: above 0.5 it starts high and
+ * falls, below it starts low and rises; RANDOM sets each note a little apart. */
+
+/* Sparkle: magic glitter: two triangles two octaves apart, each note a hair off (random pitch), a short shine, a long
+ * echo that keeps it twinkling */
+static const va_change_t SPARKLE[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(24))},
+    {VA_P_OSC2_FINE, Q(0.53f)}, {VA_P_MIX_OSC2, Q(0.5f)}, {VA_P_CUTOFF, Q(0.85f)}, {VA_P_RESO, Q(0.05f)}, {VA_P_KEYTRACK, Q(1.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_RANDOM))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.52f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.55f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.55f)},
+    {VA_P_CHORUS_MODE, Q(CHORUS_I)}, {VA_P_CHORUS_MIX, Q(0.4f)}, {VA_P_DELAY_TIME, Q(0.35f)}, {VA_P_DELAY_FB, Q(0.55f)},
+    {VA_P_DELAY_MIX, Q(0.4f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(1.0f)},
+};
+/* Wand: a magic wand: the note starts low and rises (FENV -> PITCH below 0.5) while the filter opens, a saw an
+ * octave up for the shine, chorus and echo */
+static const va_change_t WAND[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(12))}, {VA_P_MIX_OSC2, Q(0.3f)}, {VA_P_CUTOFF, Q(0.35f)},
+    {VA_P_RESO, Q(0.45f)}, {VA_P_FENV_AMT, Q(0.85f)}, {VA_P_F_ATTACK, Q(0.45f)}, {VA_P_F_DECAY, Q(0.6f)}, {VA_P_F_SUSTAIN, Q(0.6f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.62f)},
+    {VA_P_A_ATTACK, Q(0.1f)}, {VA_P_A_SUSTAIN, Q(0.7f)}, {VA_P_A_RELEASE, Q(0.6f)}, {VA_P_CHORUS_MODE, Q(CHORUS_II)},
+    {VA_P_CHORUS_MIX, Q(0.5f)}, {VA_P_DELAY_TIME, Q(0.45f)}, {VA_P_DELAY_FB, Q(0.5f)}, {VA_P_DELAY_MIX, Q(0.35f)},
+    {VA_P_VOLUME, Q(0.774f)},
+};
+/* Bubbles: a round blip that pops upward (starts low, rises fast), a resonant low-pass, each bubble its own size */
+static const va_change_t BUBBLES[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_CUTOFF, Q(0.45f)}, {VA_P_RESO, Q(0.55f)},
+    {VA_P_FENV_AMT, Q(0.7f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.25f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.3f)},
+    {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_RANDOM))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD2_AMT, Q(0.6f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.35f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.3f)},
+    {VA_P_DELAY_TIME, Q(0.3f)}, {VA_P_DELAY_FB, Q(0.3f)}, {VA_P_DELAY_MIX, Q(0.25f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(0.846f)},
+};
+/* Rainbow: a pad that opens slowly (the filter envelope's slow attack), a square a fifth up inside, chorus I+II, an
+ * echo: a colour that fills the room */
+static const va_change_t RAINBOW[] = {
+    {VA_P_OSC2_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(7))}, {VA_P_OSC2_FINE, Q(0.54f)}, {VA_P_MIX_OSC2, Q(0.5f)},
+    {VA_P_CUTOFF, Q(0.3f)}, {VA_P_RESO, Q(0.2f)}, {VA_P_FENV_AMT, Q(0.75f)}, {VA_P_F_ATTACK, Q(0.65f)}, {VA_P_F_SUSTAIN, Q(0.7f)},
+    {VA_P_F_RELEASE, Q(0.7f)}, {VA_P_A_ATTACK, Q(0.45f)}, {VA_P_A_SUSTAIN, Q(0.9f)}, {VA_P_A_RELEASE, Q(0.7f)},
+    {VA_P_CHORUS_MODE, Q(CHORUS_BOTH)}, {VA_P_CHORUS_MIX, Q(0.7f)}, {VA_P_DELAY_MIX, Q(0.25f)}, {VA_P_DELAY_TONE, Q(0.3f)},
+    {VA_P_VOLUME, Q(0.695f)},
+};
+/* Meow: a cat: a saw through a resonant band-pass (a vowel) that opens and closes ("mee-ow"), the pitch a little up
+ * then down, a short glide between notes */
+static const va_change_t MEOW[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_FILTER_MODE, Q(FILTER_BP)}, {VA_P_CUTOFF, Q(0.4f)}, {VA_P_RESO, Q(0.8f)},
+    {VA_P_FENV_AMT, Q(0.75f)}, {VA_P_F_ATTACK, Q(0.3f)}, {VA_P_F_DECAY, Q(0.45f)}, {VA_P_F_SUSTAIN, Q(0.1f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.56f)},
+    {VA_P_A_ATTACK, Q(0.08f)}, {VA_P_A_DECAY, Q(0.55f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.3f)},
+    {VA_P_GLIDE, Q(0.2f)}, {VA_P_DRIVE, Q(0.2f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(0.977f)},
+};
+/* Bird: a high triangle chirp that falls fast, a quick trill (LFO1 on the pitch), an echo of the forest */
+static const va_change_t BIRD[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_CUTOFF, Q(0.9f)}, {VA_P_RESO, Q(0.0f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.2f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.75f)},
+    {VA_P_LFO1_RATE, Q(0.9f)}, {VA_P_LFO1_PITCH, Q(0.07f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.35f)},
+    {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.3f)}, {VA_P_DELAY_TIME, Q(0.4f)}, {VA_P_DELAY_FB, Q(0.35f)},
+    {VA_P_DELAY_MIX, Q(0.3f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_OSC2_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(12))}, {VA_P_VOLUME, Q(1.0f)},
+};
+/* Frog: a low nasal croak: a square through a band-pass, chopped by a fast LFO on the level, the pitch dipping */
+static const va_change_t FROG[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_SQUARE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_FILTER_MODE, Q(FILTER_BP)},
+    {VA_P_CUTOFF, Q(0.3f)}, {VA_P_RESO, Q(0.6f)}, {VA_P_FENV_AMT, Q(0.6f)}, {VA_P_F_DECAY, Q(0.35f)}, {VA_P_F_SUSTAIN, Q(0.2f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_LFO2))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_LEVEL))}, {VA_P_MOD1_AMT, Q(0.9f)},
+    {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD2_AMT, Q(0.45f)},
+    {VA_P_LFO2_RATE, Q(0.72f)}, {VA_P_LFO2_WAVE, Q(LFO_TRIANGLE)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.45f)},
+    {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.2f)}, {VA_P_DRIVE, Q(0.3f)}, {VA_P_VOLUME, Q(0.816f)},
+};
+/* Bee: a buzzing saw, a resonant low-pass, wobbling (vibrato), gliding from flower to flower */
+static const va_change_t BEE[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC2_FINE, Q(0.58f)}, {VA_P_MIX_OSC2, Q(0.5f)}, {VA_P_CUTOFF, Q(0.45f)}, {VA_P_RESO, Q(0.45f)},
+    {VA_P_FENV_AMT, Q(0.5f)}, {VA_P_LFO1_RATE, Q(0.75f)}, {VA_P_LFO1_PITCH, Q(0.05f)}, {VA_P_LFO2_RATE, Q(0.5f)},
+    {VA_P_LFO2_CUTOFF, Q(0.15f)}, {VA_P_A_ATTACK, Q(0.08f)}, {VA_P_A_SUSTAIN, Q(0.9f)}, {VA_P_A_RELEASE, Q(0.25f)},
+    {VA_P_GLIDE, Q(0.45f)}, {VA_P_DRIVE, Q(0.2f)}, {VA_P_VOLUME, Q(0.731f)},
+};
+/* Duck: a short nasal quack: a narrow square through a band-pass, the filter and the pitch snapping down */
+static const va_change_t DUCK[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_SQUARE)}, {VA_P_PW, Q(0.15f)}, {VA_P_MIX_OSC2, Q(0.0f)},
+    {VA_P_FILTER_MODE, Q(FILTER_BP)}, {VA_P_CUTOFF, Q(0.5f)}, {VA_P_RESO, Q(0.6f)}, {VA_P_FENV_AMT, Q(0.72f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.25f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.6f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.3f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.15f)},
+    {VA_P_DRIVE, Q(0.25f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(1.0f)},
+};
+/* Toy piano: a bright little hammer: a triangle and a soft square an octave up, slightly out of tune, short */
+static const va_change_t TOY_PIANO[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(12))},
+    {VA_P_OSC2_FINE, Q(0.53f)}, {VA_P_MIX_OSC2, Q(0.3f)}, {VA_P_MIX_NOISE, Q(0.05f)}, {VA_P_CUTOFF, Q(0.6f)},
+    {VA_P_RESO, Q(0.1f)}, {VA_P_KEYTRACK, Q(0.8f)}, {VA_P_FENV_AMT, Q(0.65f)}, {VA_P_F_DECAY, Q(0.3f)},
+    {VA_P_F_SUSTAIN, Q(0.1f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.45f)}, {VA_P_A_SUSTAIN, Q(0.0f)},
+    {VA_P_A_RELEASE, Q(0.3f)}, {VA_P_VEL_SENS, Q(0.6f)}, {VA_P_DELAY_MIX, Q(0.1f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(1.0f)},
+};
+/* Xylo: a wooden strike: a triangle and a soft one two octaves up, a click of noise on the strike, very short */
+static const va_change_t XYLO[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(24))},
+    {VA_P_MIX_OSC2, Q(0.15f)}, {VA_P_MIX_NOISE, Q(0.1f)}, {VA_P_CUTOFF, Q(0.6f)}, {VA_P_RESO, Q(0.1f)}, {VA_P_KEYTRACK, Q(1.0f)},
+    {VA_P_FENV_AMT, Q(0.7f)}, {VA_P_F_DECAY, Q(0.2f)}, {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_A_ATTACK, Q(0.0f)},
+    {VA_P_A_DECAY, Q(0.38f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.3f)}, {VA_P_VEL_SENS, Q(0.6f)},
+    {VA_P_DELAY_TIME, Q(0.3f)}, {VA_P_DELAY_MIX, Q(0.12f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_MIX_SUB, Q(0.3f)}, {VA_P_VOLUME, Q(1.0f)},
+};
+/* Boing: a spring: the pitch jumps up and falls back, a wide fast wobble, fading out */
+static const va_change_t BOING[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.3f)},
+    {VA_P_CUTOFF, Q(0.6f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.3f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.68f)},
+    {VA_P_LFO1_RATE, Q(0.72f)}, {VA_P_LFO1_PITCH, Q(0.15f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.5f)},
+    {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.35f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(1.0f)},
+};
+/* Accordion: a musette accordion: two square reeds a little apart that beat, a mellow filter, chorus I */
+static const va_change_t ACCORDION[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_FINE, Q(0.62f)}, {VA_P_PW, Q(0.4f)},
+    {VA_P_MIX_OSC2, Q(0.8f)}, {VA_P_CUTOFF, Q(0.55f)}, {VA_P_RESO, Q(0.15f)}, {VA_P_FENV_AMT, Q(0.55f)},
+    {VA_P_A_ATTACK, Q(0.08f)}, {VA_P_A_SUSTAIN, Q(0.9f)}, {VA_P_A_RELEASE, Q(0.25f)}, {VA_P_CHORUS_MODE, Q(CHORUS_I)},
+    {VA_P_CHORUS_MIX, Q(0.4f)}, {VA_P_VOLUME, Q(0.528f)},
+};
+/* Tuba: round and low: a saw and a sub in a low filter that opens with the breath, a soft start */
+static const va_change_t TUBA[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.5f)}, {VA_P_CUTOFF, Q(0.2f)}, {VA_P_RESO, Q(0.1f)},
+    {VA_P_FENV_AMT, Q(0.7f)}, {VA_P_F_ATTACK, Q(0.1f)}, {VA_P_F_DECAY, Q(0.4f)}, {VA_P_F_SUSTAIN, Q(0.2f)},
+    {VA_P_A_ATTACK, Q(0.1f)}, {VA_P_A_SUSTAIN, Q(0.85f)}, {VA_P_A_RELEASE, Q(0.25f)}, {VA_P_GLIDE, Q(0.1f)},
+    {VA_P_VEL_FILTER, Q(0.3f)}, {VA_P_VOLUME, Q(0.956f)},
+};
+/* Bounce bass: short and round: a square and a sub, a little pitch kick on each note, the filter snapping */
+static const va_change_t BOUNCE_BASS[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_SQUARE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.6f)},
+    {VA_P_CUTOFF, Q(0.3f)}, {VA_P_RESO, Q(0.35f)}, {VA_P_FENV_AMT, Q(0.75f)}, {VA_P_F_DECAY, Q(0.3f)}, {VA_P_F_SUSTAIN, Q(0.1f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.56f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.35f)}, {VA_P_A_SUSTAIN, Q(0.2f)}, {VA_P_A_RELEASE, Q(0.2f)},
+    {VA_P_VOLUME, Q(1.0f)},
+};
+/* Fall: a cartoon fall: a whistle that starts high and dives as long as the key is held, a little wobble */
+static const va_change_t FALL[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_CUTOFF, Q(0.75f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.8f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.9f)},
+    {VA_P_LFO1_RATE, Q(0.6f)}, {VA_P_LFO1_PITCH, Q(0.03f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_SUSTAIN, Q(1.0f)},
+    {VA_P_A_RELEASE, Q(0.3f)}, {VA_P_VOLUME, Q(0.726f)},
+};
+/* Slide: a slide whistle: it glides from note to note (play two keys) and rises at the start of each, a breath */
+static const va_change_t SLIDE[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_NOISE, Q(0.1f)},
+    {VA_P_CUTOFF, Q(0.7f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.55f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.35f)},
+    {VA_P_A_ATTACK, Q(0.03f)}, {VA_P_A_SUSTAIN, Q(1.0f)}, {VA_P_A_RELEASE, Q(0.25f)}, {VA_P_GLIDE, Q(0.75f)},
+    {VA_P_VOLUME, Q(0.727f)},
+};
+/* Honk: a horn: two squares a major third apart, a nasal band, driven, a little vibrato */
+static const va_change_t HONK[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(4))},
+    {VA_P_OSC2_FINE, Q(0.5f)}, {VA_P_MIX_OSC2, Q(0.8f)}, {VA_P_FILTER_MODE, Q(FILTER_BP)}, {VA_P_CUTOFF, Q(0.45f)},
+    {VA_P_RESO, Q(0.45f)}, {VA_P_FENV_AMT, Q(0.5f)}, {VA_P_LFO1_RATE, Q(0.6f)}, {VA_P_LFO1_PITCH, Q(0.02f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_SUSTAIN, Q(1.0f)}, {VA_P_A_RELEASE, Q(0.1f)}, {VA_P_DRIVE, Q(0.4f)},
+    {VA_P_VOLUME, Q(0.515f)},
+};
+/* Zip: a fast rising rasp: a saw and noise, the pitch rising from low, a band-pass that opens with it */
+static const va_change_t ZIP[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_NOISE, Q(0.4f)}, {VA_P_FILTER_MODE, Q(FILTER_BP)},
+    {VA_P_CUTOFF, Q(0.3f)}, {VA_P_RESO, Q(0.5f)}, {VA_P_FENV_AMT, Q(0.85f)}, {VA_P_F_ATTACK, Q(0.25f)}, {VA_P_F_DECAY, Q(0.22f)},
+    {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))},
+    {VA_P_MOD1_AMT, Q(0.8f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.3f)}, {VA_P_A_SUSTAIN, Q(0.0f)},
+    {VA_P_A_RELEASE, Q(0.15f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_DRIVE, Q(0.3f)}, {VA_P_VOLUME, Q(0.888f)},
+};
+/* Splash: a burst of water noise that settles: noise in a moving low-pass (random on each hit), an echo */
+static const va_change_t SPLASH[] = {
+    {VA_P_MIX_OSC1, Q(0.0f)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_NOISE, Q(1.0f)}, {VA_P_CUTOFF, Q(0.55f)}, {VA_P_RESO, Q(0.3f)},
+    {VA_P_FENV_AMT, Q(0.7f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.35f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_RANDOM))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_CUTOFF))}, {VA_P_MOD1_AMT, Q(0.6f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.5f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.5f)},
+    {VA_P_DELAY_TIME, Q(0.35f)}, {VA_P_DELAY_FB, Q(0.3f)}, {VA_P_DELAY_MIX, Q(0.25f)}, {VA_P_VOLUME, Q(1.0f)},
+};
+
+/* a synth sound left out (sounds.conf "-", va_built.h VA_ON_x 0): no changes, its table unused and dropped; a theme
+ * (profiles/) brings its own list */
+#include "../../../profiles/select.h"
 #ifdef OLS_VA_BUILT
 #include OLS_VA_BUILT
 #else
@@ -1006,6 +1186,26 @@ static const struct {
     [VA_PRESET_MUSIC_BOX] = CHANGES(MUSIC_BOX),
     [VA_PRESET_ACID_FOLD] = CHANGES(ACID_FOLD),
     [VA_PRESET_LIVING_PAD] = CHANGES(LIVING_PAD),
+    [VA_PRESET_SPARKLE] = CHANGES(SPARKLE),
+    [VA_PRESET_WAND] = CHANGES(WAND),
+    [VA_PRESET_BUBBLES] = CHANGES(BUBBLES),
+    [VA_PRESET_RAINBOW] = CHANGES(RAINBOW),
+    [VA_PRESET_MEOW] = CHANGES(MEOW),
+    [VA_PRESET_BIRD] = CHANGES(BIRD),
+    [VA_PRESET_FROG] = CHANGES(FROG),
+    [VA_PRESET_BEE] = CHANGES(BEE),
+    [VA_PRESET_DUCK] = CHANGES(DUCK),
+    [VA_PRESET_TOY_PIANO] = CHANGES(TOY_PIANO),
+    [VA_PRESET_XYLO] = CHANGES(XYLO),
+    [VA_PRESET_BOING] = CHANGES(BOING),
+    [VA_PRESET_ACCORDION] = CHANGES(ACCORDION),
+    [VA_PRESET_TUBA] = CHANGES(TUBA),
+    [VA_PRESET_BOUNCE_BASS] = CHANGES(BOUNCE_BASS),
+    [VA_PRESET_FALL] = CHANGES(FALL),
+    [VA_PRESET_SLIDE] = CHANGES(SLIDE),
+    [VA_PRESET_HONK] = CHANGES(HONK),
+    [VA_PRESET_ZIP] = CHANGES(ZIP),
+    [VA_PRESET_SPLASH] = CHANGES(SPLASH),
 };
 
 void engine_va_load_preset(engine_va_t *e, va_preset_t preset)

@@ -51,6 +51,7 @@ static uint32_t scope_phase;                    /* decimation counter */
 /* the sounds: which ones are built, PRESET's order and families, the sounds at start, the ones hidden at start
  * (SOUND_ORDER, FAMILY_AT, FAMILY_NAME, SOUND_FAMILY, DEFAULT_SOUND, LIVE_DEFAULT_SOUND, PAD_KIT_DEFAULT,
  * SOUND_HIDDEN_START): written from sounds.conf by tools/sounds_conf.py. A keyboard may bring its own (APP_SOUND_CONF) */
+#include "../../profiles/select.h"            /* the theme (electro by default): its sounds, its settings at start */
 #ifdef APP_SOUND_CONF
 #include APP_SOUND_CONF
 #else
@@ -258,9 +259,13 @@ typedef struct {
                                                  * keys 7 / 8; in what was padding, so 0 (both off) before it */
     uint8_t max_vol;                            /* MAX VOLUME (OPTION CONTROL): the MASTER's ceiling, 20..95 % by 5;
                                                  * 0: none (100 %), as in settings saved before it */
-    uint8_t spare[2];                           /* (padding, 0) */
+    uint8_t scale;                              /* SCALE LOCK (OPTION CONTROL): SCALE_*, the keys snapped to it (0 off) */
+    uint8_t theme;                              /* the theme that saved them (OLS_PROFILE_ID; 0 electro, as before themes):
+                                                 * another theme's settings start with this theme's sounds and limits */
 } settings_t;
 #define QUANT_SET 0x80u
+/* SCALE LOCK: the keys of a synth line play the scale's note at or below them (root C) */
+enum { SCALE_OFF, SCALE_MAJOR, SCALE_MINOR, SCALE_PENTA, SCALE_PENTA_MIN, SCALE_BLUES, SCALES };
 #define MAX_VOL_MIN 20u                         /* MAX VOLUME's lowest ceiling, % (never silent by mistake) */
 #define MAX_VOL_STEP 5u
 #define FORCE_VEL 0xFFu                         /* ui.force: each gesture as hard as its key is hit */

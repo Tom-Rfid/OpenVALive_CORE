@@ -31,7 +31,9 @@ def build():
         src += [os.path.join(ROOT, d, f) for f in sorted(os.listdir(os.path.join(ROOT, d))) if f.endswith('.c')]
     src += [os.path.join(ROOT, 'core/engines/bank.c'), os.path.join(ROOT, 'core/dsp/dsp_runtime.c'),
             os.path.join(ROOT, 'core/api/ols_synth.c'), os.path.join(HERE, 'measure.c')]
-    subprocess.run(['cc', '-std=c99', '-O2', '-D_DEFAULT_SOURCE', '-o', EXE] + src + ['-lm'], check=True)
+    theme = os.environ.get('OLS_THEME', '')          # a theme's sounds (profiles/): OLS_THEME=kids
+    flags = [f'-DOLS_PROFILE_{theme.upper()}'] if theme else []
+    subprocess.run(['cc', '-std=c99', '-O2', '-D_DEFAULT_SOURCE', *flags, '-o', EXE] + src + ['-lm'], check=True)
 
 
 def measure(kits=False):

@@ -24,6 +24,11 @@ with its guess (the table wins; a wrong entry gets fixed by hand).
 """
 
 SOUND_CLASS = {
+    # the kids theme (profiles/kids)
+    'SPARKLE': 'percussive', 'WAND': 'sustained', 'BUBBLES': 'impulsive', 'RAINBOW': 'sustained', 'MEOW': 'percussive',
+    'BIRD': 'percussive', 'FROG': 'percussive', 'BEE': 'sustained', 'DUCK': 'percussive', 'TOY PIANO': 'percussive',
+    'XYLO': 'percussive', 'BOING': 'percussive', 'ACCORDION': 'sustained', 'TUBA': 'bass', 'BOUNCE BASS': 'bass',
+    'FALL': 'sustained', 'SLIDE': 'sustained', 'HONK': 'sustained', 'ZIP': 'impulsive', 'SPLASH': 'texture',
     # sustained: held tones, pads, leads, drones
     'LEAD': 'sustained', 'BRASS': 'sustained', 'ORGAN': 'sustained', 'PAD': 'sustained', 'STRINGS': 'sustained',
     'SWEEP': 'sustained', 'DRONE': 'sustained', 'HOLD': 'sustained', 'WHALE': 'sustained', 'INIT': 'sustained',

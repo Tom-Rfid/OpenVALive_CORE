@@ -54,6 +54,17 @@ else
     echo "$out"
     fail "synth sounds"
 fi
+# ... and the same with each theme's sounds built (profiles/: a theme builds sounds electro leaves out)
+for theme in kids; do
+    T=$(echo $theme | tr a-z A-Z)
+    if $CC -std=c99 -O2 -Wall -Wextra -Wno-unused-parameter -DOLS_PROFILE_$T -o $B/presets_$theme tests/presets_test.c $CORE \
+         core/api/ols_synth.c -lm && out=$($B/presets_$theme); then
+        pass "theme $theme: $out"
+    else
+        echo "$out"
+        fail "theme $theme: synth sounds"
+    fi
+done
 
 # 2. Simulator: full demo, no NaN, no clipping
 if make -s build/ols_sim >/dev/null 2>&1; then

@@ -212,6 +212,27 @@ typedef enum {
     VA_PRESET_MUSIC_BOX,    /* the toy, but musical: a high tine */
     VA_PRESET_ACID_FOLD,    /* a new acid: ACID 303 into the FOLD distortion, wilder the harder you play */
     VA_PRESET_LIVING_PAD,   /* a pad that moves by itself (2 bars), MOTION ready on the cutoff */
+    /* the kids theme's sounds (profiles/kids), built only where a sounds.conf names them */
+    VA_PRESET_SPARKLE,     /* magic glitter: two triangles two octaves apart, each note a little off, a long echo */
+    VA_PRESET_WAND,        /* a magic wand: the pitch and the filter rise together, an echo */
+    VA_PRESET_BUBBLES,     /* bubbles: a round blip that pops upward, each a different size */
+    VA_PRESET_RAINBOW,     /* a pad that opens slowly, a fifth inside, chorus and echo */
+    VA_PRESET_MEOW,        /* a cat: a voice-like band-pass that opens and closes, the pitch up then down */
+    VA_PRESET_BIRD,        /* a bird: a high chirp falling fast, a trill */
+    VA_PRESET_FROG,        /* a frog: a low nasal croak that stutters */
+    VA_PRESET_BEE,         /* a bee: a buzzing saw that glides, wobbling */
+    VA_PRESET_DUCK,        /* a duck: a short nasal quack */
+    VA_PRESET_TOY_PIANO,   /* a toy piano: a bright little hammer, short */
+    VA_PRESET_XYLO,        /* a xylophone: a wooden strike, very short */
+    VA_PRESET_BOING,       /* a spring: a jump of pitch and a wobble */
+    VA_PRESET_ACCORDION,   /* a musette accordion: two reeds a little apart, beating */
+    VA_PRESET_TUBA,        /* a tuba: round, low, a soft breath at the start */
+    VA_PRESET_BOUNCE_BASS, /* a bass that bounces: short, round, a little pitch kick */
+    VA_PRESET_FALL,        /* a cartoon fall: a whistle diving down as long as the key is held */
+    VA_PRESET_SLIDE,       /* a slide whistle: it glides from note to note, rising at the start */
+    VA_PRESET_HONK,        /* a horn: two squares a third apart, nasal, driven */
+    VA_PRESET_ZIP,         /* a zip: a fast rising rasp */
+    VA_PRESET_SPLASH,      /* a splash: a burst of water noise that settles */
     VA_PRESET_COUNT
 } va_preset_t;
 

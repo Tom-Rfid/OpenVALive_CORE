@@ -91,7 +91,7 @@ static const uint8_t FAMILY_AT[9] = { 0, 7, 18, 25, 36, 44, 52, 63, 72 };
 #define FAMILIES 10
 static const char *const FAMILY_NAME[FAMILIES] = { "ACID", "BASS", "DRUMS", "PERC", "LEAD", "KEYS", "SOFT", "FX", "DARK", "USER" };
 
-/* each factory sound's family, 1..9 (0: no sound has that number) */
+/* each factory sound's family, 1..9 (0: no sound has that number, or left out) */
 static const uint8_t SOUND_FAMILY[OLS_SOUND_FIRST_USER] = {
     1, 2, 2, 5, 4, 5, 6, 7, 7, 7, 9, 9, 9, 9, 9, 9, 5, 1, 1, 1, 2, 2, 2, 8,
     6, 6, 8, 8, 9, 7, 6, 1, 2, 8, 8, 4, 4, 5, 7, 8, 8, 8, 8, 4, 6, 7, 6, 2,

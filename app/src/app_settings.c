@@ -46,11 +46,29 @@ static void conf_defaults(void)
     set.wheel_pan = 0;
     set.no_help = 0;                            /* the help pages at start */
     set.quant = 0;                              /* AUTO at 60 % */
-    set.max_vol = 0;                            /* no ceiling: 100 % */
+    set.max_vol = OLS_PROFILE_MAX_VOL;          /* the theme's (electro: none, 100 %) */
+    set.scale = OLS_PROFILE_SCALE;              /* the theme's (electro: off) */
     for (uint32_t i = 0; i < sizeof set.hidden; i++) {   /* every sound offered but the ones sounds.conf hides (~) */
         set.hidden[i] = SOUND_HIDDEN_START[i];
     }
     settings_fill_new();
+}
+
+/* Settings another theme saved (installed over it): this theme's sounds at start, hidden sounds, pad kit, MAX VOLUME
+ * and SCALE LOCK; the rest (octaves, MIDI, drum keys, EQ...) is kept */
+static void theme_start(void)
+{
+    for (int t = 0; t < TRACKS; t++) {
+        set.preset[t] = DEFAULT_SOUND[t];
+    }
+    set.live_sound = LIVE_DEFAULT_SOUND;
+    for (uint32_t i = 0; i < sizeof set.hidden; i++) {
+        set.hidden[i] = SOUND_HIDDEN_START[i];
+    }
+    set.pad_kit = PAD_KIT_DEFAULT;
+    set.max_vol = OLS_PROFILE_MAX_VOL;
+    set.scale = OLS_PROFILE_SCALE;
+    set.theme = OLS_PROFILE_ID;
 }
 
 static void settings_defaults(void)
@@ -68,6 +86,7 @@ static void settings_defaults(void)
     set.live_sound = LIVE_DEFAULT_SOUND;
     set.arp_mode = ARP_OFF;
     set.clock = 0;                              /* CLOCK IN and OUT off */
+    set.theme = OLS_PROFILE_ID;
     conf_defaults();
 }
 
@@ -102,6 +121,9 @@ static int new_valid(void)
     }
     if (set.max_vol != 0u && (set.max_vol < MAX_VOL_MIN || set.max_vol >= 100u || set.max_vol % MAX_VOL_STEP)) {
         set.max_vol = 0;                        /* (not a reason to drop the settings: no ceiling) */
+    }
+    if (set.scale >= SCALES) {
+        set.scale = SCALE_OFF;                  /* (padding before: not a reason to drop the settings) */
     }
     if (set.clock > (CLOCK_IN_BIT | CLOCK_OUT_BIT)) {
         set.clock = 0;                          /* (padding before: not a reason to drop the settings) */
@@ -687,6 +709,10 @@ static void settings_load(void)
         for (int u = 0; u < OLS_USER_SOUNDS; u++) {
             set.user_from[u] = USER_FROM_NONE;  /* (an older format, or the defaults: not known) */
         }
+    }
+    if (set.theme != OLS_PROFILE_ID) {
+        theme_start();                          /* another theme's settings: this one's sounds and limits */
+        as_stored = 0;                          /* (the next SAVE writes them) */
     }
     int user_as_stored = user_sounds_load();
     map_load();

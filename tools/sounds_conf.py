@@ -4,6 +4,11 @@
     python3 tools/sounds_conf.py                  # reads sounds.conf, writes the two headers below
     python3 tools/sounds_conf.py --check          # only checks they match sounds.conf (the tests run this)
     python3 tools/sounds_conf.py FILE --app OUT.h --va OUT.h    # a keyboard's own file (see sounds.conf)
+    python3 tools/sounds_conf.py --profile kids   # a theme's: profiles/kids/sounds.conf -> its two headers beside it
+    (--check with no file checks sounds.conf and every theme's)
+
+A theme (profiles/<name>/) names its own families (1 to 9, up to 10 letters each) and lists only the sounds it builds:
+a sound it does not name is left out. sounds.conf at the root (electro) keeps the nine families and names every sound.
 
 Writes app/src/sound_conf.h (SOUND_ORDER, the families, the sounds at start, the sounds hidden at start) and
 core/engines/va/va_built.h (VA_ON_<table>: 0 leaves a synth sound out of the firmware). Stops on any mistake in the
@@ -46,7 +51,7 @@ def factory():
     return out
 
 
-def parse(path, known):
+def parse(path, known, theme=False):
     fams, start, seen, cur = [], {}, {}, None
     for no, raw in enumerate(open(path, encoding='utf-8'), 1):
         line = raw.split('#', 1)[0].strip()
@@ -55,8 +60,10 @@ def parse(path, known):
         m = re.fullmatch(r'\[(.+)\]', line)
         if m:
             cur = m.group(1).strip().upper()
-            if cur != 'START' and cur not in FAMILIES:
+            if cur != 'START' and not theme and cur not in FAMILIES:
                 fail(f'line {no}: [{cur}] is not a family (the nine: {", ".join(FAMILIES)}) nor [START]')
+            if cur != 'START' and theme and not re.fullmatch(r'[A-Z0-9][A-Z0-9 ]{0,9}', cur):
+                fail(f'line {no}: [{cur}]: a family name is 1 to 10 capitals, digits or spaces (the SOUNDS screen)')
             if cur != 'START':
                 if any(f == cur for f, _ in fams):
                     fail(f'line {no}: [{cur}] twice')
@@ -79,11 +86,17 @@ def parse(path, known):
         seen[name] = no
         fams[-1][1].append((name, mark))
     missing = [n for n in known if n not in seen]
-    if missing:
-        fail('in no family (add them, with - to leave them out): ' + ', '.join(missing))
-    have = [f for f, _ in fams]
-    if sorted(have) != sorted(FAMILIES):
-        fail('the nine families, each once: missing ' + ', '.join(f for f in FAMILIES if f not in have))
+    if theme:
+        if not fams or len(fams) > 9:
+            fail('a theme has 1 to 9 families')
+        for n in missing:
+            fams[-1][1].append((n, '-'))         # a sound the theme does not name: left out (its family is no matter)
+    else:
+        if missing:
+            fail('in no family (add them, with - to leave them out): ' + ', '.join(missing))
+        have = [f for f, _ in fams]
+        if sorted(have) != sorted(FAMILIES):
+            fail('the nine families, each once: missing ' + ', '.join(f for f in FAMILIES if f not in have))
     for f, lst in fams:
         if not any(m != '-' for _, m in lst):
             fail(f'[{f}] has no sound built')
@@ -92,14 +105,14 @@ def parse(path, known):
     return fams, start
 
 
-def build(path):
+def build(path, theme=False):
     known = factory()
-    fams, start = parse(path, known)
+    fams, start = parse(path, known, theme)
     order, fam_of, hidden, on = [], {}, set(), {}
     for fi, (f, lst) in enumerate(fams, 1):
         for name, mark in lst:
             num, kind, table = known[name]
-            fam_of[num] = fi
+            fam_of[num] = fi if mark != '-' else 0
             if table:
                 on[table] = mark != '-'
             if mark != '-':
@@ -139,7 +152,7 @@ def build(path):
             f'static const uint8_t FAMILY_AT[{len(fams)}] = {{ {", ".join(map(str, at))} }};',
             f'#define FAMILIES {len(fams) + 1}',
             'static const char *const FAMILY_NAME[FAMILIES] = { ' + ', '.join(f'"{f}"' for f, _ in fams) + ', "USER" };',
-            '', '/* each factory sound\'s family, 1..9 (0: no sound has that number) */',
+            '', '/* each factory sound\'s family, 1..9 (0: no sound has that number, or left out) */',
             'static const uint8_t SOUND_FAMILY[OLS_SOUND_FIRST_USER] = {']
     fam_row = [fam_of.get(i, 0) for i in range(FIRST_USER)]
     for i in range(0, FIRST_USER, 24):
@@ -156,23 +169,53 @@ def build(path):
     return '\n'.join(app), '\n'.join(va)
 
 
+def themes():
+    """every theme folder with a sounds.conf: (name, conf, app header, va header)"""
+    base = os.path.join(ROOT, 'profiles')
+    out = []
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        d = os.path.join(base, name)
+        if os.path.isfile(os.path.join(d, 'sounds.conf')):
+            out.append((name, os.path.join(d, 'sounds.conf'), os.path.join(d, 'sound_conf.h'), os.path.join(d, 'va_built.h')))
+    return out
+
+
+def check(conf, app_h, va_h, theme):
+    app, va = build(conf, theme)
+    bad = [p for p, t in ((app_h, app), (va_h, va)) if not os.path.exists(p) or open(p).read() != t]
+    if bad:
+        sys.exit(f'{conf} changed: run python3 tools/sounds_conf.py' + (f' --profile {theme}' if theme else '')
+                 + ' (' + ', '.join(bad) + ' differ)')
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('conf', nargs='?', default=os.path.join(ROOT, 'sounds.conf'))
-    ap.add_argument('--app', default=os.path.join(ROOT, 'app/src/sound_conf.h'))
-    ap.add_argument('--va', default=os.path.join(ROOT, 'core/engines/va/va_built.h'))
+    ap.add_argument('conf', nargs='?')
+    ap.add_argument('--app')
+    ap.add_argument('--va')
+    ap.add_argument('--profile', help="a theme's folder under profiles/")
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
-    app, va = build(a.conf)
+    theme = a.profile or ''
+    if theme:
+        d = os.path.join(ROOT, 'profiles', theme)
+        conf, app_h, va_h = os.path.join(d, 'sounds.conf'), os.path.join(d, 'sound_conf.h'), os.path.join(d, 'va_built.h')
+    else:
+        conf = a.conf or os.path.join(ROOT, 'sounds.conf')
+        app_h = os.path.join(ROOT, 'app/src/sound_conf.h')
+        va_h = os.path.join(ROOT, 'core/engines/va/va_built.h')
+    app_h, va_h = a.app or app_h, a.va or va_h
     if a.check:
-        bad = [p for p, t in ((a.app, app), (a.va, va)) if not os.path.exists(p) or open(p).read() != t]
-        if bad:
-            sys.exit('sounds.conf changed: run python3 tools/sounds_conf.py (' + ', '.join(bad) + ' differ)')
-        print('sounds.conf: the headers match')
+        check(conf, app_h, va_h, theme)
+        if not a.conf and not theme:            # every theme too
+            for name, c, ah, vh in themes():
+                check(c, ah, vh, name)
+        print('sounds.conf: the headers match' + ('' if a.conf or theme else f' (and {len(themes())} theme(s))'))
         return
-    for p, t in ((a.app, app), (a.va, va)):
+    app, va = build(conf, theme)
+    for p, t in ((app_h, app), (va_h, va)):
         open(p, 'w').write(t)
-    print(f'sounds.conf: {app.split("SOUND_ORDER_N ")[1].split("u")[0]} sounds offered; wrote {a.app}, {a.va}')
+    print(f'{os.path.relpath(conf, ROOT)}: {app.split("SOUND_ORDER_N ")[1].split("u")[0]} sounds offered; wrote {app_h}, {va_h}')
 
 
 if __name__ == '__main__':

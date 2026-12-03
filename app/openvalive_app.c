@@ -362,6 +362,8 @@ int app_expect(const char *what, int *got)
         *got = set.eq[0];                       /* 0..255, 128 flat */
     } else if (!strcmp(what, "max_vol")) {
         *got = set.max_vol;                     /* MAX VOLUME, % (0: none) */
+    } else if (!strcmp(what, "scale")) {
+        *got = set.scale;                       /* SCALE LOCK: SCALE_* (0 off) */
     } else if (!strcmp(what, "master_cap")) {
         *got = master_cap_q12;                  /* the MASTER's ceiling, Q12 (4096: none) */
     } else if (!strcmp(what, "perc_g#4")) {
