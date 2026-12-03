@@ -3,6 +3,12 @@
  */
 #include "bank.h"
 
+int ols_sound_exists(int sound)
+{
+    return (sound >= 0 && sound < VA_PRESET_COUNT)
+           || (sound >= OLS_SOUND_FIRST_DRUM && sound < OLS_SOUND_FIRST_DRUM + DR_KIT_COUNT);
+}
+
 const char *ols_sound_name(int sound)
 {
     static const char *const USER_NAMES[OLS_USER_SOUNDS] = {
@@ -14,7 +20,7 @@ const char *ols_sound_name(int sound)
     static const char *const DRUM_NAMES[DR_KIT_COUNT] = {
         "DRUMS 808", "DRUMS 909", "DRUMS TIGHT", "DRUMS LOFI", "DRUMS IRON", "DRUMS 606", "DRUMS PSY",
     };
-    if (sound < 0 || sound >= OLS_SOUND_COUNT) {
+    if (!ols_sound_exists(sound)) {
         return "?";
     }
     if (sound < OLS_SOUND_FIRST_DRUM) {
@@ -44,7 +50,7 @@ ols_engine_t ols_slot_engine(ols_slot_t *slot, int kind)
 
 void ols_bank_select(ols_live_t *L, ols_slot_t *slots, int track, int sound)
 {
-    if (track < 0 || track >= L->track_count || sound < 0 || sound >= OLS_SOUND_COUNT) {
+    if (track < 0 || track >= L->track_count || !ols_sound_exists(sound)) {
         return;
     }
     ols_slot_t *slot = &slots[track];

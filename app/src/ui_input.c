@@ -1491,7 +1491,7 @@ static void save_layer_key(int w)
     if (from >= OLS_SOUND_FIRST_USER) {
         from = set.user_from[(from - OLS_SOUND_FIRST_USER) % OLS_USER_SOUNDS];
     }
-    set.user_from[u] = from < OLS_SOUND_COUNT ? from : USER_FROM_NONE;
+    set.user_from[u] = ols_sound_exists(from) ? from : USER_FROM_NONE;
     push_event(EV_PRESET, ui.on_a ? T_LIVE : line, (uint8_t)u, 1, 0, (float)set.octave[line]);   /* b = 1: keep as
                                                  * user sound u, with the octave */
     if (ui.on_a) {
@@ -1830,15 +1830,7 @@ static int sound_family(int32_t sound)
     if (sound >= OLS_SOUND_FIRST_USER) {
         return FAMILIES;
     }
-    int pos = 0;
-    while (pos < OLS_SOUND_COUNT && SOUND_ORDER[pos] != sound) {
-        pos++;
-    }
-    int f = 0;
-    while (f + 1 < (int)sizeof FAMILY_AT && pos >= FAMILY_AT[f + 1]) {
-        f++;
-    }
-    return f + 1;
+    return sound >= 0 && SOUND_FAMILY[sound] ? SOUND_FAMILY[sound] : 1;
 }
 
 /* ---- the sounds PRESET offers: in its order, the hidden ones (SOUNDS screen) and the empty USER slots left out */
@@ -1848,17 +1840,20 @@ static int sound_hidden(int32_t sound)
     return sound >= 0 && sound < OLS_SOUND_TOTAL && ((set.hidden[sound >> 3] >> (sound & 7)) & 1u);
 }
 
-static int32_t sound_at(int32_t pos)            /* PRESET's order: SOUND_ORDER, then USER 1..8 */
+#define SOUND_POSITIONS ((int32_t)SOUND_ORDER_N + OLS_USER_SOUNDS)   /* PRESET's places: SOUND_ORDER, then USER 1..8 */
+
+static int32_t sound_at(int32_t pos)
 {
-    return pos < OLS_SOUND_COUNT ? SOUND_ORDER[pos] : pos;
+    return pos < (int32_t)SOUND_ORDER_N ? SOUND_ORDER[pos] : OLS_SOUND_FIRST_USER + (pos - (int32_t)SOUND_ORDER_N);
 }
 
+/* a sound's place in PRESET's order (0 for a sound not built) */
 static int32_t sound_pos(int32_t sound)
 {
-    if (sound >= OLS_SOUND_COUNT) {
-        return sound;
+    if (sound >= OLS_SOUND_FIRST_USER) {
+        return (int32_t)SOUND_ORDER_N + (sound - OLS_SOUND_FIRST_USER) % OLS_USER_SOUNDS;
     }
-    for (int32_t p = 0; p < OLS_SOUND_COUNT; p++) {
+    for (int32_t p = 0; p < (int32_t)SOUND_ORDER_N; p++) {
         if (SOUND_ORDER[p] == sound) {
             return p;
         }
@@ -1885,8 +1880,8 @@ static int32_t offered_step(int32_t sound, int32_t step, int for_a)
 {
     for (int shown = 1; shown >= 0; shown--) {
         int32_t pos = sound_pos(sound);
-        for (int32_t i = 0; i < OLS_SOUND_TOTAL; i++) {
-            pos = (pos + OLS_SOUND_TOTAL + step) % OLS_SOUND_TOTAL;
+        for (int32_t i = 0; i < SOUND_POSITIONS; i++) {
+            pos = (pos + SOUND_POSITIONS + step) % SOUND_POSITIONS;
             if (sound_offered(sound_at(pos), for_a, shown)) {
                 return sound_at(pos);
             }
@@ -1898,7 +1893,7 @@ static int32_t offered_step(int32_t sound, int32_t step, int for_a)
 /* the first sound offered of family f (or -1) */
 static int32_t family_first(int f, int for_a, int shown)
 {
-    for (int32_t pos = 0; pos < OLS_SOUND_TOTAL; pos++) {
+    for (int32_t pos = 0; pos < SOUND_POSITIONS; pos++) {
         int32_t s = sound_at(pos);
         if (sound_family(s) == f && sound_offered(s, for_a, shown)) {
             return s;
@@ -1942,7 +1937,7 @@ static const char *sound_name(int32_t sound)
     t[which][0] = 'U';
     t[which][1] = (char)('1' + u);
     t[which][2] = ' ';
-    copy_text(t[which] + 3, set.user_from[u] < OLS_SOUND_COUNT ? ols_sound_name(set.user_from[u]) : "-- NA --", 21);
+    copy_text(t[which] + 3, ols_sound_exists(set.user_from[u]) ? ols_sound_name(set.user_from[u]) : "-- NA --", 21);
     return t[which];
 }
 

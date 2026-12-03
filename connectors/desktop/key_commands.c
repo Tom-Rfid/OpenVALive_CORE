@@ -151,7 +151,9 @@ static void change_knob(float delta)
 static void change_preset(int step)
 {
     int t = app.track;
-    app.preset[t] = (app.preset[t] + OLS_SOUND_COUNT + step) % OLS_SOUND_COUNT;
+    do {                                        /* the next factory sound (their numbers have gaps) */
+        app.preset[t] = (app.preset[t] + OLS_SOUND_FIRST_USER + step) % OLS_SOUND_FIRST_USER;
+    } while (!ols_sound_exists(app.preset[t]));
     desktop_send(EV_PRESET, (uint8_t)t, (uint8_t)app.preset[t], 0, 0, 0.0f);
     snprintf(message, sizeof message, "%s", ols_sound_name(app.preset[t]));
 }

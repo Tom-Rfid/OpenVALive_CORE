@@ -1,8 +1,10 @@
 /*
  * OpenVALive - the sound bank: every sound a track can take.
  *
- * A "sound" is a number 0..OLS_SOUND_COUNT-1: first the VA presets, then the
- * drum kits. Each track owns one engine of each kind (a slot); choosing a
+ * A "sound" is a number, fixed for good (the settings and the USER sounds' origins keep it): the synth sounds (the VA
+ * presets) from 0, the drum kits from OLS_SOUND_FIRST_DRUM, the USER sounds from OLS_SOUND_FIRST_USER. A new synth
+ * sound takes the next free number, so nothing saved moves. Which ones are built, their order and families: the
+ * sounds.conf file (tools/sounds_conf.py). Each track owns one engine of each kind (a slot); choosing a
  * sound loads it into the right engine and, if the kind changes, plugs that
  * engine into the track (ols_live_set_engine). Hosts (FM-1, desktop) use
  * this so the list of sounds is the same everywhere.
@@ -16,11 +18,16 @@
 
 enum { OLS_KIND_VA = 0, OLS_KIND_DRUM = 1, OLS_KIND_COUNT };
 
-#define OLS_SOUND_COUNT (VA_PRESET_COUNT + DR_KIT_COUNT)
-#define OLS_SOUND_FIRST_DRUM VA_PRESET_COUNT
+#define OLS_SOUND_VA_SLOTS 96                  /* synth sounds 0..95 (VA_PRESET_COUNT of them so far) */
+#define OLS_SOUND_FIRST_DRUM 96                /* drum kits 96..111 (DR_KIT_COUNT of them so far) */
+#define OLS_SOUND_DRUM_SLOTS 16
 #define OLS_USER_SOUNDS 8
-#define OLS_SOUND_FIRST_USER OLS_SOUND_COUNT
-#define OLS_SOUND_TOTAL (OLS_SOUND_COUNT + OLS_USER_SOUNDS)   /* factory sounds, then USER 1..8 */
+#define OLS_SOUND_FIRST_USER (OLS_SOUND_FIRST_DRUM + OLS_SOUND_DRUM_SLOTS)   /* USER 1..8: 112..119 */
+#define OLS_SOUND_TOTAL (OLS_SOUND_FIRST_USER + OLS_USER_SOUNDS)             /* the numbers' span: 120 */
+#define OLS_SOUND_COUNT (VA_PRESET_COUNT + DR_KIT_COUNT)                     /* the factory sounds there are */
+typedef char ols_sound_slots_kept[(VA_PRESET_COUNT <= OLS_SOUND_VA_SLOTS && DR_KIT_COUNT <= OLS_SOUND_DRUM_SLOTS) ? 1 : -1];
+
+int ols_sound_exists(int sound);             /* a factory sound with that number (built or not: sounds.conf) */
 
 /* A sound kept by the player: the engine kind and every parameter (124 bytes). */
 typedef struct {

@@ -23,7 +23,7 @@ static void settings_fill_new(void)
         set.eq[b] = 128u;
     }
     ols_zero(set.new_page, sizeof set.new_page);
-    set.pad_kit = 0;
+    set.pad_kit = PAD_KIT_DEFAULT;
 }
 
 /* QUANTIZE and its force, from the settings (OPTION CONTROL): AUTO at 60 % until set */
@@ -46,7 +46,9 @@ static void conf_defaults(void)
     set.wheel_pan = 0;
     set.no_help = 0;                            /* the help pages at start */
     set.quant = 0;                              /* AUTO at 60 % */
-    ols_zero(set.hidden, sizeof set.hidden);  /* every sound offered */
+    for (uint32_t i = 0; i < sizeof set.hidden; i++) {   /* every sound offered but the ones sounds.conf hides (~) */
+        set.hidden[i] = SOUND_HIDDEN_START[i];
+    }
     settings_fill_new();
 }
 
@@ -90,7 +92,7 @@ static void apply_midi_channel(void)
 static int new_valid(void)
 {
     for (int u = 0; u < OLS_USER_SOUNDS; u++) {
-        if (set.user_from[u] >= OLS_SOUND_COUNT) {
+        if (!ols_sound_exists(set.user_from[u])) {
             set.user_from[u] = USER_FROM_NONE;  /* (not a reason to drop the settings) */
         }
     }
@@ -104,7 +106,7 @@ static int new_valid(void)
         set.quant = 0;                          /* (padding before: AUTO at 60 %) */
     }
     if (set.pad_kit >= DR_KIT_COUNT) {
-        set.pad_kit = 0;                        /* (padding before: not a reason to drop the settings) */
+        set.pad_kit = PAD_KIT_DEFAULT;          /* (padding before: not a reason to drop the settings) */
     }
     for (uint32_t j = 0; j < PERC_KEYS; j++) {
         if (set.perc[j] >= DRUM_PERCS) {
@@ -130,9 +132,12 @@ static int settings_valid(int loaded_size)
         }
     }
     for (int t = 0; t < TRACKS; t++) {
-        if (set.preset[t] >= OLS_SOUND_TOTAL) {
-            return 0;
+        if (!sound_built(set.preset[t])) {
+            set.preset[t] = DEFAULT_SOUND[t];   /* a sound this firmware leaves out (sounds.conf): the line's own */
         }
+    }
+    if (set.live_sound < OLS_SOUND_TOTAL && !sound_built(set.live_sound)) {
+        set.live_sound = LIVE_DEFAULT_SOUND;
     }
     return set.controller <= 1u && set.midi_ch <= MIDI_CH_CLOCK && set.arp_mode < ARP_MODES
            && live_sound_ok(set.live_sound) && set.drum_map <= DRUM_MAP_GM && set.drum_ds < DRUM_PERCS
@@ -142,53 +147,109 @@ static int settings_valid(int loaded_size)
 /* Before OLS8 the 17 synth sounds came first, the drum kits and USER sounds right after: 7 synth sounds were added
  * after INIT, so those move 7 up (every older format ends here) */
 #define OLD_VA_SOUNDS 17u
-/* A sound of an older format whose drum kits started at `first` (its synth sounds' count), as numbered now: the
- * synth sounds stay, the kits move up past the synth sounds added since, the USER sounds past the kits added too */
-static uint32_t sound_moved(uint32_t s, uint32_t first)
+/* a sound numbered in a row (every format before OLSI: the synth sounds, then from `first` its `kits` drum kits and the
+ * USER sounds) -> its fixed number now (bank.h), or 0xFF */
+static uint32_t sound_row(uint32_t s, uint32_t first, uint32_t kits)
 {
     if (s < first) {
         return s;
     }
-    if (s < first + KITS_BEFORE_H) {
-        return s + (VA_PRESET_COUNT - first);
-    }
-    return s + (VA_PRESET_COUNT - first) + (DR_KIT_COUNT - KITS_BEFORE_H);
+    s -= first;
+    return s < kits ? OLS_SOUND_FIRST_DRUM + s
+           : (s - kits < OLS_USER_SOUNDS ? OLS_SOUND_FIRST_USER + s - kits : 0xFFu);
 }
 
-/* a USER sound's origin (a factory sound: synth or kit) of an older format, as numbered now; unknown past them */
-static uint8_t origin_moved(uint8_t f, uint32_t first)
+/* every format from OLS4 to OLSG had five drum kits (606 and PSY came with OLSH) */
+static uint32_t sound_old(uint32_t s, uint32_t first)
 {
-    return f < first + KITS_BEFORE_H ? (uint8_t)sound_moved(f, first) : USER_FROM_NONE;
+    return sound_row(s, first, KITS_BEFORE_H);
 }
 
-/* the sounds numbered from `first` (the drum kits, the USER sounds) move up past the sounds added since */
-static void sounds_from(uint32_t first)
+static void sounds_from_row(uint32_t first, uint32_t kits)
 {
     for (int t = 0; t < TRACKS; t++) {
-        set.preset[t] = (uint8_t)sound_moved(set.preset[t], first);
+        set.preset[t] = (uint8_t)sound_row(set.preset[t], first, kits);
     }
     if (set.live_sound < 0xF0u) {
-        set.live_sound = (uint8_t)sound_moved(set.live_sound, first);
+        set.live_sound = (uint8_t)sound_row(set.live_sound, first, kits);
     }
+}
+
+static void sounds_from(uint32_t first)
+{
+    sounds_from_row(first, KITS_BEFORE_H);
+}
+
+/* the USER sounds' origins (factory sounds) of a format whose drum kits started at `first` */
+static void origins_from_row(const uint8_t *old, uint32_t first, uint32_t kits)
+{
+    for (int u = 0; u < OLS_USER_SOUNDS; u++) {
+        uint32_t f = old ? sound_row(old[u], first, kits) : 0xFFu;
+        set.user_from[u] = f < OLS_SOUND_FIRST_USER ? (uint8_t)f : USER_FROM_NONE;
+    }
+}
+
+static void origins_from(const uint8_t *old, uint32_t first)
+{
+    origins_from_row(old, first, KITS_BEFORE_H);
 }
 static void sounds_v7(void) { sounds_from(OLD_VA_SOUNDS); }
 
 /* the hidden sounds of an older format whose drum kits and USER sounds started at `first`: they move up with them */
-static void hidden_from(const uint8_t *old, uint32_t old_bytes, uint32_t first)
+static void hidden_from_row(const uint8_t *old, uint32_t old_bytes, uint32_t first, uint32_t kits)
 {
     ols_zero(set.hidden, sizeof set.hidden);
     for (uint32_t s = 0; s < 8u * old_bytes; s++) {
-        uint32_t now = sound_moved(s, first);
+        uint32_t now = sound_row(s, first, kits);
         if (((old[s >> 3] >> (s & 7u)) & 1u) && now < OLS_SOUND_TOTAL) {
             set.hidden[now >> 3] = (uint8_t)(set.hidden[now >> 3] | (1u << (now & 7u)));
         }
     }
 }
 
-/* OLSG (61 synth sounds) and OLSF (60, the 0.1.x releases): `hidden` 2 bytes shorter, the drum kits and USER sounds
- * lower (the synth sounds added since), the USER sounds 2 lower again (606 and PSY) */
+static void hidden_from(const uint8_t *old, uint32_t old_bytes, uint32_t first)
+{
+    hidden_from_row(old, old_bytes, first, KITS_BEFORE_H);
+}
+
 static uint8_t origins_migrated;                /* a migration set the USER sounds' origins itself */
 
+/* OLSH (dev-sons): the last format with the sounds numbered in a row (74 synth sounds, the 7 drum kits from 74, USER
+ * from 81); the same fields, `hidden` 12 bytes; every sound to its fixed number (bank.h), for good */
+static int settings_migrate_vh(void)
+{
+    static settings_vh_t old;
+    ols_zero(&old, sizeof old);
+    int size = plat_store_load(OBJ_SETTINGS, &old, sizeof old);
+    if (size != (int)sizeof old || old.magic != SET_MAGIC_VH) {
+        return 0;
+    }
+    ols_zero(&set, sizeof set);
+    for (uint32_t i = 0; i < sizeof(settings_v9_t); i++) {  /* the same up to `hidden` */
+        ((uint8_t *)&set)[i] = ((const uint8_t *)&old)[i];
+    }
+    hidden_from_row(old.hidden, sizeof old.hidden, VA_SOUNDS_VH, KITS_VH);
+    for (uint32_t j = 0; j < PERC_KEYS; j++) {
+        set.perc[j] = old.perc[j];
+    }
+    for (uint32_t b = 0; b < EQ_BANDS; b++) {
+        set.eq[b] = old.eq[b];
+    }
+    for (int l = 0; l <= TRACKS; l++) {
+        set.new_page[l] = old.new_page[l];
+    }
+    set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : PAD_KIT_DEFAULT;
+    origins_from_row(old.user_from, VA_SOUNDS_VH, KITS_VH);
+    set.no_help = old.no_help;
+    set.quant = old.quant;
+    set.clock = old.clock;
+    set.magic = SET_MAGIC;
+    sounds_from_row(VA_SOUNDS_VH, KITS_VH);
+    origins_migrated = 1;
+    return settings_valid((int)sizeof set);
+}
+
+/* OLSG (61 synth sounds, dev-tribal) and OLSF (60, the 0.1.x releases): the same fields, `hidden` 10 bytes, five kits */
 static int settings_migrate_vfg(void)
 {
     static settings_vfg_t old;
@@ -213,9 +274,7 @@ static int settings_migrate_vfg(void)
         set.new_page[l] = old.new_page[l];
     }
     set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : 0u;
-    for (int u = 0; u < OLS_USER_SOUNDS; u++) {   /* the origins: a drum kit moves up with the others */
-        set.user_from[u] = origin_moved(old.user_from[u], first);
-    }
+    origins_from(old.user_from, first);
     set.no_help = old.no_help;
     set.quant = old.quant;                      /* (dev-quant's QUANT; 0 before it: AUTO at 60 %) */
     set.clock = old.clock;                      /* (evo's MIDI clock; 0 before it) */
@@ -251,10 +310,7 @@ static int settings_migrate_ve(void)
         set.new_page[l] = old.new_page[l];
     }
     set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : 0u;
-    for (int u = 0; u < OLS_USER_SOUNDS; u++) {   /* the origins: a drum kit moves up with the others */
-        uint8_t f = ve ? old.user_from[u] : USER_FROM_NONE;
-        set.user_from[u] = f == USER_FROM_NONE ? USER_FROM_NONE : origin_moved(f, VA_SOUNDS_VE);
-    }
+    origins_from(ve ? old.user_from : 0, VA_SOUNDS_VE);
     set.magic = SET_MAGIC;
     sounds_from(VA_SOUNDS_VE);
     origins_migrated = 1;
@@ -619,7 +675,7 @@ static void settings_load(void)
 {
     int size = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
     int as_stored = settings_valid(size);       /* (migrated or new: the next SAVE writes them) */
-    if (!as_stored && !settings_migrate_vfg() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
+    if (!as_stored && !settings_migrate_vh() && !settings_migrate_vfg() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
         && !settings_migrate_v3() && !settings_migrate_v2() && !settings_migrate_v1()) {
         settings_defaults();
     }

@@ -922,7 +922,13 @@ static const va_change_t LIVING_PAD[] = {
     {VA_P_CHORUS_MIX, Q(0.6f)}, {VA_P_DELAY_MIX, Q(0.2f)}, {VA_P_DELAY_TONE, Q(0.3f)}, {VA_P_VOLUME, Q(0.53f)},
 };
 
-#define CHANGES(t) { t, (uint8_t)(sizeof t / sizeof t[0]) }
+/* a synth sound left out (sounds.conf "-", va_built.h VA_ON_x 0): no changes, its table unused and dropped */
+#ifdef OLS_VA_BUILT
+#include OLS_VA_BUILT
+#else
+#include "va_built.h"
+#endif
+#define CHANGES(t) { VA_ON_##t ? t : 0, VA_ON_##t ? (uint8_t)(sizeof t / sizeof t[0]) : 0u }
 static const struct {
     const va_change_t *c;
     uint8_t n;
