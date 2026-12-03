@@ -2,6 +2,23 @@
 
 # Next (dev)
 
+## 3 December 2026 — branch dev-kids: themes (profiles/), the kids theme, SCALE LOCK
+
+- **Themes**: a firmware per theme, chosen at build time (`OLS_PROFILE_<NAME>`, `profiles/select.h`); electro (the root
+  `sounds.conf`) by default. A theme brings its sounds (own families, only the sounds it names are built), its boot
+  picture and its settings at start. Forking guide 3c (EN / FR).
+- **Kids** (`profiles/kids`): 20 new synth sounds made by the engine (SPARKLE, WAND, BUBBLES, RAINBOW, MEOW, BIRD, FROG,
+  BEE, DUCK, TOY PIANO, XYLO, BOING, ACCORDION, TUBA, BOUNCE BASS, FALL, SLIDE, HONK, ZIP, SPLASH), 8 families, 54 sounds;
+  the toy-block boot picture; MAX VOLUME 70 % and SCALE LOCK PENTA at start. Electro leaves the 20 out: its demo is
+  bit-identical (`cmp`). Their levels set by the classes (`OLS_THEME=kids`); BIRD, XYLO, TOY PIANO, SPLASH still 1.5 to
+  3 dB under: to hear.
+- **SCALE LOCK** (OPTION CONTROL): OFF, MAJOR, MINOR, PENTA, PENTA MIN, BLUES from C; a synth line's key plays the
+  scale's note at or below it. EDIT on SCALE LOCK or MAX VOLUME: the theme's value.
+- Settings OLSI keep their theme (`theme`): another theme's start with this theme's sounds and limits.
+- `tools/make_splash_picture.py`: a 240 × 240 picture -> a palette and runs, drawn by `app/src/splash.c` band by band.
+  `tools/splash_preview.c` takes `-DOLS_PROFILE_KIDS`.
+- Tests: each theme's sounds play and end; `sounds_conf.py --check` checks every theme.
+
 ## 3 December 2026 — OPTION CONTROL: MAX VOLUME (branch dev-sons)
 
 - A ceiling for MASTER, 20..100 % by 5 (100 % by default: none): past it, MASTER turns up nothing; the header shows

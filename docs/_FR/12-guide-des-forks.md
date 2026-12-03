@@ -76,6 +76,36 @@ PADS = DRUMS 808
   un : sa table dans `engine_va_presets.c`, son nom, une ligne dans `sounds.conf`, puis `python3 tools/level_sounds.py`
   pour caler son niveau.
 
+## 3c. Les thèmes : `profiles/` (electro, kids...)
+
+Un **thème** est un firmware fait pour un usage : le même moteur, le même Live Core, les mêmes écrans et commandes,
+avec ses propres sons, son écran de démarrage et ses réglages de départ. Electro (les sons acid / techno du
+`sounds.conf` à la racine) est le thème par défaut ; chaque autre thème est un dossier sous `profiles/` :
+
+| Fichier | Ce que c'est |
+|---|---|
+| `profile.h` | son nom, les chemins de ses en-têtes, MAX VOLUME et SCALE LOCK au départ (`OLS_PROFILE_MAX_VOL`, `OLS_PROFILE_SCALE`) |
+| `sounds.conf` | ses sons, comme celui de la racine, mais avec **ses propres familles** (1 à 9, 10 lettres au plus) ; seuls les sons qu'il nomme sont compilés |
+| `sound_conf.h`, `va_built.h` | écrits par `python3 tools/sounds_conf.py --profile <nom>` (les tests vérifient qu'ils correspondent) |
+| `splash.png`, `splash_data.h` | son écran de démarrage (240 × 240) et l'en-tête qu'en fait `tools/make_splash_picture.py` (une palette et des plages, environ 14 Ko) ; le firmware écrit « KIDS  V_x.y.z » dessous |
+| `draw_splash.py` | (kids) dessine `splash.png` à partir des polices, tel que validé |
+
+Le thème se choisit à la compilation, avec `OLS_PROFILE_<NOM>` (`profiles/select.h` renvoie à son dossier) : sur le
+FM-1, `sh scripts/profile.sh kids` puis `build.py targets/fm1-kids` ; sur le SMK-37, `build.py --profile kids`. Chaque
+release a un firmware par thème. Les sons de synthé propres à un thème s'ajoutent au moteur comme les autres (les
+numéros 0–191 laissent la place à tous les thèmes) et sont laissés de côté par les autres (`-` dans le `sounds.conf` de
+la racine).
+
+Les réglages gardent le thème qui les a enregistrés : un autre thème installé par-dessus repart avec ses sons de
+départ, ses sons cachés, son kit des pads, son MAX VOLUME et son SCALE LOCK ; les octaves, le MIDI, les touches de
+batterie, l'EQ, les sons USER et les live sets restent.
+
+**Kids** (`profiles/kids`) : 8 familles (MAGIC, ANIMALS, TOYS, BAND, SOFT, BASS, CARTOON, DRUMS), 54 sons dont 20 à lui
+(SPARKLE, WAND, BUBBLES, RAINBOW, MEOW, BIRD, FROG, BEE, DUCK, TOY PIANO, XYLO, BOING, ACCORDION, TUBA, BOUNCE BASS,
+FALL, SLIDE, HONK, ZIP, SPLASH : tous faits par le moteur de synthèse, sans échantillons) ; MAX VOLUME 70 % et SCALE
+LOCK PENTA au départ. Un nouveau thème : un dossier avec `profile.h` et `sounds.conf`, un `#elif` dans
+`profiles/select.h`, son nom dans les listes de thèmes des dépôts des claviers (tests et CI).
+
 ## 4. Les règles qui font que ça marche
 
 - Lancer `FM1_BASE=~/fm1-base sh tests/run_tests.sh` avant de pousser ; la CI le fait de toute façon.

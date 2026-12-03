@@ -29,6 +29,13 @@ which include this repository as a submodule.
 dev merged in (QUANTIZE AUTO, M-FLASHER MODE, elastic LOOP REC) and `sounds.conf` brought over from dev-sounds (which
 is dropped): sound numbers fixed for good (synth sounds 0–191, kits from 192, USER from 208), settings **OLSI** (migrates OLSH, OLSG, OLSF
 and older; checked by the SMK-37 host test). FM-1 simulator: 265 checks; SMK-37 host test: 129.
+
+### Branch dev-kids (3 December 2026, on dev-sons)
+
+Themes (`profiles/`, one firmware each): kids first (20 synthesised sounds, 8 families, toy-block boot picture, MAX
+VOLUME 70 %, SCALE LOCK PENTA). SCALE LOCK in OPTION CONTROL for every theme. Tested: PC tests, FM-1 simulator
+(electro 268 checks, kids 9: its sounds at start, limits, the scale on three keys), SMK-37 host test (electro and kids,
+129 each). The boot picture checked with `tools/splash_preview.c`. Not yet heard on a keyboard.
 Tested on the PC (`tests/run_tests.sh`: 74 synth sounds play and end), FM-1 simulator, SMK-37 host test. Not yet heard
 on a keyboard.
 

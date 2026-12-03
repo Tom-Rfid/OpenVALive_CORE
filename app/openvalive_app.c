@@ -362,6 +362,14 @@ int app_expect(const char *what, int *got)
         *got = set.eq[0];                       /* 0..255, 128 flat */
     } else if (!strcmp(what, "max_vol")) {
         *got = set.max_vol;                     /* MAX VOLUME, % (0: none) */
+    } else if (!strcmp(what, "held_note")) {
+        *got = -1;                              /* the note the first held key plays (SCALE LOCK, drum keys...) */
+        for (uint32_t k = 0; k < NKEYS; k++) {
+            if (((ui.keys >> k) & 1u) && ui.key_role[k] == KEY_NOTE) {
+                *got = ui.key_note[k];
+                break;
+            }
+        }
     } else if (!strcmp(what, "scale")) {
         *got = set.scale;                       /* SCALE LOCK: SCALE_* (0 off) */
     } else if (!strcmp(what, "master_cap")) {

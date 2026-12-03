@@ -7,6 +7,41 @@
  * it needs no 115 KB image and no screen-sized buffer. Integer maths only.
  */
 #ifdef APP_SPLASH
+#ifdef OLS_PROFILE_SPLASH
+/* A theme's picture (profiles/<name>/splash_data.h, tools/make_splash_picture.py): a palette and runs, row after row;
+ * the version under it. Decoded straight into each band, the runs read once from top to bottom. */
+#include OLS_PROFILE_SPLASH
+
+void app_splash(void)
+{
+    char ver[24], line[32];
+    app_version_text(ver, sizeof ver);
+    copy_text(line, OLS_PROFILE_NAME, sizeof line);
+    text_cat(line, "  ");
+    text_cat(line, ver);
+    uint32_t at = 0;                            /* the next byte of runs */
+    uint32_t run = 0;
+    uint16_t colour = 0;
+    for (uint32_t band = 0; band < 240u / 80u; band++) {
+        uint32_t ya = band * 80u;
+        cv_begin(240, 80, RGB(0, 0, 0));
+        for (uint32_t i = 0; i < 240u * 80u; i++) {
+            if (!run && at < SPL_PIC_BYTES) {
+                uint8_t b = SPL_PIC_RLE[at++];
+                colour = SPL_PIC_PAL[(b & 63u) % SPL_PIC_COLOURS];
+                run = (b & 0x40u) && at < SPL_PIC_BYTES ? (uint32_t)SPL_PIC_RLE[at++] + 1u : 1u;
+            }
+            cv_px[i] = swap16(colour);
+            if (run) {
+                run--;
+            }
+        }
+        cv_text(120 - text_w(&FONT_XS, line) / 2, SPL_PIC_VERSION_Y - (int32_t)ya, &FONT_XS, line, SPL_PIC_TEXT);
+        cv_blit(0, ya);
+    }
+}
+
+#else /* electro: the logo drawn from its masks and lines */
 #include "splash_data.h"
 
 #define SPL_BG    RGB(238, 90, 36)
@@ -106,4 +141,5 @@ void app_splash(void)
         cv_blit(0, (uint32_t)ya);
     }
 }
+#endif /* OLS_PROFILE_SPLASH */
 #endif /* APP_SPLASH */

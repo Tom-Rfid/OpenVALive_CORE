@@ -74,6 +74,34 @@ PADS = DRUMS 808
   USER sounds' origins never move. To add one: its table in `engine_va_presets.c`, its name, a line in `sounds.conf`,
   then `python3 tools/level_sounds.py` to set its level.
 
+## 3c. Themes: `profiles/` (electro, kids...)
+
+A **theme** is a firmware built for one use: the same engine, Live Core, screens and controls, with its own sounds,
+boot picture and settings at start. Electro (the acid / techno sounds of the root `sounds.conf`) is the default; each
+other theme is a folder under `profiles/`:
+
+| File | What it is |
+|---|---|
+| `profile.h` | its name, the paths of its headers, MAX VOLUME and SCALE LOCK at start (`OLS_PROFILE_MAX_VOL`, `OLS_PROFILE_SCALE`) |
+| `sounds.conf` | its sounds, as the root one, but its **own families** (1 to 9, up to 10 letters each) and only the sounds it names are built |
+| `sound_conf.h`, `va_built.h` | written by `python3 tools/sounds_conf.py --profile <name>` (the tests check they match) |
+| `splash.png`, `splash_data.h` | its boot picture (240 × 240) and the header `tools/make_splash_picture.py` makes from it (a palette and runs, about 14 KB); the firmware writes "KIDS  V_x.y.z" under it |
+| `draw_splash.py` | (kids) draws `splash.png` from the fonts, as validated |
+
+A theme is chosen when the firmware is built, with `OLS_PROFILE_<NAME>` (`profiles/select.h` maps it to its folder):
+on the FM-1, `sh scripts/profile.sh kids` then `build.py targets/fm1-kids`; on the SMK-37, `build.py --profile kids`.
+Each release has one firmware per theme. A theme's own synth sounds are added to the engine like any other (numbers
+0–191 are room for all themes) and left out of the others (`-` in the root `sounds.conf`).
+
+Settings keep the theme that saved them: installing another theme over them starts with that theme's sounds, hidden
+sounds, pad kit, MAX VOLUME and SCALE LOCK; the octaves, MIDI, drum keys, EQ, USER sounds and live sets are kept.
+
+**Kids** (`profiles/kids`): 8 families (MAGIC, ANIMALS, TOYS, BAND, SOFT, BASS, CARTOON, DRUMS), 54 sounds of which 20
+are its own (SPARKLE, WAND, BUBBLES, RAINBOW, MEOW, BIRD, FROG, BEE, DUCK, TOY PIANO, XYLO, BOING, ACCORDION, TUBA,
+BOUNCE BASS, FALL, SLIDE, HONK, ZIP, SPLASH: all made by the synth engine, no samples); MAX VOLUME 70 % and SCALE LOCK
+PENTA at start. A new theme: a folder with `profile.h` and `sounds.conf`, one `#elif` in `profiles/select.h`, its name in
+the device repositories' theme lists (tests and CI).
+
 ## 4. Rules that keep it working
 
 - Run `FM1_BASE=~/fm1-base sh tests/run_tests.sh` before pushing; CI runs it anyway.

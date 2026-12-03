@@ -1,5 +1,6 @@
 /* OpenVALive - the boot screen on a PC: tools/splash_preview OUT.ppm (no version text: the font is the device's).
- *   cc -std=c99 -O2 -I app/src -o build/splash_preview tools/splash_preview.c */
+ *   cc -std=c99 -O2 -I app/src -o build/splash_preview tools/splash_preview.c
+ *   (a theme's: add -DOLS_PROFILE_KIDS) */
 #include <stdint.h>
 #include <stdio.h>
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
@@ -29,6 +30,29 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
     fprintf(stderr, "text at %d,%d: %s\n", (int)x, (int)y, s);
     return x;
 }
+static inline int32_t text_w(const felucca_font_t *f, const char *s)
+{
+    int32_t n = 0;
+    (void)f;
+    while (*s++)
+        n += 6;
+    return n;
+}
+static inline void copy_text(char *d, const char *s, uint32_t n)
+{
+    uint32_t i = 0;
+    for (; i + 1u < n && s[i]; i++)
+        d[i] = s[i];
+    d[i] = 0;
+}
+static inline void text_cat(char *d, const char *s)
+{
+    while (*d)
+        d++;
+    while ((*d++ = *s++)) {
+    }
+}
+#include "../profiles/select.h"
 #define APP_VERSION "0.0.3"
 #define APP_SPLASH
 #include "app_version.c"
