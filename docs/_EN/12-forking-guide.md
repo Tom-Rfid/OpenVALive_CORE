@@ -69,8 +69,8 @@ PADS = DRUMS 808
   its headers there with `python3 va/tools/sounds_conf.py targets/<board>/sounds.conf --app
   targets/<board>/sound_conf.h --va targets/<board>/va_built.h`, and build with `APP_SOUND_CONF` and `OLS_VA_BUILT`
   naming them (`-DAPP_SOUND_CONF='"…/sound_conf.h"' -DOLS_VA_BUILT='"…/va_built.h"'`).
-- **Sound numbers are fixed for good** (`core/engines/bank.h`): synth sounds 0–95, drum kits from 96, USER 1–8 from
-  112. A new synth sound takes the next free number at the end of `va_preset_t`; the settings, the live sets and the
+- **Sound numbers are fixed for good** (`core/engines/bank.h`): synth sounds 0–191, drum kits from 192, USER 1–8 from
+  208. A new synth sound takes the next free number at the end of `va_preset_t`; the settings, the live sets and the
   USER sounds' origins never move. To add one: its table in `engine_va_presets.c`, its name, a line in `sounds.conf`,
   then `python3 tools/level_sounds.py` to set its level.
 

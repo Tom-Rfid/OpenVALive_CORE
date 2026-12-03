@@ -21,13 +21,13 @@ static const uint8_t SOUND_ORDER[SOUND_ORDER_N] = {
     47,  /* BOOM */
     52,  /* RUBBER */
     21,  /* WOBBLE */
-    96,  /* DRUMS 808 */
-    97,  /* DRUMS 909 */
-    101,  /* DRUMS 606 */
-    98,  /* DRUMS TIGHT */
-    102,  /* DRUMS PSY */
-    99,  /* DRUMS LOFI */
-    100,  /* DRUMS IRON */
+    192,  /* DRUMS 808 */
+    193,  /* DRUMS 909 */
+    197,  /* DRUMS 606 */
+    194,  /* DRUMS TIGHT */
+    198,  /* DRUMS PSY */
+    195,  /* DRUMS LOFI */
+    196,  /* DRUMS IRON */
     4,  /* PLUCK */
     68,  /* HARP */
     53,  /* BLEEP */
@@ -97,13 +97,17 @@ static const uint8_t SOUND_FAMILY[OLS_SOUND_FIRST_USER] = {
     6, 6, 8, 8, 9, 7, 6, 1, 2, 8, 8, 4, 4, 5, 7, 8, 8, 8, 8, 4, 6, 7, 6, 2,
     9, 5, 5, 1, 2, 4, 4, 5, 6, 7, 5, 4, 4, 7, 2, 2, 2, 7, 7, 6, 4, 4, 9, 4,
     1, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
 /* the sounds at start (and a sound left out of the build falls back to its line's) */
-static const uint8_t DEFAULT_SOUND[TRACKS] = { 0 /* ACID 303 */, 1 /* BASS */, 3 /* LEAD */, 96 /* DRUMS 808 */ };
+static const uint8_t DEFAULT_SOUND[TRACKS] = { 0 /* ACID 303 */, 1 /* BASS */, 3 /* LEAD */, 192 /* DRUMS 808 */ };
 #define LIVE_DEFAULT_SOUND 3u   /* LEAD */
 #define PAD_KIT_DEFAULT 0u   /* DRUMS 808 */
 
 /* hidden at start (~): the SOUNDS screen offers them again */
-static const uint8_t SOUND_HIDDEN_START[(OLS_SOUND_TOTAL + 7) / 8] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const uint8_t SOUND_HIDDEN_START[(OLS_SOUND_TOTAL + 7) / 8] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };

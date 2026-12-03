@@ -258,6 +258,7 @@ typedef struct {
                                                  * keys 7 / 8; in what was padding, so 0 (both off) before it */
     uint8_t max_vol;                            /* MAX VOLUME (OPTION CONTROL): the MASTER's ceiling, 20..95 % by 5;
                                                  * 0: none (100 %), as in settings saved before it */
+    uint8_t spare[2];                           /* (padding, 0) */
 } settings_t;
 #define QUANT_SET 0x80u
 #define MAX_VOL_MIN 20u                         /* MAX VOLUME's lowest ceiling, % (never silent by mistake) */
@@ -266,7 +267,7 @@ typedef struct {
 #define FORCE_DEFAULT 50u
 #define CLOCK_IN_BIT 1u
 #define CLOCK_OUT_BIT 2u
-typedef char settings_size_kept[(sizeof(settings_t) == 68u) ? 1 : -1];   /* (a field more: a new format) */
+typedef char settings_size_kept[(sizeof(settings_t) == 80u) ? 1 : -1];   /* (a field more: a new format) */
 #define USER_FROM_NONE 0xFFu
 
 /* OLSH's settings (dev-sons): as now with `hidden` for 96 sounds (12 bytes: 81 factory sounds + USER), no spare */

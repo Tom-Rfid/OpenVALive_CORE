@@ -5,8 +5,7 @@
 ## 3 December 2026 — OPTION CONTROL: MAX VOLUME (branch dev-sons)
 
 - A ceiling for MASTER, 20..100 % by 5 (100 % by default: none): past it, MASTER turns up nothing; the header shows
-  the level that comes out. Kept in the settings' free byte (`max_vol`, 0 = none): OLSI's size does not change, older
-  settings read as 100 %. Applied in `write_output` (one word the UI sets, the audio reads). For every device and
+  the level that comes out. Kept in OLSI (`max_vol`, 0 = none): older settings read as 100 %. Applied in `write_output` (one word the UI sets, the audio reads). For every device and
   every sound set. Tests: FM-1 simulator (`menus.txt`: 80 % → `master_cap` 3277).
 
 ## 3 December 2026 — branch dev-sons: sounds.conf, sound numbers fixed for good, settings OLSI (dev-sounds dropped)
@@ -16,8 +15,8 @@
   compiled), the sounds at start (T1–T4, A, the pads). `tools/sounds_conf.py` checks it (also: 11 sounds a family at
   most, the SOUNDS screen's squares) and writes `app/src/sound_conf.h` and `core/engines/va/va_built.h`; the tests
   check they match. A keyboard may bring its own (`APP_SOUND_CONF`, `OLS_VA_BUILT`). Docs: the forking guide's 3b.
-- Sound numbers fixed for good: synth sounds 0–95, drum kits from 96, USER from 112 (`bank.h`). Settings **"OLSI"**
-  (68 bytes: `hidden` 15 bytes, QUANT, CLOCK, a spare byte): from dev-sons' OLSH (74 synth sounds, 7 kits), OLSG,
+- Sound numbers fixed for good: synth sounds 0–191 (room for every theme's sounds), drum kits from 192, USER from 208 (`bank.h`). Settings **"OLSI"**
+  (80 bytes: `hidden` 27 bytes, QUANT, CLOCK, MAX VOLUME): from dev-sons' OLSH (74 synth sounds, 7 kits), OLSG,
   OLSF and every older format, each sound to its number. dev-sounds' own "OLSH" (another layout under the same name)
   is not read: its settings go back to the defaults.
 - dev merged into dev-sons (QUANTIZE AUTO, M-FLASHER MODE, the elastic LOOP REC): QUANT takes the byte evo kept free

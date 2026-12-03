@@ -70,8 +70,8 @@ PADS = DRUMS 808
   ses en-têtes avec `python3 va/tools/sounds_conf.py targets/<carte>/sounds.conf --app targets/<carte>/sound_conf.h
   --va targets/<carte>/va_built.h`, et compiler avec `APP_SOUND_CONF` et `OLS_VA_BUILT` qui les nomment
   (`-DAPP_SOUND_CONF='"…/sound_conf.h"' -DOLS_VA_BUILT='"…/va_built.h"'`).
-- **Les numéros des sons sont fixés pour de bon** (`core/engines/bank.h`) : sons de synthé 0–95, kits de batterie à
-  partir de 96, USER 1–8 à partir de 112. Un nouveau son de synthé prend le numéro libre suivant, à la fin de
+- **Les numéros des sons sont fixés pour de bon** (`core/engines/bank.h`) : sons de synthé 0–191, kits de batterie à
+  partir de 192, USER 1–8 à partir de 208. Un nouveau son de synthé prend le numéro libre suivant, à la fin de
   `va_preset_t` ; les réglages, les live sets et les origines des sons USER ne bougent plus jamais. Pour en ajouter
   un : sa table dans `engine_va_presets.c`, son nom, une ligne dans `sounds.conf`, puis `python3 tools/level_sounds.py`
   pour caler son niveau.

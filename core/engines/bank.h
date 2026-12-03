@@ -18,12 +18,13 @@
 
 enum { OLS_KIND_VA = 0, OLS_KIND_DRUM = 1, OLS_KIND_COUNT };
 
-#define OLS_SOUND_VA_SLOTS 96                  /* synth sounds 0..95 (VA_PRESET_COUNT of them so far) */
-#define OLS_SOUND_FIRST_DRUM 96                /* drum kits 96..111 (DR_KIT_COUNT of them so far) */
+#define OLS_SOUND_VA_SLOTS 192                 /* synth sounds 0..191 (VA_PRESET_COUNT of them so far): room for every
+                                                * theme's own sounds (profiles/) */
+#define OLS_SOUND_FIRST_DRUM 192               /* drum kits 192..207 (DR_KIT_COUNT of them so far) */
 #define OLS_SOUND_DRUM_SLOTS 16
 #define OLS_USER_SOUNDS 8
-#define OLS_SOUND_FIRST_USER (OLS_SOUND_FIRST_DRUM + OLS_SOUND_DRUM_SLOTS)   /* USER 1..8: 112..119 */
-#define OLS_SOUND_TOTAL (OLS_SOUND_FIRST_USER + OLS_USER_SOUNDS)             /* the numbers' span: 120 */
+#define OLS_SOUND_FIRST_USER (OLS_SOUND_FIRST_DRUM + OLS_SOUND_DRUM_SLOTS)   /* USER 1..8: 208..215 */
+#define OLS_SOUND_TOTAL (OLS_SOUND_FIRST_USER + OLS_USER_SOUNDS)             /* the numbers' span: 216 */
 #define OLS_SOUND_COUNT (VA_PRESET_COUNT + DR_KIT_COUNT)                     /* the factory sounds there are */
 typedef char ols_sound_slots_kept[(VA_PRESET_COUNT <= OLS_SOUND_VA_SLOTS && DR_KIT_COUNT <= OLS_SOUND_DRUM_SLOTS) ? 1 : -1];
 

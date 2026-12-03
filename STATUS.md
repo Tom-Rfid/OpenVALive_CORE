@@ -27,7 +27,7 @@ which include this repository as a submodule.
 
 13 new synth sounds, kits 606 and PSY (81 factory sounds), the level classes (`tools/levels`, doc 23). On 3 December:
 dev merged in (QUANTIZE AUTO, M-FLASHER MODE, elastic LOOP REC) and `sounds.conf` brought over from dev-sounds (which
-is dropped): sound numbers fixed for good (kits from 96, USER from 112), settings **OLSI** (migrates OLSH, OLSG, OLSF
+is dropped): sound numbers fixed for good (synth sounds 0–191, kits from 192, USER from 208), settings **OLSI** (migrates OLSH, OLSG, OLSF
 and older; checked by the SMK-37 host test). FM-1 simulator: 265 checks; SMK-37 host test: 129.
 Tested on the PC (`tests/run_tests.sh`: 74 synth sounds play and end), FM-1 simulator, SMK-37 host test. Not yet heard
 on a keyboard.

@@ -14,7 +14,7 @@ import argparse, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FAMILIES = ['ACID', 'BASS', 'DRUMS', 'PERC', 'LEAD', 'KEYS', 'SOFT', 'FX', 'DARK']   # the nine, by name
-FIRST_DRUM, FIRST_USER, TOTAL = 96, 112, 120                                           # core/engines/bank.h
+FIRST_DRUM, FIRST_USER, TOTAL = 192, 208, 216                                           # core/engines/bank.h
 START = ['T1', 'T2', 'T3', 'T4', 'A', 'PADS']
 FAMILY_MAX = 11                                                                        # the SOUNDS screen's squares
 
