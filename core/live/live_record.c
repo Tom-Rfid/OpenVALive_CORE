@@ -232,6 +232,12 @@ static int el_commit(ols_live_t *L, uint32_t len)
         first = first == 0xFFFFFFFFu ? t : first;
     }
     take_quantize(L, tr, first % len);          /* the take to the grid (QUANT) */
+    for (int t = 0; t < L->track_count; t++) {
+        if (t != track && L->track[t].pat.count == 0u) {
+            pattern_set_length(&L->track[t].pat, len);   /* an empty track takes the loop's length (the first loop
+                                                          * sets them all); a track with notes keeps its own */
+        }
+    }
     L->changes++;
     return 1;
 }
