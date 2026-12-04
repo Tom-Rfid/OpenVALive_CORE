@@ -54,6 +54,8 @@ const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_BOING] = "BOING", [VA_PRESET_ACCORDION] = "ACCORDION", [VA_PRESET_TUBA] = "TUBA",
     [VA_PRESET_BOUNCE_BASS] = "BOUNCE BASS", [VA_PRESET_FALL] = "FALL", [VA_PRESET_SLIDE] = "SLIDE",
     [VA_PRESET_HONK] = "HONK", [VA_PRESET_ZIP] = "ZIP", [VA_PRESET_SPLASH] = "SPLASH",
+    [VA_PRESET_JINGLE] = "JINGLE", [VA_PRESET_XMAS_BELLS] = "XMAS BELLS", [VA_PRESET_ELF] = "ELF",
+    [VA_PRESET_CRYSTAL] = "CRYSTAL", [VA_PRESET_HANDCLAP] = "HANDCLAP", [VA_PRESET_OINK] = "OINK",
 };
 
 /* Choices are spread over 0..1: these values land in the middle of each one. */
@@ -1108,6 +1110,66 @@ static const va_change_t SPLASH[] = {
 #else
 #include "va_built.h"
 #endif
+/* Jingle: sleigh bells: a square and another a 19th up (metal), noise, through a high-pass, shaken (LFO2 on the level) */
+static const va_change_t JINGLE[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SQUARE)}, {VA_P_PW, Q(0.3f)}, {VA_P_OSC2_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(19))},
+    {VA_P_OSC2_FINE, Q(0.6f)}, {VA_P_MIX_OSC2, Q(0.7f)}, {VA_P_MIX_NOISE, Q(0.45f)}, {VA_P_FILTER_MODE, Q(FILTER_HP)},
+    {VA_P_CUTOFF, Q(0.5f)}, {VA_P_RESO, Q(0.3f)}, {VA_P_DRIVE, Q(0.3f)}, {VA_P_KEYTRACK, Q(0.5f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_LFO2))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_LEVEL))}, {VA_P_MOD1_AMT, Q(0.72f)},
+    {VA_P_LFO2_RATE, Q(0.82f)}, {VA_P_LFO2_WAVE, Q(LFO_TRIANGLE)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.5f)},
+    {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.35f)}, {VA_P_DELAY_MIX, Q(0.15f)}, {VA_P_MIX_OSC1, Q(1.0f)},
+    {VA_P_VOLUME, Q(0.879f)},
+};
+/* Xmas bells: a triangle and its out-of-tune 19th (a bell's partial), a long ring, chorus and a hall-like echo */
+static const va_change_t XMAS_BELLS[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(19))},
+    {VA_P_OSC2_FINE, Q(0.55f)}, {VA_P_MIX_OSC2, Q(0.5f)}, {VA_P_CUTOFF, Q(0.8f)}, {VA_P_RESO, Q(0.1f)}, {VA_P_KEYTRACK, Q(0.8f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.75f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.7f)},
+    {VA_P_VEL_SENS, Q(0.5f)}, {VA_P_CHORUS_MODE, Q(CHORUS_I)}, {VA_P_CHORUS_MIX, Q(0.4f)}, {VA_P_DELAY_TIME, Q(0.45f)},
+    {VA_P_DELAY_FB, Q(0.35f)}, {VA_P_DELAY_MIX, Q(0.25f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(0.771f)},
+};
+/* Elf: a squeaky little voice: a narrow square in a resonant band-pass, the pitch jumping up on each note, a fast
+ * vibrato, a short glide */
+static const va_change_t ELF[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_SQUARE)}, {VA_P_PW, Q(0.2f)}, {VA_P_MIX_OSC2, Q(0.0f)},
+    {VA_P_FILTER_MODE, Q(FILTER_BP)}, {VA_P_CUTOFF, Q(0.6f)}, {VA_P_RESO, Q(0.65f)}, {VA_P_FENV_AMT, Q(0.68f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.2f)}, {VA_P_F_SUSTAIN, Q(0.3f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.6f)},
+    {VA_P_LFO1_RATE, Q(0.8f)}, {VA_P_LFO1_PITCH, Q(0.06f)}, {VA_P_GLIDE, Q(0.15f)}, {VA_P_A_ATTACK, Q(0.0f)},
+    {VA_P_A_DECAY, Q(0.4f)}, {VA_P_A_SUSTAIN, Q(0.5f)}, {VA_P_A_RELEASE, Q(0.2f)}, {VA_P_DRIVE, Q(0.15f)},
+    {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(0.97f)},
+};
+/* Crystal: two glassy triangles two octaves apart, a little out of tune, a shimmering echo and chorus II */
+static const va_change_t CRYSTAL[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(24))},
+    {VA_P_OSC2_FINE, Q(0.56f)}, {VA_P_MIX_OSC2, Q(0.4f)}, {VA_P_CUTOFF, Q(0.85f)}, {VA_P_KEYTRACK, Q(1.0f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.55f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.6f)},
+    {VA_P_VEL_SENS, Q(0.6f)}, {VA_P_CHORUS_MODE, Q(CHORUS_II)}, {VA_P_CHORUS_MIX, Q(0.5f)}, {VA_P_DELAY_TIME, Q(0.35f)},
+    {VA_P_DELAY_FB, Q(0.45f)}, {VA_P_DELAY_MIX, Q(0.35f)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_VOLUME, Q(1.0f)},
+};
+/* Handclap: noise in a band-pass that follows the keys, cut into quick bursts (LFO2 on the level, from the hit), a
+ * small room */
+static const va_change_t HANDCLAP[] = {
+    {VA_P_MIX_OSC1, Q(0.0f)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_NOISE, Q(1.0f)}, {VA_P_FILTER_MODE, Q(FILTER_BP)},
+    {VA_P_CUTOFF, Q(0.5f)}, {VA_P_RESO, Q(0.25f)}, {VA_P_DRIVE, Q(0.6f)}, {VA_P_KEYTRACK, Q(0.6f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_LFO2))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_LEVEL))}, {VA_P_MOD1_AMT, Q(0.62f)},
+    {VA_P_LFO2_RATE, Q(0.88f)}, {VA_P_LFO2_TRIG, Q(LFO_RETRIG)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.38f)},
+    {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.2f)}, {VA_P_DELAY_TIME, Q(0.15f)}, {VA_P_DELAY_MIX, Q(0.1f)},
+    {VA_P_VOLUME, Q(0.872f)},
+};
+/* Oink: a pig's snort: a saw and a square a fourth down in a band-pass, rattled (LFO2 on the level), the pitch
+ * dropping a little, driven */
+static const va_change_t OINK[] = {
+    {VA_P_MONO, Q(1.0f)}, {VA_P_OSC2_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(-5))}, {VA_P_MIX_OSC2, Q(0.6f)},
+    {VA_P_FILTER_MODE, Q(FILTER_BP)}, {VA_P_CUTOFF, Q(0.42f)}, {VA_P_RESO, Q(0.55f)}, {VA_P_FENV_AMT, Q(0.62f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.25f)}, {VA_P_F_SUSTAIN, Q(0.1f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_LFO2))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_CUTOFF))}, {VA_P_MOD1_AMT, Q(0.8f)},
+    {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD2_AMT, Q(0.42f)},
+    {VA_P_LFO2_RATE, Q(0.78f)}, {VA_P_LFO2_WAVE, Q(LFO_TRIANGLE)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.36f)},
+    {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.15f)}, {VA_P_DRIVE, Q(0.55f)}, {VA_P_MIX_OSC1, Q(1.0f)},
+    {VA_P_VOLUME, Q(0.804f)},
+};
+
 #define CHANGES(t) { VA_ON_##t ? t : 0, VA_ON_##t ? (uint8_t)(sizeof t / sizeof t[0]) : 0u }
 static const struct {
     const va_change_t *c;
@@ -1206,6 +1268,12 @@ static const struct {
     [VA_PRESET_HONK] = CHANGES(HONK),
     [VA_PRESET_ZIP] = CHANGES(ZIP),
     [VA_PRESET_SPLASH] = CHANGES(SPLASH),
+    [VA_PRESET_JINGLE] = CHANGES(JINGLE),
+    [VA_PRESET_XMAS_BELLS] = CHANGES(XMAS_BELLS),
+    [VA_PRESET_ELF] = CHANGES(ELF),
+    [VA_PRESET_CRYSTAL] = CHANGES(CRYSTAL),
+    [VA_PRESET_HANDCLAP] = CHANGES(HANDCLAP),
+    [VA_PRESET_OINK] = CHANGES(OINK),
 };
 
 void engine_va_load_preset(engine_va_t *e, va_preset_t preset)

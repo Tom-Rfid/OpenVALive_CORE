@@ -233,6 +233,13 @@ typedef enum {
     VA_PRESET_HONK,        /* a horn: two squares a third apart, nasal, driven */
     VA_PRESET_ZIP,         /* a zip: a fast rising rasp */
     VA_PRESET_SPLASH,      /* a splash: a burst of water noise that settles */
+    /* added 4 Dec 2026 for kids: Christmas, crystal, an elf, hands that clap, a pig */
+    VA_PRESET_JINGLE,      /* sleigh bells: high metal and noise, shaken */
+    VA_PRESET_XMAS_BELLS,  /* Christmas bells: a bell's out-of-tune partial, a long ring */
+    VA_PRESET_ELF,         /* an elf: a squeaky little voice, a jump of pitch and a fast vibrato */
+    VA_PRESET_CRYSTAL,     /* crystal: two glassy triangles two octaves apart, a shimmering echo */
+    VA_PRESET_HANDCLAP,    /* hands that clap, in tune with the keys (higher keys: smaller hands) */
+    VA_PRESET_OINK,        /* a pig: a short snorting grunt */
     VA_PRESET_COUNT
 } va_preset_t;
 

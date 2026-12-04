@@ -24,6 +24,7 @@
 #define VA_ON_CHOIR 1
 #define VA_ON_CLICK 1
 #define VA_ON_CREAK 1
+#define VA_ON_CRYSTAL 0
 #define VA_ON_DEEP_PAD 1
 #define VA_ON_DEEP_STAB 1
 #define VA_ON_DEEP_SUB 1
@@ -34,6 +35,7 @@
 #define VA_ON_DUB_SIREN 1
 #define VA_ON_DUCK 0
 #define VA_ON_DUNGEON 1
+#define VA_ON_ELF 0
 #define VA_ON_FALL 0
 #define VA_ON_FAT_MONO 1
 #define VA_ON_FLUTE 1
@@ -42,10 +44,12 @@
 #define VA_ON_GLASS 1
 #define VA_ON_GOA_LEAD 1
 #define VA_ON_GRUNGE 1
+#define VA_ON_HANDCLAP 0
 #define VA_ON_HARP 1
 #define VA_ON_HOLD 1
 #define VA_ON_HONK 0
 #define VA_ON_HOOVER 1
+#define VA_ON_JINGLE 0
 #define VA_ON_LASER 1
 #define VA_ON_LEAD 1
 #define VA_ON_LIVING_PAD 1
@@ -55,6 +59,7 @@
 #define VA_ON_MUSIC_BOX 1
 #define VA_ON_NOISE 1
 #define VA_ON_OB_BRASS 1
+#define VA_ON_OINK 0
 #define VA_ON_ORGAN 1
 #define VA_ON_PAD 1
 #define VA_ON_PLATE 1
@@ -91,6 +96,7 @@
 #define VA_ON_WHALE 1
 #define VA_ON_WIND 1
 #define VA_ON_WOBBLE 1
+#define VA_ON_XMAS_BELLS 0
 #define VA_ON_XYLO 0
 #define VA_ON_ZAP 1
 #define VA_ON_ZIP 0

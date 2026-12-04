@@ -98,7 +98,7 @@ def set_volume(src, table, v):
 # ------------------------------------------------------------ drum kits: VOLUME in engine_drum.c
 
 KIT_FUNCTION = {'909': 'kit_909', 'TIGHT': 'kit_tight', 'LOFI': 'kit_lofi', 'IRON': 'kit_iron', '606': 'kit_606',
-                'PSY': 'kit_psy'}          # (808 is KIT_808, the base every kit starts from)
+                'PSY': 'kit_psy', 'TOY': 'kit_toy', 'PIGGY': 'kit_piggy'}          # (808 is KIT_808, the base every kit starts from)
 
 
 def kit_volume(src, name):

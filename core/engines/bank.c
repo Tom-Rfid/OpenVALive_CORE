@@ -18,7 +18,7 @@ const char *ols_sound_name(int sound)
         return USER_NAMES[sound - OLS_SOUND_FIRST_USER];
     }
     static const char *const DRUM_NAMES[DR_KIT_COUNT] = {
-        "DRUMS 808", "DRUMS 909", "DRUMS TIGHT", "DRUMS LOFI", "DRUMS IRON", "DRUMS 606", "DRUMS PSY",
+        "DRUMS 808", "DRUMS 909", "DRUMS TIGHT", "DRUMS LOFI", "DRUMS IRON", "DRUMS 606", "DRUMS PSY", "DRUMS TOY", "DRUMS PIGGY",
     };
     if (!ols_sound_exists(sound)) {
         return "?";

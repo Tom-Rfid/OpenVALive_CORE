@@ -363,9 +363,14 @@ static void set_master_cap(uint32_t max_vol_pct)
 static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t cap = master_cap_q12;
+#if OLS_PROFILE_MAX_VOL
+    master_q12 = (master_q12 * cap + 2048u) >> 12;   /* MAX VOLUME (a theme with one: kids): the MASTER's whole travel
+                                                       * up to the ceiling, 100 % = the ceiling */
+#else
     if (master_q12 > cap) {
         master_q12 = cap;                       /* MAX VOLUME: past it the MASTER turns up nothing */
     }
+#endif
     /* full scale of a Q23 sample is 8388607 */
     float gain_target = out_hold ? 0.0f : (float)master_q12 * (1.0f / 4096.0f) * 8388000.0f;
     uint32_t w = scope_write;

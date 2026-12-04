@@ -178,8 +178,9 @@ static void draw_header(void)
         /* MASTER (dark orange) over the CPU load (dark blue, red past 80 %) */
         char vol[12];
         uint32_t pct = APP_MASTER_PCT();
-        if (set.max_vol && pct > set.max_vol) {
-            pct = set.max_vol;                  /* MAX VOLUME: what comes out */
+        if (!OLS_PROFILE_MAX_VOL && set.max_vol && pct > set.max_vol) {
+            pct = set.max_vol;                  /* MAX VOLUME: what comes out (kids: the MASTER's travel scaled, 100 %
+                                                 * is the ceiling) */
         }
         int_text((int32_t)pct, vol);
         text_cat(vol, "%");
