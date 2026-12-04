@@ -176,11 +176,13 @@ static void draw_header(void)
             cv_text(232 - text_w(&FONT_XS, word), 14, &FONT_XS, word, transport_colour());
         }
 
-        /* MASTER (dark orange) over the CPU load (dark blue, red past 80 %) */
+        /* MASTER (dark orange; red while the output limiter takes more than 1 dB off) over the CPU load (dark blue,
+         * red past 80 %) */
+        extern volatile uint8_t app_limiting;
         char vol[12];
         int_text((int32_t)APP_MASTER_PCT(), vol);
         text_cat(vol, "%");
-        cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
+        cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, app_limiting ? C_RED : RGB(200, 96, 20));
         char cpu[12];
         int_text((int32_t)plat_cpu_pct(), cpu);
         text_cat(cpu, "%");

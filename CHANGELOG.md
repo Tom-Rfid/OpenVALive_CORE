@@ -2,6 +2,13 @@
 
 # Next (dev)
 
+## 4 December 2026 — the output louder: +6 dB and a limiter
+
+- One sound alone peaked about -9 dBFS at MASTER 100 % (measured in the FM-1 simulator): too quiet on the devices.
+  The mix now gets +6 dB (OUT_GAIN), then a stereo-linked limiter (instant gain on a peak, no delay line, back in
+  ~80 ms) where full scale used to clip; MASTER after it. One sound: about -3 dBFS; a kick: just under 0 dBFS.
+- The header's MASTER % turns red while the limiter takes more than 1 dB off.
+
 ## 3 December 2026 — FREE LOOP (EDIT tapped twice), "HOLD = PUNCH"
 
 - EDIT tapped twice within 0.4 s (no note between): FREE LOOP, measured by nothing, no crossing: from its first note

@@ -105,6 +105,11 @@ Key names on the screen (3 characters at most, 5x7 pixels, written top to bottom
 | the built-in speaker | headphones / line out |
 | MASTER pot | encoder 8 |
 
+**The output level** (both): the mix gets +6 dB, then a limiter (stereo-linked, no delay, back in ~80 ms) in place
+of the old clip at full scale; MASTER comes after it, so it changes how loud, never how it sounds. One sound alone
+now peaks about -3 dBFS at MASTER 100 % (it was about -9). The header's MASTER % turns red while the limiter takes
+more than 1 dB off: turn MASTER or the tracks down if you want no limiting.
+
 **Rule for what comes next:** the common functions are what the FM-1 can do (its 14 buttons, 27 keys, 6 knobs). A
 new gesture first gets a place on the FM-1; when it cannot (it needs a pad, a fader, a pedal), it is SMK-37 only and
 goes in the table above.
