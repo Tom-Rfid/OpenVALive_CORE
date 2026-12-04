@@ -178,11 +178,14 @@ static void draw_header(void)
 
         /* MASTER (dark orange; red while the output limiter takes more than 1 dB off) over the CPU load (dark blue,
          * red past 80 %) */
-        extern volatile uint8_t app_limiting;
         char vol[12];
         int_text((int32_t)APP_MASTER_PCT(), vol);
         text_cat(vol, "%");
+#if APP_OUT_LIMITER
         cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, app_limiting ? C_RED : RGB(200, 96, 20));
+#else
+        cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
+#endif
         char cpu[12];
         int_text((int32_t)plat_cpu_pct(), cpu);
         text_cat(cpu, "%");

@@ -2,6 +2,12 @@
 
 # Next (dev)
 
+## 4 December 2026 — the limiter per target: on for the FM-1, off for the SMK-37
+
+- With the +6 dB stage and its limiter the SMK-37 looped at power-on (logo, then again; tried twice, the SDK's heap
+  put back where it was in the second try, so not the memory); without it, it starts. `APP_OUT_LIMITER` (app.h, 1
+  by default): the SMK-37 sets 0 and runs the plain stage of before, code and all, until the cause is found.
+
 ## 4 December 2026 — the output louder: +6 dB and a limiter
 
 - One sound alone peaked about -9 dBFS at MASTER 100 % (measured in the FM-1 simulator): too quiet on the devices.

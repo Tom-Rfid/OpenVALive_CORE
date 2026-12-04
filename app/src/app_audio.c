@@ -355,16 +355,24 @@ static void usb_midi_out(void *ctx, uint8_t status, uint8_t d1, uint8_t d2)
  * mix gets OUT_GAIN (+6 dB), then a limiter instead of the hard clip at full scale: stereo-linked, the gain falls
  * at once on a peak (no overshoot, no delay line: no RAM) and comes back in ~80 ms. A dense mix that used to clip
  * is now limited; MASTER comes after it, so turning MASTER down never changes how it sounds, only how loud. */
+#ifndef APP_OUT_LIMITER
+#define APP_OUT_LIMITER 1                       /* 0 (the SMK-37, app.h): the plain stage, as before (with it, the
+                                                 * SMK-37 looped at power-on, 4 Dec 2026, cause not found yet) */
+#endif
 #define OUT_GAIN 2.0f                           /* +6 dB */
 #define LIM_CEILING 0.98f
 #define LIM_RELEASE (1.0f / (0.080f * (float)DSP_SAMPLE_RATE))
+#if APP_OUT_LIMITER
 static float lim_gain = 1.0f;
 volatile uint8_t app_limiting;                  /* the limiter takes more than 1 dB off: the header's MASTER shows it */
+#endif                  /* the limiter takes more than 1 dB off: the header's MASTER shows it */
 
 /* float mix -> Q23 stereo: OUT_GAIN, the limiter, then the MASTER gain smoothed per sample (no clicks). */
 static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
+#if APP_OUT_LIMITER
     float least = 1.0f;
+#endif
     /* full scale of a Q23 sample is 8388607 */
     float gain_target = out_hold ? 0.0f : (float)master_q12 * (1.0f / 4096.0f) * 8388000.0f;
     uint32_t w = scope_write;
@@ -380,6 +388,7 @@ static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
             l = svf_process(&speaker_cut[0], l, SVF_HP);
             r = svf_process(&speaker_cut[1], r, SVF_HP);
         }
+#if APP_OUT_LIMITER
         l *= OUT_GAIN;
         r *= OUT_GAIN;
         float a = l < 0.0f ? -l : l, b = r < 0.0f ? -r : r;
@@ -391,6 +400,10 @@ static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
         least = lim_gain < least ? lim_gain : least;
         l = fm_clampf(l * lim_gain, -1.0f, 1.0f) * gain_now;   /* (the clamp: NaN and the like only) */
         r = fm_clampf(r * lim_gain, -1.0f, 1.0f) * gain_now;
+#else
+        l = fm_clampf(l, -1.0f, 1.0f) * gain_now;
+        r = fm_clampf(r, -1.0f, 1.0f) * gain_now;
+#endif
         lr[2 * i] = (int32_t)l;
         lr[2 * i + 1] = (int32_t)r;
 
@@ -402,7 +415,9 @@ static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
     }
     scope_write = w;
+#if APP_OUT_LIMITER
     app_limiting = least < 0.891f;              /* more than 1 dB off in this block */
+#endif
 }
 
 /* The saved live set, once the UI said go (see app_ui_init). */

@@ -107,7 +107,7 @@ Noms des touches à l'écran (3 caractères au plus, 5x7 pixels, écrits de haut
 | le haut-parleur intégré | casque / sortie ligne |
 | potentiomètre MASTER | encodeur 8 |
 
-**Le niveau de sortie** (les deux) : le mix prend +6 dB, puis un limiteur (stéréo lié, sans retard, retour en
+**Le niveau de sortie** (le FM-1 ; le SMK-37 garde l'étage simple pour l'instant : avec, il bouclait au démarrage, 4 déc. 2026) : le mix prend +6 dB, puis un limiteur (stéréo lié, sans retard, retour en
 ~80 ms) à la place de l'ancien écrêtage à pleine échelle ; MASTER vient après, il change le volume, jamais le son.
 Un son seul monte maintenant vers -3 dBFS à MASTER 100 % (il était vers -9). Le MASTER % de l'en-tête passe en rouge
 quand le limiteur retire plus de 1 dB : baisse MASTER ou les pistes si tu ne veux aucune limitation.
