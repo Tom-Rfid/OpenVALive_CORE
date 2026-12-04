@@ -2,19 +2,6 @@
 
 # Next (dev)
 
-## 4 December 2026 — the limiter per target: on for the FM-1, off for the SMK-37
-
-- With the +6 dB stage and its limiter the SMK-37 looped at power-on (logo, then again; tried twice, the SDK's heap
-  put back where it was in the second try, so not the memory); without it, it starts. `APP_OUT_LIMITER` (app.h, 1
-  by default): the SMK-37 sets 0 and runs the plain stage of before, code and all, until the cause is found.
-
-## 4 December 2026 — the output louder: +6 dB and a limiter
-
-- One sound alone peaked about -9 dBFS at MASTER 100 % (measured in the FM-1 simulator): too quiet on the devices.
-  The mix now gets +6 dB (OUT_GAIN), then a stereo-linked limiter (instant gain on a peak, no delay line, back in
-  ~80 ms) where full scale used to clip; MASTER after it. One sound: about -3 dBFS; a kick: just under 0 dBFS.
-- The header's MASTER % turns red while the limiter takes more than 1 dB off.
-
 ## 3 December 2026 — FREE LOOP (EDIT tapped twice), "HOLD = PUNCH"
 
 - EDIT tapped twice within 0.4 s (no note between): FREE LOOP, measured by nothing, no crossing: from its first note
