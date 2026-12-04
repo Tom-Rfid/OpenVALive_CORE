@@ -939,6 +939,23 @@ static void preset_turn(int32_t step, int family);
 
 static void load_user_sound(int u);
 
+/* EDIT held + a note played: a PUNCH, recording over the track until EDIT is let go (a target that plays its keys
+ * itself calls this before the note, with the buttons held) */
+static void punch_from_key(uint32_t buttons)
+{
+    if (!button_held(buttons, B_EDIT) || ui.on_a || ui.punch || !live.clock.running || live.recording) {
+        return;
+    }
+    send_live(LIVE_PUNCH, 1, 0, 0.0f, 0);
+    ui.punch = 1;
+    ui.edit_hint = 0;
+    char t[24] = "LET GO ";
+    text_cat(t, BTN_NAME[B_EDIT]);
+    text_cat(t, ": STOP");
+    app_say("PUNCH", t);
+    ui.msg_style = MSG_ARMED;
+}
+
 static void key_pressed(uint32_t k, uint32_t buttons)
 {
     ui.msg_until = 0;                           /* another key: the title shown goes at once (a new one may follow) */
@@ -1039,16 +1056,7 @@ static void key_pressed(uint32_t k, uint32_t buttons)
     int32_t note = app_play_note(key_note);
     uint32_t velocity = app_play_vel(key_note, touch_vel(k));
     uint8_t target = ui.on_a ? T_LIVE : mirror.track;       /* A: its own voice, live, not recorded */
-    if (button_held(buttons, B_EDIT) && !ui.on_a && !ui.punch && live.clock.running && !live.recording) {
-        send_live(LIVE_PUNCH, 1, 0, 0.0f, 0);   /* EDIT held + a note: record over, until EDIT is let go */
-        ui.punch = 1;
-        ui.edit_hint = 0;
-        char t[24] = "LET GO ";
-        text_cat(t, BTN_NAME[B_EDIT]);
-        text_cat(t, ": STOP");
-        app_say("PUNCH", t);
-        ui.msg_style = MSG_ARMED;
-    }
+    punch_from_key(buttons);
     ui.key_role[k] = KEY_NOTE;
     ui.key_note[k] = (uint8_t)note;
     ui.key_track[k] = target;
