@@ -2,6 +2,31 @@
 
 # Next (dev)
 
+## 4 December 2026 — LOOP REC bar line to bar line, GRAB on EDIT held
+
+- **EDIT tapped**: the take starts on the bar line nearest the press and ends on the bar line nearest EDIT again
+  (half a bar either side; late in a bar, the bar is finished first). Any length 1..12 bars. The line shows its bars
+  and the next guide, a multiple of the track's loop ("3/4 BARS" orange, "4 BARS" mint). The elastic take (crossings,
+  play-back by itself) and FREE LOOP (EDIT tapped twice) are gone.
+- **EDIT held 0.4 s: GRAB**, the phrase just played becomes the loop, from the bar line at its first note to the bar
+  line nearest the press. New command `LIVE_LOOP_MARK` (EDIT pressed), `LIVE_CAPTURE` b = 2 (GRAB); `el_seq` /
+  `el_done` say how a take ended.
+- PUNCH: the old notes on the tick where it starts go too (one could be left after a whole loop).
+
+## 4 December 2026 — PUNCH on REC held
+
+- **REC held + keys** (any key, playing): PUNCH, the old loop quiet and replaced as the playhead passes, until REC is
+  let go. REC + white key 1 (RESET) is gone: SEL's CLEAR TRACK does it.
+- EDIT (GLOBE) is LOOP REC only: held, it no longer punches ("HOLD = PUNCH" gone); the old loop goes quiet when the
+  take is armed (on release).
+
+## 3 December 2026 — FREE LOOP (EDIT tapped twice), "HOLD = PUNCH"
+
+- EDIT tapped twice within 0.4 s (no note between): FREE LOOP, measured by nothing, no crossing: from its first note
+  to EDIT, to the nearest whole bar (1 to 12: 3, 5, 7 too); it becomes the track's length, the next take's reference.
+  The line yellow, "FREE 3 BARS" on its right (`LIVE_CAPTURE_ARM` b = 2).
+- EDIT held 0.4 s without a note: "HOLD = PUNCH / PLAY TO REPLACE" in orange (a punch, not a LOOP REC); let go
+  without playing, nothing happens (it used to arm a LOOP REC).
 ## 3 December 2026 — branch dev-kids: themes (profiles/), the kids theme, SCALE LOCK
 
 - **Themes**: a firmware per theme, chosen at build time (`OLS_PROFILE_<NAME>`, `profiles/select.h`); electro (the root

@@ -82,19 +82,23 @@ dernière valeur.
   - si le transport **tournait**, les notes gardent leur place dans les mesures ;
   - s'il était **arrêté**, la première note devient le premier temps et le transport démarre à l'endroit de la
     phrase où l'on se trouve. La boucle continue en rythme avec ce qu'on jouait.
-- **Prise** (`LIVE_CAPTURE_ARM`, puis `LIVE_CAPTURE` avec b = 1 ; EDIT tapé sur le FM-1 et le SMK-37) : l'anneau repart
-  de zéro à l'armement, et la prise est **élastique** (`live_record.c`) : sa longueur est un nombre entier de la
-  boucle de la piste (une piste vide : la plus longue boucle qui joue), 4 mesures → 4, 8 ou 12 (12 mesures au plus).
-  - Finie avant que son point de départ revienne (sa première note + cette longueur, un *recoupement*), elle garde la
-    longueur de la piste : ce qui a été joué après la fin de la boucle se replie sur son début.
-  - Jouée à travers un recoupement, elle grandit d'une longueur. Une note une croche ou moins après un recoupement
-    est la dernière note de la phrase, sur le « 1 » : elle se replie sur le début, pas de mesures en plus.
-  - À un recoupement, elle se rejoue (l'ancienne boucle va dans le pas d'annulation). Une note jouée alors, après
-    cette croche, la rouvre : la relecture s'arrête tout de suite et la prise continue. Un tour entier rejoué sans
-    rien toucher, ou la boucle la plus longue atteinte, la termine d'elle-même ; EDIT, une autre ligne ou un bouton
-    de menu aussi. Un seul pas d'annulation.
-  - Sans aucune boucle pour mesurer, la prise va jusqu'à EDIT : toutes les notes depuis l'armement, sa longueur de la
-    première note à la fin, arrondie à 1, 2, 4 ou 8 mesures.
+- **Prise** (`LIVE_LOOP_MARK` à l'appui, `LIVE_CAPTURE_ARM`, puis `LIVE_CAPTURE` avec b = 1 ; EDIT tapé sur le FM-1 et
+  le SMK-37, `live_record.c`) : de barre de mesure à barre de mesure.
+  - Elle démarre sur la barre la plus proche de l'appui, à une demi-mesure près : tard dans une mesure, le « 1 »
+    suivant ; tôt dans une mesure, le « 1 » de cette mesure, et ce qui a été joué depuis est dedans (l'anneau le
+    garde). Une note une croche ou moins avant le « 1 » tombe dessus (une anacrouse).
+  - Elle se termine sur la barre la plus proche de l'appui qui la termine (EDIT, une autre ligne, un bouton de menu).
+    Une barre encore à venir : la prise va jusqu'à elle (la mesure en cours est finie). Un appui juste après une
+    barre : elle se termine dessus, et les notes jouées depuis sont le tour suivant de la boucle, depuis son début.
+  - N'importe quelle longueur, de 1 à 12 mesures entières (12 la terminent d'elle-même). `el_len` est sa longueur
+    jusqu'ici (la mesure en cours compte), `el_ref` la boucle de la piste (une piste vide : la plus longue qui joue)
+    pour les repères affichés à l'écran.
+  - Sans note : rien. Un seul pas d'annulation. `el_seq` compte les prises terminées, `el_done` dit comment (1 une
+    boucle, 2 rien).
+- **GRAB** (`LIVE_CAPTURE` avec b = 2, après `LIVE_LOOP_MARK` ; EDIT tenu 0,4 s) : une prise faite après coup. La
+  phrase qu'on vient de jouer sur la piste choisie (jusqu'à un silence d'une mesure, 12 mesures au plus) devient la
+  boucle, de la barre de sa première note (une anacrouse une croche avant compte) à la barre la plus proche de l'appui,
+  comme plus haut. À l'arrêt : la dernière phrase (CAPTURE b = 0).
 
 ## Annuler
 

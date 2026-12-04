@@ -129,7 +129,7 @@ static int live_sound_ok(uint32_t sound)
 #define C_RED RGB(235, 40, 40)
 #define C_VALUE RGB(130, 118, 178)               /* the values over their bars: grey violet, one colour
                                                   * (two colours cut a number in two as it changes) */
-enum { MSG_PLAIN, MSG_ARMED, MSG_TAKEN, MSG_NOT_TAKEN, MSG_PRESS };   /* press: "REC (arrow down) PLAY FIRST" in green */   /* armed: "LET GO .." green; taken: mint; not: orange */
+enum { MSG_PLAIN, MSG_ARMED, MSG_TAKEN, MSG_NOT_TAKEN, MSG_PRESS, MSG_WARN };   /* warn: orange, a gesture to mind */   /* press: "REC (arrow down) PLAY FIRST" in green */   /* armed: "LET GO .." green; taken: mint; not: orange */
 #define C_DARK_ORANGE RGB(200, 96, 20)
 #define C_LOOP_BG RGB(110, 18, 18)              /* a track whose loop (stutter) runs */
 
@@ -157,7 +157,6 @@ static void track_key(int w);
 static uint8_t rec_painting[TRACKS];             /* a take started (its first note): the line paints pink */
 static void map_load(void);
 static int map_save(void);
-static void cap_note(uint8_t track);            /* (ui_input.c) a note played: CAPTURE's green line may start */
 /* SOUND EDIT (src/sound_edit.c) */
 static int sedit_is_open(void);
 static void sedit_open(void);
@@ -491,16 +490,19 @@ enum { KEY_NOTE, KEY_FX, KEY_NONE, KEY_ARMED_ARP, KEY_ARMED_SEQ, KEY_ARMED_GLO, 
 
 static struct {
     char msg[2][24];                            /* short message over the header */
-    uint8_t cap_on, cap_track;                  /* a loop take running (EDIT tapped, then the first note): the line paints
-                                                 * green from that note (EDIT blinks fast, the infinity sign shows) until
-                                                 * EDIT or a menu button takes it, a stop, REC or another line */
-    uint8_t cap_armed;                          /* EDIT tapped while playing: the take waits for its first note */
-    uint8_t edit_used;                          /* this EDIT press ended a take: nothing more on its release */
+    uint8_t cap_track;                          /* the loop take's line (EDIT tapped: it paints green from its start,
+                                                 * EDIT blinks fast, the infinity sign shows) */
+    uint8_t cap_armed;                          /* EDIT tapped while playing: a take runs until EDIT, a menu button,
+                                                 * another line, a stop or REC */
+    uint8_t cap_wait;                           /* ended (EDIT, GRAB): its end on the bar line still to come */
+    uint8_t cap_seq;                            /* live.el_seq when it started: a change = it ended (loop_result) */
+    uint8_t edit_used;                          /* this EDIT press ended a take, or GRABbed: nothing on its release */
+    uint32_t edit_down_ms;                      /* when EDIT went down (held 0.4 s: GRAB) */
     uint8_t msg_inf;                            /* an infinity sign before the title (PERFORM: "∞ DIV / FILTER") */
     const char *msg_right;                      /* and at its right (SEL held: "A VOL"), 0 none */
     uint32_t msg_until;
     uint8_t msg_style;                          /* MSG_*: how the header message shows */
-    uint8_t punch;                              /* EDIT held + a note: a punch records (EDIT let go stops it) */
+    uint8_t punch;                              /* REC held + a note: a punch records (REC let go stops it) */
     uint8_t given_up;                           /* the armed role whose key was let go first (said when its button is) */
     uint8_t given_up_w;
     uint32_t keys_conf;                         /* the keys of the held layer that set things up (shown red / slow) */

@@ -267,7 +267,12 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "help_page")) {
         *got = ui.help_shown;                     /* the help page drawn, 1 or 2 (0: none) */
     } else if (!strcmp(what, "cap")) {
-        *got = ui.cap_on;                         /* CAPTURE's green line shown */
+        *got = (ui.cap_armed || ui.cap_wait) && live.el_armed && live.clock.tick >= live.el_t0;   /* the take's
+                                                    * green line shown */
+    } else if (!strcmp(what, "cap_armed")) {
+        *got = ui.cap_armed;                      /* a LOOP REC take runs (EDIT tapped) */
+    } else if (!strcmp(what, "loop_bars")) {
+        *got = (int)(live.track[mirror.track].pat.length / OLS_TICKS_PER_BAR);   /* the track's loop, in bars */
     } else if (!strcmp(what, "preset")) {
         *got = set.preset[mirror.track];
     } else if (!strcmp(what, "octave")) {
