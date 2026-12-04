@@ -2,6 +2,8 @@
 
 # Next (dev)
 
+# v0.4.0 — 4 December 2026 (with OpenVALive FM-1 and SMK-37 0.2.0)
+
 ## 4 December 2026 — the first loop sets the empty tracks
 
 - A LOOP REC take or a GRAB: every empty track takes its length (the first loop sets them all, REC on them then
