@@ -150,6 +150,7 @@ static void quant_send(void)
 }
 
 static void select_line(int32_t to);           /* (encoders, below) */
+static int edit_tapped_again(void);             /* (EDIT tapped twice: FREE LOOP; below) */
 
 static int white_index(uint32_t k)
 {
@@ -1240,16 +1241,8 @@ static void button_pressed(uint32_t b, uint32_t buttons)
                                                  * end of a punch */
         ui.edit_down_ms = plat_ms();
         ui.edit_hint = 0;
-        if (ui.cap_armed && !ui.cap_on && !ui.cap_free && plat_ms() - ui.cap_armed_ms < 400u) {
-            ui.cap_free = 1;                    /* tapped twice: FREE LOOP, its own length (the track's next reference) */
+        if (edit_tapped_again()) {
             ui.edit_used = 1;
-            send_live(LIVE_CAPTURE_ARM, 2, 0, 0.0f, 0);
-            char t[24] = "PLAY: ";
-            text_cat(t, BTN_NAME[B_EDIT]);
-            text_cat(t, " ENDS");
-            app_say("FREE LOOP", t);
-            ui.msg_style = MSG_ARMED;
-            ui.msg_until = plat_ms() + 1500u;
             break;
         }
         ui.punch = 0;
@@ -1584,6 +1577,24 @@ static int32_t detents(int role)
 }
 
 /* the line selected: a track, or A (TRACKS) */
+/* EDIT (or a LOOP REC pad) tapped again within 0.4 s of arming, no note between: FREE LOOP, its own length (the
+ * track's next reference). 1: done */
+static int edit_tapped_again(void)
+{
+    if (!ui.cap_armed || ui.cap_on || ui.cap_free || plat_ms() - ui.cap_armed_ms >= 400u) {
+        return 0;
+    }
+    ui.cap_free = 1;
+    send_live(LIVE_CAPTURE_ARM, 2, 0, 0.0f, 0);
+    char t[24] = "PLAY: ";
+    text_cat(t, BTN_NAME[B_EDIT]);
+    text_cat(t, " ENDS");
+    app_say("FREE LOOP", t);
+    ui.msg_style = MSG_ARMED;
+    ui.msg_until = plat_ms() + 1500u;
+    return 1;
+}
+
 static void select_line(int32_t to)
 {
     if (ui.cap_armed && (to == TRACKS || to != (int32_t)mirror.track)) {
