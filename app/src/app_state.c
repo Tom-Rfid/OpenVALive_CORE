@@ -474,7 +474,9 @@ static uint32_t project_size;
 static uint8_t ui_started;                      /* app_ui_init ran once since boot (it runs again after a restore) */
 
 /* project buffer: the live set as bytes (UI side, for saving and loading) */
-static uint8_t project_buf[OLS_PROJECT_MAX + 2u] PLAT_POOL;   /* + the 2-byte size word */
+/* the room a set has in storage: two objects less the size word (a fuller set leaves its last motion lanes out) */
+#define PROJECT_ROOM (OLS_PROJECT_MAX < 2u * PLAT_STORE_MAX - 2u ? OLS_PROJECT_MAX : 2u * PLAT_STORE_MAX - 2u)
+static uint8_t project_buf[PROJECT_ROOM + 2u] PLAT_POOL;   /* + the 2-byte size word */
 
 /* ------------------------------------------------------------ UI */
 

@@ -12,7 +12,6 @@
 #define CHUNK_A_DATA (PLAT_STORE_MAX - 2u)
 /* a full live set (every pattern full) must fit the two objects: more engine parameters need a third one */
 typedef char project_fits_two_objects[(OLS_PROJECT_ONE_LANE <= CHUNK_A_DATA + PLAT_STORE_MAX) ? 1 : -1];
-#define PROJECT_ROOM (OLS_PROJECT_MAX < CHUNK_A_DATA + PLAT_STORE_MAX ? OLS_PROJECT_MAX : CHUNK_A_DATA + PLAT_STORE_MAX)
 
 /* the settings OLSB added, from an older format: each D# / G# key as its D# / G# was, the EQ flat, the page kept */
 static void settings_fill_new(void)
@@ -607,7 +606,7 @@ static int project_load(void)
         return 0;
     }
     if (total > CHUNK_A_DATA) {
-        int b = plat_store_load(OBJ_PROJECT_B, project_buf + PLAT_STORE_MAX, OLS_PROJECT_MAX - CHUNK_A_DATA);
+        int b = plat_store_load(OBJ_PROJECT_B, project_buf + PLAT_STORE_MAX, PROJECT_ROOM - CHUNK_A_DATA);
         if (b != (int)(total - CHUNK_A_DATA)) {
             return 0;
         }
