@@ -71,21 +71,21 @@ catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus 
   - if the transport **ran**, the notes keep their place in the bars;
   - if it was **stopped**, the first note becomes the downbeat and the transport starts at the point of the
     phrase where you are now. The loop carries on in time with your playing.
-- **A take** (`LIVE_CAPTURE_ARM`, then `LIVE_CAPTURE` with b = 1; EDIT tapped on the FM-1 and the SMK-37): the ring
-  starts afresh at the arm, and the take is **elastic** (`live_record.c`): its length is a whole number of the
-  track's own loop (an empty track: the longest loop that plays), 4 bars → 4, 8 or 12 (12 bars at most).
-  - Ended before the point it started from comes round again (its first note + that length, a *crossing*), it keeps
-    the track's length: what was played past the loop's end folds onto its start.
-  - Played across a crossing, it grows by one length. A note an 8th or less after a crossing is the phrase's last
-    note on the "1": it folds onto the start, no more bars.
-  - At a crossing it plays itself back (the old loop goes to the undo step). A note played then, past that 8th,
-    reopens it: the play-back stops at once and the take goes on. A whole round played back untouched, or the
-    longest loop reached, ends it by itself; EDIT, another line or a menu button end it too. One undo step.
-  - With no loop anywhere to measure by, the take runs to EDIT: every note since the arm, its length from the first
-    note to the end, rounded to 1, 2, 4 or 8 bars.
-  - **FREE LOOP** (`LIVE_CAPTURE_ARM` with b = 2; EDIT tapped twice within 0.4 s): measured by nothing, no crossing:
-    its length runs from its first note to EDIT, to the nearest whole bar (1 to 12, 3, 5, 7 too), and becomes the
-    track's length, the next take's reference. 12 bars end it by itself.
+- **A take** (`LIVE_LOOP_MARK` at the press, `LIVE_CAPTURE_ARM`, then `LIVE_CAPTURE` with b = 1; EDIT tapped on the
+  FM-1 and the SMK-37, `live_record.c`): bar line to bar line.
+  - It starts on the bar line nearest the press, half a bar either side: late in a bar, the next "1"; early in a
+    bar, that bar's "1", and what was played since is in (the ring keeps it). A note an 8th or less before the "1"
+    is on it (a pickup).
+  - It ends on the bar line nearest the press that ends it (EDIT, another line, a menu button). A bar line still to
+    come: the take runs to it (the bar being played is finished). A press just after a bar line: it ends on it, and
+    the notes played since are the loop's next round, from its start.
+  - Any length, 1 to 12 whole bars (12 end it by itself). `el_len` is its length so far (the bar being played
+    counts), `el_ref` the track's loop (an empty track: the longest that plays) for the guides the screen shows.
+  - No note: nothing done. One undo step. `el_seq` counts the takes ended, `el_done` says how (1 a loop, 2 nothing).
+- **GRAB** (`LIVE_CAPTURE` with b = 2, after `LIVE_LOOP_MARK`; EDIT held 0.4 s): a take made after the fact. The
+  phrase just played on the selected track (back to a silence of a bar, 12 bars at most) becomes the loop, from the
+  bar line at its first note (a pickup an 8th before counts) to the bar line nearest the press, as above. Stopped:
+  the last phrase (CAPTURE b = 0).
 
 ## Undo
 

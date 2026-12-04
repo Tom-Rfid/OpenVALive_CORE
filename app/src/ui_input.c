@@ -150,7 +150,6 @@ static void quant_send(void)
 }
 
 static void select_line(int32_t to);           /* (encoders, below) */
-static int edit_tapped_again(void);             /* (EDIT tapped twice: FREE LOOP; below) */
 
 static int white_index(uint32_t k)
 {
@@ -1241,13 +1240,10 @@ static void button_pressed(uint32_t b, uint32_t buttons)
     case B_REC:                                 /* on release: record on / off, unless REC + key 1 (RESET) */
         ui.rec_used = 0;
         break;
-    case B_EDIT:                                /* a take running: it ends here; else on release: a take armed, or the
-                                                 * end of a punch */
+    case B_EDIT:                                /* its time kept (the loop's bar line: the nearest); a take running: it
+                                                 * ends here; else tapped (on release): a take, held: GRAB */
         ui.edit_down_ms = plat_ms();
-        if (edit_tapped_again()) {
-            ui.edit_used = 1;
-            break;
-        }
+        send_live(LIVE_LOOP_MARK, 0, 0, 0.0f, 0);
         ui.edit_used = ui.cap_armed;
         take_end();
         break;
@@ -1391,38 +1387,59 @@ static int swap_a(int t)
     return 1;
 }
 
-/* a note played on the line the take was armed on (EDIT tapped): the take starts here, the line paints green */
-static void cap_note(uint8_t track)
-{
-    if (ui.cap_armed && !ui.cap_on && track < TRACKS && track == ui.cap_track && track == mirror.track && !ui.on_a
-        && live.clock.running && !live.recording && !ui.punch) {
-        ui.cap_on = 1;
-    }
-}
-
-/* the loop take (EDIT tapped, notes played) ends: EDIT pressed again, or a menu button. Notes taken: the loop, from
- * the first note to now ("LOOP CAPTURED"); none: the take is given up */
+/* the loop take (EDIT tapped) ends: EDIT again, a menu button or another line. It ends on the bar line nearest (still
+ * to come: when the clock gets there); what it made is said then (loop_result) */
 static void take_end(void)
 {
     if (!ui.cap_armed) {
         return;
     }
-    if (ui.cap_on) {
-        send_live(LIVE_CAPTURE, 1, 0, 0.0f, 0);
-        char t[4] = "T1";                       /* "LOOP CAPTURED T1" in green */
-        t[1] = (char)('1' + ui.cap_track);
-        app_say("LOOP CAPTURED", t);
-        ui.msg_style = MSG_TAKEN;
-        ui.msg_until = plat_ms() + 1200u;
-    } else {
-        app_say(BTN_NAME[B_EDIT], "NO NOTE");
-        ui.msg_style = MSG_NOT_TAKEN;
-        ui.msg_until = plat_ms() + 700u;
+    send_live(LIVE_LOOP_MARK, 0, 0, 0.0f, 0);
+    send_live(LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    ui.cap_armed = 0;
+    ui.cap_wait = 1;
+}
+
+/* EDIT held (0.4 s), no take running: GRAB, the phrase just played becomes the loop (to the bar line nearest the
+ * press) */
+static void grab(void)
+{
+    ui.edit_used = 1;
+    if (ui.on_a || live.recording || ui.punch) {
+        say_not_now("GRAB");                    /* on a track, not while recording */
+        return;
+    }
+    ui.cap_track = mirror.track;
+    ui.cap_seq = live.el_seq;
+    send_live(LIVE_CAPTURE, 2, 0, 0.0f, 0);
+    ui.cap_wait = live.clock.running;           /* (stopped: the last phrase, the transport starts with it) */
+    app_say("GRAB", live.clock.running ? "TO THE BAR" : "");
+    ui.msg_style = MSG_ARMED;
+    ui.msg_until = plat_ms() + 1500u;
+}
+
+/* a take ended (EDIT, GRAB, or 12 bars by itself): said once, "LOOP CAPTURED T1 5 BARS" or "NO NOTE" */
+static void loop_result(void)
+{
+    if ((!ui.cap_armed && !ui.cap_wait) || live.el_seq == ui.cap_seq || live.el_armed) {
+        return;
     }
     ui.cap_armed = 0;
-    ui.cap_on = 0;
-    ui.cap_free = 0;
-    send_live(LIVE_QUIET, 0, 0, 0.0f, 0);       /* the track's old loop plays again (given up), or the new one */
+    ui.cap_wait = 0;
+    ui.cap_seq = live.el_seq;
+    if (live.el_done == 1u) {
+        char m[16] = "T1 ";
+        m[1] = (char)('1' + live.el_track);
+        int_text((int32_t)(live.track[live.el_track].pat.length / OLS_TICKS_PER_BAR), m + 3);
+        text_cat(m, " BARS");
+        app_say("LOOP CAPTURED", m);
+        ui.msg_style = MSG_TAKEN;
+        ui.msg_until = plat_ms() + 1500u;
+    } else {
+        app_say("LOOP", "NO NOTE");
+        ui.msg_style = MSG_NOT_TAKEN;
+        ui.msg_until = plat_ms() + 800u;
+    }
 }
 
 /* REC let go: the end of a punch, else record on / off (a take is made while the loops play: PLAY first) */
@@ -1462,12 +1479,11 @@ static void edit_released(void)
         send_live(LIVE_QUIET, 1, 0, 0.0f, 0);   /* the track is taken again: its old loop goes quiet, only the keys
                                                  * sound (until the take ends) */
     }
-    send_live(LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0); /* tapped: a take waits for its first note, until EDIT again (tapped
-                                                 * again within 0.4 s: FREE LOOP) */
+    ui.cap_seq = live.el_seq;
+    send_live(LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0); /* tapped: the take starts on the bar line nearest the press, until
+                                                 * EDIT again */
     ui.cap_armed = 1;
-    ui.cap_free = 0;
-    ui.cap_armed_ms = plat_ms();
-    ui.cap_on = 0;
+    ui.cap_wait = 0;
     ui.cap_track = mirror.track;
     char t[24] = "PLAY: ";
     text_cat(t, BTN_NAME[B_EDIT]);
@@ -1520,6 +1536,11 @@ static void validate_released(void)
 
 static void scan_buttons(uint32_t buttons)
 {
+    if (button_held(buttons, B_EDIT) && button_held(ui.buttons, B_EDIT) && !ui.edit_used
+        && plat_ms() - ui.edit_down_ms >= 400u) {
+        grab();                                 /* EDIT held: GRAB (the press's time kept: its bar line) */
+    }
+    loop_result();
     for (uint32_t b = 0; b < NB; b++) {
         uint32_t bit = 1u << b;
         if ((buttons & bit) && !(ui.buttons & bit)) {
@@ -1564,24 +1585,6 @@ static int32_t detents(int role)
 }
 
 /* the line selected: a track, or A (TRACKS) */
-/* EDIT (or a LOOP REC pad) tapped again within 0.4 s of arming, no note between: FREE LOOP, its own length (the
- * track's next reference). 1: done */
-static int edit_tapped_again(void)
-{
-    if (!ui.cap_armed || ui.cap_on || ui.cap_free || plat_ms() - ui.cap_armed_ms >= 400u) {
-        return 0;
-    }
-    ui.cap_free = 1;
-    send_live(LIVE_CAPTURE_ARM, 2, 0, 0.0f, 0);
-    char t[24] = "PLAY: ";
-    text_cat(t, BTN_NAME[B_EDIT]);
-    text_cat(t, " ENDS");
-    app_say("FREE LOOP", t);
-    ui.msg_style = MSG_ARMED;
-    ui.msg_until = plat_ms() + 1500u;
-    return 1;
-}
-
 static void select_line(int32_t to)
 {
     if (ui.cap_armed && (to == TRACKS || to != (int32_t)mirror.track)) {

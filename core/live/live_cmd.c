@@ -114,20 +114,20 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         }
         break;
     case LIVE_CAPTURE:
-        L->quiet = 0;
-        if (b) {
-            ols_live_capture_take(L);
+        if (b == 2) {
+            ols_live_grab(L);
+        } else if (b) {
+            ols_live_capture_take(L);           /* (the take's track stays quiet until its end on the bar line) */
         } else {
+            L->quiet = 0;
             ols_live_capture(L);
         }
         break;
     case LIVE_CAPTURE_ARM:
-        if (b == 2 && L->el_armed && !L->el_on) {
-            L->el_free = 1;                     /* (the take already armed and waiting: it becomes a FREE LOOP) */
-        } else {
-            ols_live_capture_arm(L);
-            L->el_free = b == 2;
-        }
+        ols_live_capture_arm(L);
+        break;
+    case LIVE_LOOP_MARK:
+        L->el_mark = L->clock.tick;
         break;
     case LIVE_PAN: {
         int t = live_track_index(L, target);
@@ -156,6 +156,14 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
             L->punch = 1;
             L->punch_start = L->clock.tick;
             L->rec_from = 0;
+            ols_track_t *tr = &L->track[L->current];       /* (the tick already played: its old notes go now, the
+                                                             * playhead passes it again only after a whole loop) */
+            uint32_t pos = live_track_pos(L, tr, L->clock.tick);
+            for (int i = (int)tr->pat.count - 1; i >= 0; i--) {
+                if (tr->pat.n[i].tick == pos) {
+                    pattern_remove(&tr->pat, i);
+                }
+            }
         } else if (!b && L->punch) {
             live_take_end(L);
             L->recording = 0;

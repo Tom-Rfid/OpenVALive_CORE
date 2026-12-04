@@ -57,7 +57,7 @@ void live_sequencer_notes_off(ols_live_t *L, ols_track_t *tr);
 /* the take's notes carry this bit in `chance` (0..100: the bit is free, and >= 100 plays always) until it ends */
 #define TAKE_MARK 0x80u
 
-void live_elastic_tick(ols_live_t *L, uint32_t now);   /* the LOOP REC take at the point it started from */
+void live_elastic_tick(ols_live_t *L, uint32_t now);   /* the LOOP REC take: its length, its end on a bar line */
 void live_elastic_cancel(ols_live_t *L);               /* STOP, REC: the take given up (a loop played back stays) */
 
 /* live_scenes.c */

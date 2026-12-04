@@ -726,28 +726,14 @@ static void draw_track(int t)
         cv_rect(0, y0, 240, TRACK_ROW_H - 1, C_VIO_BG);      /* the selected track's line, violet */
     }
     draw_clip_take(t, y0, TRACK_ROW_H - 1);
-    if (ui.cap_armed && (!live.clock.running || live.recording || ui.on_a || ui.cap_track != mirror.track)) {
-        ui.cap_on = 0;                          /* (a stop, REC, another line: the take is given up) */
-        ui.cap_armed = 0;
+    if ((ui.cap_armed || ui.cap_wait) && (!live.clock.running || live.recording || ui.on_a)) {
+        ui.cap_armed = 0;                       /* (a stop, REC: the take is given up) */
+        ui.cap_wait = 0;
     }
-    if (ui.cap_on && t == ui.cap_track && live.el_done && !live.el_on) {
-        ui.cap_on = 0;                          /* the take ended by itself: played back a round untouched, or the
-                                                 * longest loop */
-        ui.cap_armed = 0;
-        char m[12] = "T1 ";
-        m[1] = (char)('1' + t);
-        int_text((int32_t)(p->length / OLS_TICKS_PER_BAR), m + 3);
-        text_cat(m, " BARS");
-        app_say("LOOP CAPTURED", m);
-        ui.msg_style = MSG_TAKEN;
-        ui.msg_until = plat_ms() + 1200u;
-    }
-    int capturing = ui.cap_on && t == ui.cap_track;
-    /* the elastic take (core live_record.c): green while it would end in the track's own length (or plays itself
-     * back), orange once played past the point it started from (it grows) */
-    int freeloop = capturing && live.el_on && live.el_free;   /* FREE LOOP: its own length, yellow */
-    int growing = capturing && live.el_on && !live.el_free && !live.el_closed
-                  && live.clock.tick - live.el_t0 >= live.el_ref;
+    /* the loop take (core live_record.c), from its start (a bar line): green; its bars on the right with the next
+     * guide, a multiple of the track's loop ("3/4 BARS", orange), mint on a guide ("4 BARS": the length that fits) */
+    int capturing = (ui.cap_armed || ui.cap_wait) && live.el_armed && t == live.el_track
+                    && live.clock.tick >= live.el_t0;
     /* recording: from the first note taken (or the punch), the playhead paints the line pink where it records, so
      * the take's start is seen coming back round (when to stop); let go, it paints it back as it passes */
     uint8_t *painting = rec_painting;
@@ -785,8 +771,7 @@ static void draw_track(int t)
         last_x[t] = (int16_t)px;
         for (int32_t c = 0; c < 240; c++) {
             if ((pink[t][c >> 3] >> (c & 7)) & 1u) {
-                cv_rect(c, y0, 1, TRACK_ROW_H - 1, freeloop ? RGB(120, 100, 10)
-                        : (growing ? RGB(130, 62, 16) : (capturing ? RGB(24, 120, 52) : C_PINK_BG)));
+                cv_rect(c, y0, 1, TRACK_ROW_H - 1, capturing ? RGB(24, 120, 52) : C_PINK_BG);
             }
         }
     }
@@ -817,16 +802,22 @@ static void draw_track(int t)
         }
         cv_rect(x, y, w, 3, note_colour);
     }
-    if (capturing && live.el_on && live.el_ref) {
+    if (capturing && live.el_ref) {
+        uint32_t bars = live.el_len / OLS_TICKS_PER_BAR, ref = live.el_ref / OLS_TICKS_PER_BAR;
+        uint32_t guide = (bars + ref - 1u) / ref * ref;
+        guide = guide > OLS_MAX_BARS ? OLS_MAX_BARS : guide;
         char b[16] = "";
-        if (freeloop) {
-            text_cat(b, "FREE ");
+        int_text((int32_t)bars, b);             /* the bars it would have now */
+        if (guide != bars) {
+            char g[4];
+            int_text((int32_t)guide, g);
+            text_cat(b, "/");
+            text_cat(b, g);
         }
-        int_text((int32_t)(live.el_len / OLS_TICKS_PER_BAR), b + (freeloop ? 5 : 0));   /* the bars it would have now */
-        text_cat(b, live.el_closed ? " BARS >" : " BARS");           /* ">": it plays itself back */
-        int32_t bx = freeloop ? 166 : 186;
+        text_cat(b, " BARS");
+        int32_t bx = 172;
         cv_rect(bx - 3, y0 + 2, 239 - bx + 3, TRACK_ROW_H - 4, RGB(0, 0, 0));   /* readable over the notes */
-        cv_text(bx, y0 + 3, &FONT_XS, b, freeloop ? C_YELLOW : (growing ? C_ORANGE : C_MINT));
+        cv_text(bx, y0 + 3, &FONT_XS, b, guide == bars ? C_MINT : C_ORANGE);
     }
 
     /* playhead */

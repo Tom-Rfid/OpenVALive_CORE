@@ -2,6 +2,17 @@
 
 # Next (dev)
 
+## 4 December 2026 — LOOP REC bar line to bar line, GRAB on EDIT held
+
+- **EDIT tapped**: the take starts on the bar line nearest the press and ends on the bar line nearest EDIT again
+  (half a bar either side; late in a bar, the bar is finished first). Any length 1..12 bars. The line shows its bars
+  and the next guide, a multiple of the track's loop ("3/4 BARS" orange, "4 BARS" mint). The elastic take (crossings,
+  play-back by itself) and FREE LOOP (EDIT tapped twice) are gone.
+- **EDIT held 0.4 s: GRAB**, the phrase just played becomes the loop, from the bar line at its first note to the bar
+  line nearest the press. New command `LIVE_LOOP_MARK` (EDIT pressed), `LIVE_CAPTURE` b = 2 (GRAB); `el_seq` /
+  `el_done` say how a take ended.
+- PUNCH: the old notes on the tick where it starts go too (one could be left after a whole loop).
+
 ## 4 December 2026 — PUNCH on REC held
 
 - **REC held + keys** (any key, playing): PUNCH, the old loop quiet and replaced as the playhead passes, until REC is

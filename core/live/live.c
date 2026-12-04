@@ -341,8 +341,8 @@ static void sequencer_tick(ols_live_t *L, uint32_t now)
     if (L->punch) {
         punch_erase(L, now);
     }
-    if (L->el_on) {
-        live_elastic_tick(L, now);        /* the LOOP REC take at the point it started from */
+    if (L->el_armed) {
+        live_elastic_tick(L, now);        /* the LOOP REC take: its length, its end on a bar line */
     }
     for (int t = 0; t < L->track_count; t++) {
         stop_due_notes(L, t, now);        /* stops first: a note may restart on the same tick */
