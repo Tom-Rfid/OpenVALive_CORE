@@ -13,13 +13,13 @@ pédale, plus de touches).
 | `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL ; la dernière, **DIST** en vert, sur une piste synthé ou A) | remise à zéro de la ligne (touche 1), carte batterie (6 / 7), molette BEND / PAN (14) |
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes (tout de suite), puis A VOL, CLOCK, EUCLID, CONTROLLER (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapé : la boucle se relâche | couche jeu, titre « ∞ DIV / FILTER » : boucles 1–5 validées au relâché (1/32 par OCT+), SLICER (la piste choisie ; OCT- / OCT+ sa longueur) et les autres effets tout de suite, par groupes : temps, filtres, son, coupures |
-| `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative (touches blanches) ; tenu + K1 : la **FORCE** des gestes (VEL, 0–100 % par 10 %, 50 % à l'allumage) ; tenu + K2, la boucle en lecture : **MOTION REC** (la piste de mouvement de la piste synthé choisie) ; tenu + 1re touche noire : **MOTION CLEAR** |
+| `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative (touches blanches) ; tenu + K1..K4, la boucle en lecture : **MOTION REC** (la piste de ce bouton, plus bas) ; tenu + 1re touche noire : **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | couche scènes : 1–8 LOAD, 9–16 SAVE (roses) ; GLO + SEL : MAP CONTROL ; GLO + PLAY : chaîne |
 | `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (touche blanche 7), SOUNDS (touche blanche 8), LOOP EDIT (4e touche noire) : validés au relâché |
 | `B_SAVE` | SAVE | PARA | — (seul : rien) | validé au relâché : touches blanches 1–8 LOAD USER 1–8, 9–16 SAVE en USER 1–8, 6e touche noire, entre LOAD 8 et SAVE 1, **SAVE ALL** (le live set ; clignote quand il y a quelque chose à sauver) |
 | `B_ENV` / `B_LFO` | ENV / LFO | SCALE / CHORD | UNDO / REDO | — |
 | `B_EDIT` | EDIT | GLOBE | **tapé en lecture : LOOP REC** : la prise démarre sur la barre de mesure la plus proche de l'appui (tard dans une mesure : le « 1 » suivant ; tôt : le « 1 » de cette mesure, ce qui a été joué depuis est dedans ; une note une croche avant le « 1 » tombe dessus) ; la ligne se peint en vert à partir de là, ses mesures à droite avec le repère suivant, un multiple de la boucle de la piste (« 3/4 BARS » orange, « 4 BARS » menthe : la longueur qui tombe juste). **EDIT encore** (ou un bouton de menu, une autre ligne) la termine sur la barre la plus proche de cet appui : tard dans une mesure, la mesure est finie d'abord. N'importe quelle longueur de 1 à 12 mesures (à 12 elle se termine seule ; les pistes vides prennent sa longueur, les autres gardent la leur) ; sans note : rien (« NO NOTE ») ; « LOOP CAPTURED T1 5 BARS » ; ENV l'annule. De la prise armée à sa fin, l'ancienne boucle de la ligne se tait. **Tenu 0,4 s : GRAB** : la phrase qu'on vient de jouer (jusqu'à un silence d'une mesure) devient la boucle, de la barre de sa première note à la barre la plus proche de l'appui (rien à armer avant ; à l'arrêt : la dernière phrase, le transport part avec). Dans un menu : valeur par défaut de la ligne ; clignote pendant l'enregistrement | LOOP EDIT : EDIT + touches = accord |
-| `B_PLAY` / `B_REC` | PLAY / REC | PLAY / REC | transport / enregistrement (REC et LOOP REC seulement en lecture) | SEL + PLAY tap tempo, SEL + REC métronome ; **REC tenu + touches (n'importe laquelle, en lecture) : PUNCH** : l'ancienne boucle de la piste se tait et ce que la tête de lecture croise est remplacé par ce que tu joues, jusqu'à REC relâché (« PUNCH DONE » ; ENV l'annule ; REC n'allume alors pas l'enregistrement) |
+| `B_PLAY` / `B_REC` | PLAY / REC | PLAY / REC | transport / enregistrement (REC et LOOP REC seulement en lecture) | SEL + PLAY tap tempo, SEL + REC métronome ; **REC tenu + touches (n'importe laquelle, en lecture) : PUNCH** : l'ancienne boucle de la piste se tait et ce que la tête de lecture croise est remplacé par ce que tu joues, jusqu'à REC relâché (« PUNCH DONE » ; ENV l'annule ; REC n'allume alors pas l'enregistrement) **REC tenu + K1..K4** : MOTION REC (sans punch, sans allumer l'enregistrement) ; |
 | `B_OCTDN` / `B_OCTUP` | OCT− / OCT+ | OCT− / OCT+ | octave ; saut de famille ; boucle ×2 / ÷2 | — |
 | — | — | KNOB BANK = SHIFT | — | SHIFT + K1–K4 : page LIVE ; SHIFT + SELECT : SOUND EDIT ; SHIFT + pad (SCÈNES) : mémoriser la scène ; SHIFT + pad (CLIPS) : effacer le clip |
 | — | — | FADER BANK | faders : volumes → macros → USER | — |
@@ -85,12 +85,18 @@ que la touche est frappée).
 | 14 / 15 O- O+ | OCTAVE vers le bas / le haut | — |
 | 1re noire MCL | MOTION CLEAR : la piste de mouvement de la piste choisie s'arrête | — |
 
-**La piste de mouvement** (ARP tenu + K2, la boucle en lecture) : une valeur par 1/16 de mesure, en boucle. Tant
-qu'ARP est tenu, chaque pas que la tête de lecture passe prend la valeur de K2 : tourne K2 pendant une mesure, le
-mouvement rejoue à chaque mesure. C'est la source de modulation **MOTION** du son : un son sans emplacement MOTION en
-reçoit un dans le premier emplacement libre de sa matrice (MOTION → CUTOFF, +50 %), pour qu'on l'entende tout de
-suite ; SOUND EDIT change ce qu'elle module (hauteur, PW, résonance, niveau…). À l'arrêt, K2 n'enregistre rien
-(« PLAY TO RECORD »). Les pistes de mouvement sont gardées dans le live set (SAVE ALL).
+**Les pistes de mouvement** (ARP ou REC tenu + K1..K4, la boucle en lecture) : quatre par piste synthé, une par
+bouton, chacune une mesure de valeurs au 1/16, en boucle. Tant que le bouton est tenu, chaque pas que la tête de
+lecture passe prend la valeur du bouton : tourne-le pendant une mesure, le mouvement rejoue à chaque mesure. La piste
+de chaque bouton agit là où **MOTION K1..K4** (OPTION CONTROL) le dit : CUTOFF, RESO, DELAY, PW au départ, ou PITCH,
+OSC2, LEVEL, MIX, F.ENV, les vitesses des LFO. Elle s'ajoute au son à cet endroit (50 % = aucun changement,
+« MOTION CUTOFF +20% »), le son lui-même ne change pas et aucun emplacement de la matrice n'est pris. Tenus, ARP et REC
+montrent les quatre pistes sur les barres des boutons (la destination en cyan, le changement en cours). À l'écran, la
+ligne de la piste montre sa première piste de mouvement en fond, pas à pas, plus clair là où elle monte : **cyan en
+lecture, violet à l'arrêt**. ARP + 1re touche noire (MCL) efface les pistes de mouvement de la piste. À l'arrêt :
+« PLAY TO RECORD » ; sur A : rien à enregistrer (A n'a pas de boucle). REC tenu pour les boutons n'allume pas
+l'enregistrement en le lâchant. Les pistes de mouvement sont gardées dans le live set (SAVE ALL), avec leur
+destination ; un set trop plein pour tenir laisse ses dernières pistes de côté.
 
 ## Réglages (OPTION CONTROL, les deux)
 
@@ -105,6 +111,8 @@ suite ; SOUND EDIT change ce qu'elle module (hauteur, PW, résonance, niveau…)
 | QUANT FORCE | 0..100 % par 10, **60 %** (défaut) | jusqu'où va chaque note : 0 % telle que jouée, 100 % sur la grille. 60 % : une note jouée 30 ms en retard finit 12 ms en retard, en place et toujours jouée. EDIT sur l'une des deux lignes : AUTO à 60 % |
 | MAX VOLUME | 20..100 % par 5, **100 %** (défaut) | le plafond du MASTER : au-delà, tourner MASTER ne change plus rien (l'en-tête montre ce qui sort). Pour les parents, ou pour qui veut un niveau sûr ; gardé avec les réglages (SAVE ALL, ou en quittant OPTION CONTROL), quel que soit le live set chargé. EDIT : celui du thème (100 % sur electro, 70 % sur kids) |
 | SCALE LOCK | OFF / MAJOR / MINOR / PENTA / PENTA MIN / BLUES (depuis do), celle du thème au départ (electro OFF, kids PENTA) | une touche d'une piste synthé joue la note de la gamme à sa hauteur ou juste en dessous : avec PENTA, toutes les touches sonnent juste ensemble. Les pistes batterie et le MIDI entrant ne changent pas. Gardé avec les réglages. EDIT : celle du thème |
+| CREATIVE FORCE | VEL / 0..100 % par 10, **50 %** | la force des gestes créatifs (avant : ARP + K1) ; jusqu'à l'extinction |
+| MOTION K1..K4 | PITCH .. DELAY ; **CUTOFF, RESO, DELAY, PW** | où agit la piste de mouvement de chaque bouton (ARP ou REC tenu + ce bouton) ; jusqu'à l'extinction |
 | M-FLASHER MODE (SMK-37) | TURN | le mode mise à jour de la puce, pour M-Flasher (une sauvegarde, une restauration, un firmware depuis n'importe quel ordinateur) : PRESET tourné une fois affiche « TURN AGAIN », tourné de nouveau dans les 3 s le clavier quitte l'instrument (« UPDATE MODE » à l'écran) et attend M-Flasher ; l'éteindre et le rallumer pour revenir. Remplace SEQ + REC à l'allumage, qui empêchait la mise à jour par MIDI |
 | T1–T4, A NEW SOUND | SAME PAGE / une page | la page de boutons qu'amène un nouveau son |
 

@@ -2,6 +2,15 @@
 
 # Next (dev)
 
+## 4 December 2026 — motion lanes v2 (branch motion)
+
+- Four motion lanes a synth track: **ARP or REC held + K1..K4**, the loop playing, records that knob's lane, aimed
+  where **MOTION K1..K4** (OPTION CONTROL) says (CUTOFF, RESO, DELAY, PW at first). It rides on the sound (50 % =
+  none), no matrix slot taken. ARP / REC held show the four lanes on the knob bars; the track's line shows its first
+  lane as its ground (cyan playing, violet stopped). ARP + MCL clears them.
+- CREATIVE FORCE moves from ARP + K1 to OPTION CONTROL.
+- Engine API: `motion_lane(dst, v)`. Projects version 3 (four lanes and their destinations; versions 1 and 2 load).
+
 # v0.4.0 — 4 December 2026 (with OpenVALive FM-1 and SMK-37 0.2.0)
 
 ## 4 December 2026 — the first loop sets the empty tracks

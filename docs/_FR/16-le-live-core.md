@@ -42,11 +42,15 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
 4 ticks, plus start et stop ; transport arrêté, les impulsions continuent au tempo (sur le compteur libre), pour
 qu'une machine affiche le tempo avant START.
 
-**Pistes de mouvement** (`live_motion.c`) : chaque piste a 16 valeurs (une par 1/16 de mesure, en boucle). À chaque
-pas que le transport atteint, la valeur part vers le `motion` du moteur (0..1), la source de modulation MOTION du VA.
-`LIVE_MOTION_WRITE` (piste, v) donne la valeur au pas qui joue, entendue tout de suite (une nouvelle piste part à plat
-sur la première valeur) ; `LIVE_MOTION_CLEAR` arrête la piste et donne 0 au moteur. À l'arrêt, une piste garde sa
-dernière valeur.
+**Pistes de mouvement** (`live_motion.c`) : chaque piste a quatre pistes de 16 valeurs (une par 1/16 de mesure, en
+boucle), chacune visant une destination de son moteur (`motion_dst`, va : `VA_DST_*`). À chaque pas que le transport
+atteint, la valeur part vers `motion_lane(dst, v)` du moteur : elle s'ajoute au son à cet endroit, 0,5 = rien, comme un
+emplacement de matrice à mi-profondeur (CUTOFF ±30 demi-tons), sans changer le son. Une piste visant 0 est le `motion`
+du moteur, la source MOTION du VA (la piste unique des projets version 2). `LIVE_MOTION_WRITE` (cible, b = la piste,
+id = sa destination, v) donne la valeur au pas en cours de la piste (une piste arrêtée, ou visant ailleurs, repart
+plate à cette valeur), entendue tout de suite ; `LIVE_MOTION_CLEAR` (b = 0 toutes, piste + 1 une seule) les arrête et
+rend leurs destinations. À l'arrêt, une piste garde sa dernière valeur. Les projets version 3 gardent les quatre
+pistes et leurs destinations.
 
 ## Annulation par piste, boucles calées
 

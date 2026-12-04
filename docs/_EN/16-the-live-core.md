@@ -41,10 +41,14 @@ MIDI clock in (24 pulses per quarter = 4 ticks each) plays smoothly between puls
 catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus start and stop; with the transport
 stopped the pulses go on at the tempo (on the free-running counter), so a machine shows the tempo before START.
 
-**Motion lanes** (`live_motion.c`): each track has 16 values (one per 1/16 of a bar, round and round). At each step
-the transport reaches, the value goes to the engine's `motion` (0..1), the VA's MOTION modulation source.
-`LIVE_MOTION_WRITE` (target, v) gives the step playing now the value (the lane starts flat at the first one), heard at
-once; `LIVE_MOTION_CLEAR` switches the lane off and gives the engine 0. Stopped, a lane keeps its last value.
+**Motion lanes** (`live_motion.c`): each track has four lanes of 16 values (one per 1/16 of a bar, round and round),
+each aimed at a destination of its engine (`motion_dst`, va: `VA_DST_*`). At each step the transport reaches, a lane's
+value goes to the engine's `motion_lane(dst, v)`: it rides on the sound there, 0.5 = none, as a matrix slot at half
+depth would (CUTOFF ±30 semitones), without changing the sound. A lane aimed at 0 is the engine's `motion`, the VA's
+MOTION source (the one lane of projects version 2). `LIVE_MOTION_WRITE` (target, b = the lane, id = its destination,
+v) gives the lane's step playing now the value (a lane off, or aimed elsewhere, starts flat at it), heard at once;
+`LIVE_MOTION_CLEAR` (b = 0 all, lane + 1 one) switches lanes off and gives their destinations back. Stopped, a lane
+keeps its last value. Projects version 3 keep the four lanes and their destinations.
 
 ## Undo per track, loops on the grid
 

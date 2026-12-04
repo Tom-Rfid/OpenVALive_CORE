@@ -12,13 +12,13 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 | `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; the last one, **DIST** in green, on a synth line or A) | line reset (key 1), drum map (keys 6 / 7), wheel BEND / PAN (key 14) |
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes (at once), then A VOL, CLOCK, EUCLID, CONTROLLER (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapped: a loop lets go | perform layer, title "∞ DIV / FILTER": loops 1–5 valid on release (1/32 by OCT+), SLICER (the selected track; OCT- / OCT+ its length) and the other effects at once, in groups: time, filters, sound, cuts |
-| `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys); held + K1: the gestures' **FORCE** (VEL, 0–100 % by 10 %, 50 % at power-on); held + K2, the loop playing: **MOTION REC** (the selected synth track's motion lane); held + 1st black key: **MOTION CLEAR** |
+| `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys); held + K1..K4, the loop playing: **MOTION REC** (that knob's lane, below); held + 1st black key: **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | scenes layer: 1–8 LOAD, 9–16 SAVE (pink); GLO + SEL: MAP CONTROL; GLO + PLAY: chain |
 | `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (white key 7), SOUNDS (white key 8), LOOP EDIT (4th black key): valid on release (set-up keys blue) |
 | `B_SAVE` | SAVE | PARA | — (alone: nothing) | valid on release: white keys 1–8 LOAD USER 1–8, 9–16 SAVE as USER 1–8, 6th black key, between LOAD 8 and SAVE 1, **SAVE ALL** (the live set; blinks when something is to be saved) |
 | `B_ENV` / `B_LFO` | ENV / LFO | SCALE / CHORD | UNDO / REDO | — |
 | `B_EDIT` | EDIT | GLOBE | **tapped while playing: LOOP REC**: it starts on the bar line nearest the press (late in a bar: the next "1"; early: that bar's "1", what was played since is in; a note an 8th before the "1" is on it); the line paints green from there, its bars on the right with the next guide, a multiple of the track's loop ("3/4 BARS" orange, "4 BARS" mint: the length that fits). **EDIT again** (or a menu button, another line) ends it on the bar line nearest that press: late in a bar, the bar is finished first. Any length 1..12 bars (at 12 it ends by itself; the empty tracks take its length, the others keep theirs); no note: nothing ("NO NOTE"); "LOOP CAPTURED T1 5 BARS"; ENV undoes it. From the take armed to its end, the line's own old loop goes quiet. **Held 0.4 s: GRAB**: the phrase just played (back to a silence of a bar) becomes the loop, from the bar line at its first note to the bar line nearest the press (no take armed before; stopped: the last phrase, the transport starts with it). In a menu: the row's default; blinks while recording | LOOP EDIT: EDIT + keys = chord |
-| `B_PLAY` / `B_REC` | PLAY / REC | PLAY / REC | transport / record (REC and LOOP REC only while playing) | SEL + PLAY tap tempo, SEL + REC metronome; **REC held + keys (any key, playing): PUNCH**: the track's old loop goes quiet and what the playhead passes is replaced by what you play, until REC is let go ("PUNCH DONE"; ENV undoes it; REC then does not toggle recording) |
+| `B_PLAY` / `B_REC` | PLAY / REC | PLAY / REC | transport / record (REC and LOOP REC only while playing) | SEL + PLAY tap tempo, SEL + REC metronome; **REC held + keys (any key, playing): PUNCH**: the track's old loop goes quiet and what the playhead passes is replaced by what you play, until REC is let go ("PUNCH DONE"; ENV undoes it; REC then does not toggle recording) **REC held + K1..K4**: MOTION REC (no punch, no record toggle); |
 | `B_OCTDN` / `B_OCTUP` | OCT− / OCT+ | OCT− / OCT+ | octave; family jump; loop ×2 / ÷2 | — |
 | — | — | KNOB BANK = SHIFT | — | SHIFT + K1–K4: LIVE page; SHIFT + SELECT: SOUND EDIT; SHIFT + pad (SCENES): store the scene; SHIFT + pad (CLIPS): delete the clip |
 | — | — | FADER BANK | faders: levels → macros → USER | — |
@@ -65,7 +65,7 @@ With DRIVE at 0 the mode changes nothing.
 ## The creative layer in detail (ARP held, both)
 
 On a track, a white key is taken when ARP is let go first (mint), given up when the key is let go first; on A it acts
-at once. Each gesture is one UNDO step (ENV). The **FORCE** (ARP held + K1; shown at the right of the title) says how
+at once. Each gesture is one UNDO step (ENV). The **FORCE** (CREATIVE FORCE in OPTION CONTROL; shown at the right of the title on A) says how
 strong a gesture is: a fixed 0–100 % (50 % at power-on), or VEL (as hard as the key is hit).
 
 | Key | Gesture | What the FORCE does |
@@ -83,11 +83,16 @@ strong a gesture is: a fixed 0–100 % (50 % at power-on), or VEL (as hard as th
 | 14 / 15 O- O+ | OCTAVE down / up | — |
 | 1st black MCL | MOTION CLEAR: the selected track's motion lane off | — |
 
-**The motion lane** (ARP held + K2, the loop playing): one value per 1/16 of a bar, round and round. While ARP is
-held, each step the playhead passes takes K2's value: turn K2 during a bar and the movement plays again on every bar.
-It is the sound's **MOTION** modulation source: a sound with no MOTION slot gets one in its first free matrix slot
-(MOTION → CUTOFF, +50 %), so the lane is heard at once; SOUND EDIT changes where it goes (pitch, PW, reso, level...).
-Stopped, K2 records nothing ("PLAY TO RECORD"). The lanes are saved in the live set (SAVE ALL).
+**The motion lanes** (ARP or REC held + K1..K4, the loop playing): four per synth track, one per knob, each a bar of
+1/16 values round and round. While the button is held, each step the playhead passes takes the knob's value: turn it
+during a bar and the movement plays again on every bar. Each knob's lane acts where **MOTION K1..K4** (OPTION CONTROL)
+says: CUTOFF, RESO, DELAY, PW at first, or PITCH, OSC2, LEVEL, MIX, F.ENV, the LFO rates. It rides on the sound there
+(50 % = no change, "MOTION CUTOFF +20%"), the sound itself does not change and no matrix slot is taken. Held, ARP and
+REC show the four lanes on the knob bars (destination in cyan, the change now). On the screen, the track's line shows
+its first lane as its ground, step by step, brighter where it goes up: **cyan while playing, violet stopped**.
+ARP + the 1st black key (MCL) clears the track's lanes. Stopped: "PLAY TO RECORD"; on A: nothing to record into (A
+keeps no loop). REC held for the knobs does not toggle recording when let go. The lanes are saved in the live set
+(SAVE ALL), with their destinations; a set so full that it would not fit leaves its last lanes out.
 
 ## Settings (OPTION CONTROL, both)
 
@@ -102,6 +107,8 @@ Stopped, K2 records nothing ("PLAY TO RECORD"). The lanes are saved in the live 
 | QUANT FORCE | 0..100 % by 10, **60 %** (default) | how far each note goes: 0 % as played, 100 % on the grid. 60 %: a note played 30 ms late ends 12 ms late, in time and still played. EDIT on either row: AUTO at 60 % |
 | MAX VOLUME | 20..100 % by 5, **100 %** (default) | the MASTER's ceiling: past it, turning MASTER up changes nothing (the header shows what comes out). For parents, or anyone who wants a safe level; kept with the settings (SAVE ALL, or leaving OPTION CONTROL), whatever live set is loaded. EDIT: the theme's (100 % on electro, 70 % on kids) |
 | SCALE LOCK | OFF / MAJOR / MINOR / PENTA / PENTA MIN / BLUES (from C), the theme's at start (electro OFF, kids PENTA) | a synth line's key plays the scale's note at or below it: with PENTA every key sounds right with the others. Drum lines and MIDI in are not changed. Kept with the settings. EDIT: the theme's |
+| CREATIVE FORCE | VEL / 0..100 % by 10, **50 %** | the creative gestures' strength (was ARP + K1); until power-off |
+| MOTION K1..K4 | PITCH .. DELAY; **CUTOFF, RESO, DELAY, PW** | where each knob's motion lane acts (ARP or REC held + that knob); until power-off |
 | M-FLASHER MODE (SMK-37) | TURN | the chip's update mode, for M-Flasher (a backup, a restore, a firmware from any computer): PRESET turned once shows "TURN AGAIN", turned again within 3 s the keyboard leaves the instrument ("UPDATE MODE" on the screen) and waits for M-Flasher; switch it off and on to come back. Replaces SEQ + REC at power-on, which stopped the MIDI update |
 | T1–T4, A NEW SOUND | SAME PAGE / a page | the knob page a new sound brings |
 
