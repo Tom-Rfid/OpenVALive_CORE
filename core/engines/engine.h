@@ -73,6 +73,10 @@ typedef struct {
 
     /* optional: the track's motion lane (a value the Live Core plays in time, 0..1): a modulation source */
     void  (*motion)(void *ctx, float value01);
+
+    /* optional: a motion lane aimed at one modulation destination (the engine's own numbers, va: VA_DST_*): its value
+     * 0..1 (0.5 = none) rides on the sound there, as a matrix slot at half depth would; the sound does not change */
+    void  (*motion_lane)(void *ctx, uint8_t dst, float value01);
 } ols_engine_api_t;
 
 /* An engine instance: its function table plus its private state. */

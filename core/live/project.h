@@ -18,7 +18,7 @@
 
 #define OLS_PROJECT_MAX (16u + OLS_TRACKS * (8u + 2u * OLS_MAX_PARAMS + 8u * OLS_PATTERN_NOTES) \
                          + 1u + OLS_SCENES * (2u + OLS_TRACKS * 2u * OLS_MAX_PARAMS) \
-                         + OLS_TRACKS * (1u + OLS_MOTION_STEPS) + 4u)
+                         + OLS_TRACKS * (1u + OLS_MOTION_LANES * (1u + OLS_MOTION_STEPS)) + 4u)
 
 /* Writes the project into buf. Returns its size, or 0 if max is too small. */
 uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t max);

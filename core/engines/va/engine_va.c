@@ -41,6 +41,7 @@ const ols_engine_api_t ENGINE_VA_API = {
     .role_offset = engine_va_role_offset,
     .clock = engine_va_clock,
     .motion = engine_va_motion,
+    .motion_lane = engine_va_motion_lane,
 };
 
 void engine_va_init(engine_va_t *e, int16_t *delay_buf, uint32_t delay_len)

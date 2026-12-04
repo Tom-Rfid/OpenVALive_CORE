@@ -64,10 +64,8 @@ void ols_live_set_engine(ols_live_t *L, int track, ols_engine_t engine, uint8_t 
     tr->held_count = 0;
     tr->engine = engine;
     tr->kind = kind;
-    tr->motion_step = OLS_MOTION_NONE;          /* the motion lane goes on with the new engine */
-    if (tr->motion_on && engine.api->motion != 0 && !L->clock.running) {
-        engine.api->motion(engine.ctx, (float)tr->motion[0] * (1.0f / 255.0f));
-    }
+    tr->motion_step = OLS_MOTION_NONE;          /* the motion lanes go on with the new engine (next tick) */
+    live_motion_resend(L);
     /* the track's macros apply to the new engine too */
     for (int m = 0; m < OLS_MACRO_COUNT; m++) {
         if (L->macro[track][m] != 0.5f) {

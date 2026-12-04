@@ -5,7 +5,8 @@
 #include "project.h"
 #include "live_internal.h"
 
-#define PROJECT_VERSION 2u                 /* 2: the motion lanes after the scenes; 1 (without them) still loads */
+#define PROJECT_VERSION 3u                 /* 3: four motion lanes a track, each with its destination; 2 (one lane, the
+                                            * sound's MOTION source) and 1 (none) still load */
 #define HEADER_SIZE 16u
 
 /* ---------------------------------------------------------------- CRC-32 */
@@ -143,12 +144,16 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
         }
     }
 
-    for (int t = 0; t < L->track_count; t++) {  /* (version 2) the motion lanes: on, then its steps */
+    for (int t = 0; t < L->track_count; t++) {  /* (version 3) the motion lanes: a bit each, then each lane on: its
+                                                 * destination, its steps */
         const ols_track_t *tr = &L->track[t];
         put8(&w, tr->motion_on);
-        if (tr->motion_on) {
-            for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
-                put8(&w, tr->motion[s]);
+        for (uint32_t k = 0; k < OLS_MOTION_LANES; k++) {
+            if ((tr->motion_on >> k) & 1u) {
+                put8(&w, tr->motion_dst[k]);
+                for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+                    put8(&w, tr->motion[k][s]);
+                }
             }
         }
     }
@@ -297,19 +302,28 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
         }
     }
 
-    for (uint32_t t = 0; t < tracks; t++) {     /* the motion lanes (version 2; version 1: every lane off) */
+    for (uint32_t t = 0; t < tracks; t++) {     /* the motion lanes (version 3; 2: one lane, the MOTION source; 1: none) */
         ols_track_t *tr = (L != 0 && t < L->track_count) ? &L->track[t] : 0;
         uint32_t on = version >= 2u ? get8(&r) : 0u;
-        if (on > 1u) {
+        if (on >= (version >= 3u ? 1u << OLS_MOTION_LANES : 2u)) {
             return 0;
         }
         if (tr != 0) {
             tr->motion_on = (uint8_t)on;
         }
-        for (uint32_t s = 0; on && s < OLS_MOTION_STEPS; s++) {
-            uint32_t v = get8(&r);
+        for (uint32_t k = 0; k < OLS_MOTION_LANES; k++) {
+            if (!((on >> k) & 1u)) {
+                continue;
+            }
+            uint32_t dst = version >= 3u ? get8(&r) : 0u;
             if (tr != 0) {
-                tr->motion[s] = (uint8_t)v;
+                tr->motion_dst[k] = (uint8_t)dst;
+            }
+            for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+                uint32_t v = get8(&r);
+                if (tr != 0) {
+                    tr->motion[k][s] = (uint8_t)v;
+                }
             }
         }
     }

@@ -340,6 +340,8 @@ typedef struct {
     float bpm, beats;            /* the clock (engine.h clock): tempo, and beats at its last call */
     uint32_t since_clock;        /* samples rendered since */
     float motion;                /* the motion lane, 0..1 */
+    float motion_dst[VA_DST_COUNT];   /* the motion lanes aimed at a destination: -0.5..+0.5 (0 none) */
+    uint8_t motion_voice, motion_engine;   /* one of them acts per voice / on the engine (LFO rates, delay) */
     uint32_t mod_rng;            /* the RANDOM source's own generator (the noise oscillator keeps rng) */
     float mod_engine_now[VA_DST_COUNT];   /* this period's engine-wide modulation */
     float phaser_lfo_now;        /* 0..1 for the current control period */
@@ -388,6 +390,7 @@ void  engine_va_role_offset(void *ctx, uint16_t role, float offset);
 void  engine_va_render(void *ctx, float *out_l, float *out_r, int n);
 void  engine_va_clock(void *ctx, float bpm, float beats);
 void  engine_va_motion(void *ctx, float value01);
+void  engine_va_motion_lane(void *ctx, uint8_t dst, float value01);
 
 extern const ols_engine_api_t ENGINE_VA_API;
 extern const char *const VA_PARAM_NAMES[VA_P_COUNT];

@@ -75,6 +75,27 @@ void engine_va_motion(void *ctx, float value01)
     e->motion = dsp_clampf(value01, 0.0f, 1.0f);
 }
 
+/* a motion lane aimed at dst: (value - 0.5) rides there (as a matrix slot at half depth: CUTOFF +-30 semitones) */
+void engine_va_motion_lane(void *ctx, uint8_t dst, float value01)
+{
+    engine_va_t *e = (engine_va_t *)ctx;
+    if (dst == VA_DST_OFF || dst >= VA_DST_COUNT) {
+        return;
+    }
+    e->motion_dst[dst] = dsp_clampf(value01, 0.0f, 1.0f) - 0.5f;
+    e->motion_voice = 0;
+    e->motion_engine = 0;
+    for (int i = 1; i < VA_DST_COUNT; i++) {
+        if (e->motion_dst[i] != 0.0f) {
+            if (i >= VA_DST_LFO1_RATE) {
+                e->motion_engine = 1;
+            } else {
+                e->motion_voice = 1;
+            }
+        }
+    }
+}
+
 static float beats_now(const engine_va_t *e)
 {
     return e->beats + e->bpm * (1.0f / 60.0f) * DSP_INV_SR * (float)e->since_clock;
@@ -157,10 +178,10 @@ void va_mod_engine_tick(engine_va_t *e)
     const va_derived_t *d = &e->d;
     float rate[2] = { 1.0f, 1.0f };
 
-    if (d->mod_engine) {
+    if (d->mod_engine || e->motion_engine) {
         /* the rate modulation uses the LFO values of the period before: one period late, inaudible */
         for (int i = VA_DST_LFO1_RATE; i < VA_DST_COUNT; i++) {
-            e->mod_engine_now[i] = 0.0f;
+            e->mod_engine_now[i] = e->motion_dst[i];
         }
         for (int s = 0; s < VA_MOD_SLOTS; s++) {
             if (d->mod_dst[s] >= VA_DST_LFO1_RATE) {
@@ -180,7 +201,7 @@ void va_mod_voice(engine_va_t *e, va_voice_t *v, float m[VA_DST_COUNT])
 {
     const va_derived_t *d = &e->d;
     for (int i = 0; i < VA_DST_COUNT; i++) {
-        m[i] = 0.0f;
+        m[i] = i < VA_DST_LFO1_RATE ? e->motion_dst[i] : 0.0f;   /* the motion lanes first */
     }
     for (int s = 0; s < VA_MOD_SLOTS; s++) {
         int dst = d->mod_dst[s];

@@ -95,7 +95,7 @@ static void voice_control(engine_va_t *e, va_voice_t *v, float lfo1, float lfo2)
     /* glide */
     v->note_cur += d->glide_coef * (v->note_target - v->note_cur);
 
-    if (d->mod_voice) {
+    if (d->mod_voice || e->motion_voice) {
         voice_control_modulated(e, v, lfo1, lfo2);
         return;
     }
@@ -239,7 +239,7 @@ static float render_effects(engine_va_t *e, const float *mix, float *out_l, floa
     const float phaser_mix = e->s.phaser_mix;
     const int has_phaser = phaser_mix > 0.001f;
     const float crush_levels = e->d.crush_levels;
-    const float delay_mix = e->d.mod_engine
+    const float delay_mix = (e->d.mod_engine || e->motion_engine)
         ? dsp_clampf(e->s.delay_mix + e->mod_engine_now[VA_DST_DELAY], 0.0f, 1.0f) : e->s.delay_mix;
     const int crush_on = crush_levels > 0.0f;
     float peak = 0.0f;

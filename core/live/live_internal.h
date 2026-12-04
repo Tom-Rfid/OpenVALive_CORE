@@ -56,8 +56,8 @@ void live_sequencer_notes_off(ols_live_t *L, ols_track_t *tr);
 
 /* live_motion.c */
 void live_motion_tick(ols_live_t *L, uint32_t now);
-void live_motion_write(ols_live_t *L, int t, float v);
-void live_motion_clear(ols_live_t *L, int t);
+void live_motion_write(ols_live_t *L, int t, uint8_t lane, uint8_t dst, float v);
+void live_motion_clear(ols_live_t *L, int t, uint8_t which);
 void live_motion_resend(ols_live_t *L);
 
 /* the take's notes carry this bit in `chance` (0..100: the bit is free, and >= 100 plays always) until it ends */

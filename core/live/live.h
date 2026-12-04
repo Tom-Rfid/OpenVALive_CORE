@@ -45,6 +45,7 @@
 #define OLS_RENDER_CHUNK 64        /* render granularity inside a block, samples */
 #define OLS_MOTION_STEPS 16u       /* the motion lane: a bar of 1/16 steps, round and round */
 #define OLS_MOTION_NONE 0xFFu
+#define OLS_MOTION_LANES 4u        /* per track: ARP (or REC) held + K1..K4, each aimed at its destination */
 #define OLS_TRACK_CURRENT 0xFFu    /* "the selected track" in commands */
 #define OLS_TRACK_ALL 0xFEu        /* every track (overrides) */
 
@@ -100,8 +101,9 @@ typedef enum {
     LIVE_CAPTURE_ARM,          /* a LOOP REC take starts, on the bar line nearest the mark (LIVE_LOOP_MARK) */
     LIVE_SLICE,                /* b = 1 on / 0 off: the target track (or OLS_TRACK_ALL) opened and shut; id (on, !0):
                                 * the slice's length in ticks (24 = a 1/16; open the first half, shut the second) */
-    LIVE_MOTION_WRITE,         /* target = track, v = 0..1: the motion lane's step playing now takes v (the lane on) */
-    LIVE_MOTION_CLEAR,         /* target = track: its motion lane off (its engine's MOTION back to 0) */
+    LIVE_MOTION_WRITE,         /* target = track, b = the lane, id = its destination, v = 0..1: the lane's step playing now
+                                * takes v (the lane on; a new destination starts the lane afresh) */
+    LIVE_MOTION_CLEAR,         /* target = track, b = 0: every lane off; b = lane + 1: that one */
     LIVE_QUIET,                /* b = 1: the selected track is taken again (LOOP REC armed, EDIT held): its old notes go
                                 * quiet, only the keys and the take's own notes sound; 0: they play again. A punch's end,
                                 * CAPTURE and STOP end it too */
@@ -149,8 +151,10 @@ typedef struct {
 
     /* the motion lane: one value per 1/16 of a bar, played in time as the engine's MOTION modulation source
      * (engine.h motion); recorded live (LIVE_MOTION_WRITE), saved in projects */
-    uint8_t motion[OLS_MOTION_STEPS];
-    uint8_t motion_on;                          /* 1: the lane plays (something was recorded) */
+    uint8_t motion[OLS_MOTION_LANES][OLS_MOTION_STEPS];
+    uint8_t motion_dst[OLS_MOTION_LANES];       /* where each lane acts (the engine's numbers, va: VA_DST_*); 0: the
+                                                 * sound's MOTION modulation source (the one lane of version 2) */
+    uint8_t motion_on;                          /* a bit per lane playing (something was recorded) */
     uint8_t motion_step;                        /* the step last given to the engine, OLS_MOTION_NONE: none yet */
 } ols_track_t;
 

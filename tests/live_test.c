@@ -42,6 +42,7 @@ typedef struct {
     float params[8];
     float motion;                  /* the last MOTION value given */
     int motion_count;
+    float lane[16];                /* the last value given to each motion destination */
 } probe_t;
 
 static void probe_on(void *c, uint8_t note, uint8_t vel)
@@ -68,6 +69,7 @@ static void probe_set(void *c, uint16_t id, float v) { ((probe_t *)c)->params[id
 static float probe_get(void *c, uint16_t id) { return ((probe_t *)c)->params[id % 8]; }
 static void probe_bend(void *c, float s) { (void)c; (void)s; }
 static void probe_motion(void *c, float v) { ((probe_t *)c)->motion = v; ((probe_t *)c)->motion_count++; }
+static void probe_lane(void *c, uint8_t d, float v) { if (d < 16u) ((probe_t *)c)->lane[d] = v; }
 static void probe_render(void *c, float *l, float *r, int n)
 {
     probe_t *p = c;
@@ -80,6 +82,7 @@ static void probe_render(void *c, float *l, float *r, int n)
 static const ols_engine_api_t PROBE_API = {
     "probe", 8, 0, 0, probe_on, probe_off, probe_all_off, probe_set, probe_get, probe_bend, probe_render, 0, 0, 0, 0, 0, 0,
     probe_motion,
+    probe_lane,
 };
 
 static probe_t probe[OLS_TRACKS];
@@ -838,8 +841,23 @@ static void test_motion_lane(void)
     ols_live_command(&live, LIVE_MOTION_CLEAR, 0, 0, 0.0f, 1);
     CHECK(!live.track[1].motion_on && probe[1].motion == 0.0f, "CLEAR: lane off, MOTION 0");
     CHECK(size > 0 && ols_project_load(&live, buf, size), "project with a lane loads");
-    CHECK(live.track[1].motion_on && live.track[1].motion[15] == 255 && live.track[1].motion[0] == 0
+    CHECK(live.track[1].motion_on && live.track[1].motion[0][15] == 255 && live.track[1].motion[0][0] == 0
           && !live.track[0].motion_on, "the lane comes back from the project");
+
+    /* a lane aimed at a destination (CUTOFF = 4 on va): heard there, the MOTION source untouched; saved with it */
+    probe[1].motion_count = 0;
+    ols_live_command(&live, LIVE_MOTION_WRITE, 1, 4, 0.8f, 1);
+    CHECK(fabsf(probe[1].lane[4] - 0.8f) < 0.01f && probe[1].motion_count == 0 && live.track[1].motion_on == 3u
+          && live.track[1].motion_dst[1] == 4u, "lane 2 aimed at destination 4: heard there");
+    size = ols_project_save(&live, buf, sizeof buf);
+    ols_live_command(&live, LIVE_MOTION_CLEAR, 2, 0, 0.0f, 1);
+    CHECK(live.track[1].motion_on == 1u && fabsf(probe[1].lane[4] - 0.5f) < 0.01f, "CLEAR lane 2: its destination back");
+    CHECK(ols_project_load(&live, buf, size) && live.track[1].motion_on == 3u && live.track[1].motion_dst[1] == 4u
+          && live.track[1].motion[1][3] == 204u, "the two lanes come back from the project, with their destinations");
+    ols_live_command(&live, LIVE_MOTION_WRITE, 1, 5, 0.3f, 1);
+    CHECK(live.track[1].motion_dst[1] == 5u && live.track[1].motion[1][9] == 77u && fabsf(probe[1].lane[4] - 0.5f) < 0.01f,
+          "another destination: the lane starts afresh, the old one given back");
+    ols_live_command(&live, LIVE_MOTION_CLEAR, 0, 0, 0.0f, 1);
 
     /* a version 1 project (no lanes) still loads: lanes off */
     ols_live_command(&live, LIVE_MOTION_CLEAR, 0, 0, 0.0f, 1);
