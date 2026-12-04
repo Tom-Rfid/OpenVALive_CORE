@@ -147,9 +147,23 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
     for (int t = 0; t < L->track_count; t++) {  /* (version 3) the motion lanes: a bit each, then each lane on: its
                                                  * destination, its steps */
         const ols_track_t *tr = &L->track[t];
-        put8(&w, tr->motion_on);
+        uint32_t on = tr->motion_on;
+        /* a set this full (every pattern near full): the last lanes left out rather than no save at all; the room
+         * the tracks after this one need for their own masks and first lanes is kept */
+        uint32_t keep = (uint32_t)(L->track_count - 1 - t) * (2u + OLS_MOTION_STEPS) + 4u;
+        for (uint32_t k = OLS_MOTION_LANES; k-- > 1u && on;) {
+            uint32_t lanes = 0;
+            for (uint32_t j = 0; j < OLS_MOTION_LANES; j++) {
+                lanes += (on >> j) & 1u;
+            }
+            if (w.len + 1u + lanes * (1u + OLS_MOTION_STEPS) + keep <= w.max) {
+                break;
+            }
+            on &= ~(1u << k);
+        }
+        put8(&w, on);
         for (uint32_t k = 0; k < OLS_MOTION_LANES; k++) {
-            if ((tr->motion_on >> k) & 1u) {
+            if ((on >> k) & 1u) {
                 put8(&w, tr->motion_dst[k]);
                 for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
                     put8(&w, tr->motion[k][s]);

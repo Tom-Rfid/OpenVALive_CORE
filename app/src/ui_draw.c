@@ -730,6 +730,24 @@ static void draw_track(int t)
     } else if (selected) {
         cv_rect(0, y0, 240, TRACK_ROW_H - 1, C_VIO_BG);      /* the selected track's line, violet */
     }
+    if (tr->motion_on && length) {              /* its motion lane: the row's ground, step by step, brighter where it
+                                                 * goes up; cyan while playing, violet stopped */
+        uint32_t k = 0;
+        while (!((tr->motion_on >> k) & 1u)) {
+            k++;
+        }
+        for (int32_t x = 0; x < 240;) {
+            uint32_t tick = (uint32_t)x * length / 240u;
+            uint32_t step = (tick / OLS_TICKS_PER_STEP) % OLS_MOTION_STEPS;
+            uint32_t next = (tick / OLS_TICKS_PER_STEP + 1u) * OLS_TICKS_PER_STEP;
+            int32_t x2 = (int32_t)((next * 240u + length - 1u) / length);
+            x2 = x2 <= x ? x + 1 : (x2 > 240 ? 240 : x2);
+            uint32_t a = 24u + (uint32_t)tr->motion[k][step] * 96u / 255u;
+            cv_rect(x, y0, x2 - x, TRACK_ROW_H - 1,
+                    live.clock.running ? RGB(0, a, a) : RGB(a * 3u / 4u, 0, a));
+            x = x2;
+        }
+    }
     draw_clip_take(t, y0, TRACK_ROW_H - 1);
     if ((ui.cap_armed || ui.cap_wait) && (!live.clock.running || live.recording || ui.on_a)) {
         ui.cap_armed = 0;                       /* (a stop, REC: the take is given up) */
@@ -1019,6 +1037,16 @@ static void draw_knob(uint32_t k)
     int32_t shown;
     const char *label;
     const char *text;
+    if (motion_held() && track_api(mirror.track) == &ENGINE_VA_API) {
+        float v = ui.motion_rec == k + 1u ? ui.motion_val : motion_now(mirror.track, k);   /* ARP / REC held: the
+                                                 * knob's motion lane, its destination and the change it makes */
+        char m[8];
+        motion_value_text(v, m);
+        cv_text(x, 2, &FONT_XS, VA_MOD_DST_NAMES[motion_dst_of(k)], C_CYAN);
+        cv_rect(x, 16, 52, 16, C_LINE);
+        bar_value(x, (int32_t)(v * 50.0f + 0.5f), m);
+        return;
+    }
     knob_value(k, &value, &shown, &label, &text);
 
     int32_t bar = (int32_t)(fm_clampf(value, 0.0f, 1.0f) * 50.0f + 0.5f);

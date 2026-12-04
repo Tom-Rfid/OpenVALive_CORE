@@ -125,7 +125,7 @@ void app_update_mode(void);
 #define CONF_UPDATE_ROWS 0
 #endif
 enum { CONF_PLAY_MODE, CONF_DRUM_MAP, CONF_PERC, CONF_KEYS_SCREEN = CONF_PERC + APP_PERC_COUNT, CONF_HELP, CONF_QUANT, CONF_FORCE,
-       CONF_MAX_VOL, CONF_SCALE, CONF_UPDATE, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
+       CONF_MAX_VOL, CONF_SCALE, CONF_CFORCE, CONF_MOTION, CONF_UPDATE = CONF_MOTION + OLS_MOTION_LANES, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
        CONF_MENU = CONF_NEW_PAGE + TRACKS + 1, CONF_ROWS };
 /* the menu buttons: one pressed leaves a set-up screen (what it changed is kept) */
 #define MENU_BUTTONS ((1u << B_HOME) | (1u << B_GLO) | (1u << BTN_PAGES) | (1u << B_ARP) | (1u << BTN_PERFORM) \
@@ -196,6 +196,11 @@ static void conf_name(uint32_t c, char *t)
 {
     if (c >= CONF_PERC && c < CONF_PERC + APP_PERC_COUNT) {
         perc_row_name(c - CONF_PERC, t);
+    } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
+        copy_text(t, "MOTION K1", 16);
+        t[8] = (char)('1' + (c - CONF_MOTION));
+    } else if (c == CONF_CFORCE) {
+        copy_text(t, "CREATIVE FORCE", 16);
     } else if (c >= CONF_NEW_PAGE && c < CONF_MENU) {
         copy_text(t, NEW_PAGE_LINE[c - CONF_NEW_PAGE], 16);
     } else {
@@ -233,6 +238,12 @@ static const char *conf_text(uint32_t c)
     }
     if (c == CONF_SCALE) {
         return SCALE_TEXT[set.scale % SCALES];
+    }
+    if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
+        return VA_MOD_DST_NAMES[motion_dst_of(c - CONF_MOTION)];   /* where that knob's lane acts */
+    }
+    if (c == CONF_CFORCE) {
+        return force_text() + 6;                /* "50%" / "VEL" (the creative gestures' strength) */
     }
     if (c == CONF_MAX_VOL) {
         static char vol[8];
@@ -280,6 +291,15 @@ static void conf_turn(uint32_t c, int32_t turn)
         mapui.drawn = 0;
         return;
 #endif
+    } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {   /* PITCH .. DELAY, round */
+        uint32_t k = c - CONF_MOTION;
+        int32_t d = (int32_t)motion_dst_of(k) + step;
+        d = d < 1 ? VA_DST_COUNT - 1 : (d >= VA_DST_COUNT ? 1 : d);
+        motion_dst_set(k, (uint8_t)d);
+    } else if (c == CONF_CFORCE) {
+        force_turn(turn);
+        mapui.drawn = 0;
+        return;                                 /* (not a setting: until power-off) */
     } else if (c == CONF_SCALE) {           /* OFF, MAJOR, MINOR, PENTA, PENTA MIN, BLUES (from C) */
         set.scale = (uint8_t)clamp((int32_t)set.scale + step, SCALE_OFF, SCALES - 1);
     } else if (c == CONF_MAX_VOL) {         /* 20..100 % by 5 (100 % kept as 0: no ceiling) */
@@ -317,6 +337,12 @@ static void conf_default(uint32_t c)
         set.keys_screen = APP_KEYS_SCREEN;
     } else if (c == CONF_HELP) {
         set.no_help = 0;                        /* ON */
+    } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
+        motion_dst_set(c - CONF_MOTION, 0);     /* its default */
+    } else if (c == CONF_CFORCE) {
+        ui.force = FORCE_DEFAULT;
+        mapui.drawn = 0;
+        return;
     } else if (c == CONF_SCALE) {
         set.scale = OLS_PROFILE_SCALE;          /* the theme's: off on electro, PENTA on kids */
     } else if (c == CONF_MAX_VOL) {

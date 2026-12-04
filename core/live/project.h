@@ -19,6 +19,9 @@
 #define OLS_PROJECT_MAX (16u + OLS_TRACKS * (8u + 2u * OLS_MAX_PARAMS + 8u * OLS_PATTERN_NOTES) \
                          + 1u + OLS_SCENES * (2u + OLS_TRACKS * 2u * OLS_MAX_PARAMS) \
                          + OLS_TRACKS * (1u + OLS_MOTION_LANES * (1u + OLS_MOTION_STEPS)) + 4u)
+/* the most a set needs with one motion lane a track (a fuller set leaves its last lanes out when saved with less room:
+ * ols_project_save's max) */
+#define OLS_PROJECT_ONE_LANE (OLS_PROJECT_MAX - OLS_TRACKS * (OLS_MOTION_LANES - 1u) * (1u + OLS_MOTION_STEPS))
 
 /* Writes the project into buf. Returns its size, or 0 if max is too small. */
 uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t max);

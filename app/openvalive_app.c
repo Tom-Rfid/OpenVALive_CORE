@@ -315,12 +315,24 @@ int app_expect(const char *what, int *got)
         *got = ui.pend_sound;                   /* a sound waiting for SEL, -1 none */
     } else if (!strcmp(what, "motion_on")) {
         *got = live.track[mirror.track].motion_on;   /* the selected track's motion lane plays */
-    } else if (!strcmp(what, "motion_src")) {
-        *got = (int)(engine_va_get_param(&va[mirror.track], VA_P_MOD1_SRC) * (float)VA_SRC_COUNT);   /* MOD 1's source */
-    } else if (!strcmp(what, "motion_varied")) {   /* 1: the lane's steps differ (more than 20 of 255 apart) */
+    } else if (!strcmp(what, "motion_k1")) {
+        *got = motion_dst_of(0);                /* MOTION K1 (OPTION CONTROL): K1's lane destination (VA_DST_*) */
+    } else if (!strcmp(what, "motion_dst")) {
+        const ols_track_t *tr = &live.track[mirror.track];   /* the first lane playing: its destination (VA_DST_*) */
+        uint32_t k = 0;
+        while (k < OLS_MOTION_LANES - 1u && !((tr->motion_on >> k) & 1u)) {
+            k++;
+        }
+        *got = tr->motion_dst[k];
+    } else if (!strcmp(what, "motion_varied")) {   /* 1: the first lane's steps differ (more than 20 of 255 apart) */
+        const ols_track_t *tr = &live.track[mirror.track];
+        uint32_t k = 0;
+        while (k < OLS_MOTION_LANES - 1u && !((tr->motion_on >> k) & 1u)) {
+            k++;
+        }
         int lo = 255, hi = 0;
         for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
-            int v = live.track[mirror.track].motion[s];
+            int v = tr->motion[k][s];
             lo = v < lo ? v : lo;
             hi = v > hi ? v : hi;
         }

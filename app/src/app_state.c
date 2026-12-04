@@ -510,6 +510,9 @@ static struct {
     uint8_t arp_pend, arp_pend_w, arp_pend_vel; /* ARP: the last key tapped stays chosen until ARP is let go */
     uint8_t force;                              /* the creative gestures' strength: 0..100 %, or FORCE_VEL (the key's
                                                  * velocity); ARP held + K1 sets it */
+    uint8_t motion_dst[2];                      /* MOTION K1..K4 (OPTION CONTROL): each knob's destination (VA_DST_*), a
+                                                 * nibble each, K1 low; 0 its default (CUTOFF RESO DELAY PW); until
+                                                 * power-off (the settings have no room left) */
     uint8_t motion_rec;                         /* ARP held + K2 turned: the selected track's motion lane records */
     uint8_t motion_sent_step;                   /* the lane's step last written (each new step takes the value) */
     float motion_val;                           /* the value written, 0..1 (K2) */

@@ -11,7 +11,8 @@
 
 #define CHUNK_A_DATA (PLAT_STORE_MAX - 2u)
 /* a full live set (every pattern full) must fit the two objects: more engine parameters need a third one */
-typedef char project_fits_two_objects[(OLS_PROJECT_MAX <= CHUNK_A_DATA + PLAT_STORE_MAX) ? 1 : -1];
+typedef char project_fits_two_objects[(OLS_PROJECT_ONE_LANE <= CHUNK_A_DATA + PLAT_STORE_MAX) ? 1 : -1];
+#define PROJECT_ROOM (OLS_PROJECT_MAX < CHUNK_A_DATA + PLAT_STORE_MAX ? OLS_PROJECT_MAX : CHUNK_A_DATA + PLAT_STORE_MAX)
 
 /* the settings OLSB added, from an older format: each D# / G# key as its D# / G# was, the EQ flat, the page kept */
 static void settings_fill_new(void)
@@ -672,7 +673,8 @@ static uint32_t project_serialise(void)
 {
     for (int attempt = 0; attempt < 4; attempt++) {
         uint32_t before = live.changes;
-        uint32_t size = ols_project_save(&live, project_buf + 2, OLS_PROJECT_MAX);
+        uint32_t size = ols_project_save(&live, project_buf + 2, PROJECT_ROOM);   /* (a set this full: its last
+                                                 * motion lanes left out, see project.c) */
         if (size > 0u && live.changes == before) {
             return size;
         }

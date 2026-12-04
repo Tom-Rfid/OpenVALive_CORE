@@ -315,8 +315,8 @@ static const char *force_text(void)
     return t;
 }
 
-/* ARP held + K1: the FORCE of the creative gestures, VEL then 0 % .. 100 % by 10 % (each detent one step). Kept
- * until power-off. 0 % undoes CHANCE and RATCHET (every note plays, one hit each). */
+/* CREATIVE FORCE (OPTION CONTROL): the FORCE of the creative gestures, VEL then 0 % .. 100 % by 10 % (each detent
+ * one step). Kept until power-off. 0 % undoes CHANCE and RATCHET (every note plays, one hit each). */
 static void force_turn(int32_t turn)
 {
     int32_t f = ui.force == FORCE_VEL ? -10 : (int32_t)ui.force;
@@ -325,48 +325,26 @@ static void force_turn(int32_t turn)
     app_say("CREATIVE", force_text());
 }
 
-/* ------------------------------------------------------------ the motion lane (ARP held + K2)
+/* ------------------------------------------------------------ the motion lanes (ARP or REC held + K1..K4)
  *
- * The loop playing, ARP held and K2 turned: the selected synth track's motion lane records. Each 1/16 step the
- * playhead passes takes K2's value, as long as ARP is held, so the knob's movement is drawn into the bar and plays
- * again every bar (core/live/live_motion.c). The lane is the sound's MOTION modulation source: a sound with no MOTION
- * slot in its matrix gets one (the first free slot: MOTION -> CUTOFF, +50 %), so the lane is heard at once.
- * ARP + the 1st black key clears the lane. */
-#define MOTION_AMOUNT 0.75f                     /* MOD AMT for a new MOTION slot: +50 % (0.5 = none) */
+ * The loop playing, ARP (or REC) held and K1..K4 turned: the selected synth track's lane for that knob records. Each
+ * 1/16 step the playhead passes takes the knob's value, as long as the button is held, so the movement is drawn into
+ * the bar and plays again every bar (core/live/live_motion.c). Each knob has its destination, MOTION K1..K4 in OPTION
+ * CONTROL (CUTOFF, RESO, DELAY, PW at first): the lane rides on the sound there, 50 % = none, the sound itself does
+ * not change. ARP + the 1st black key clears the track's lanes. Held, ARP shows the four lanes on the knob bars. */
+static const uint8_t MOTION_DEFAULT[OLS_MOTION_LANES] = { VA_DST_CUTOFF, VA_DST_RESO, VA_DST_DELAY, VA_DST_PW };
 
-static float choice_value(int i, int count)
+static uint8_t motion_dst_of(uint32_t k)
 {
-    return ((float)i + 0.5f) / (float)count;
+    uint8_t d = (uint8_t)((ui.motion_dst[k >> 1] >> ((k & 1u) * 4u)) & 15u);
+    return d == 0u || d >= VA_DST_COUNT ? MOTION_DEFAULT[k] : d;
 }
 
-static int shadow_choice(uint8_t t, uint16_t id, int count)
+static void motion_dst_set(uint32_t k, uint8_t d)
 {
-    int i = (int)(ui.shadow[t][id] * (float)count);
-    return i >= count ? count - 1 : i;
-}
-
-/* the matrix slot playing MOTION on track t, or one given to it now; -1 if every slot is taken */
-static int motion_slot(uint8_t t)
-{
-    const uint16_t span = VA_P_MOD2_SRC - VA_P_MOD1_SRC;
-    for (int s = 0; s < VA_MOD_SLOTS; s++) {
-        if (shadow_choice(t, (uint16_t)(VA_P_MOD1_SRC + s * span), VA_SRC_COUNT) == VA_SRC_MOTION) {
-            return s;
-        }
-    }
-    for (int s = 0; s < VA_MOD_SLOTS; s++) {
-        uint16_t src = (uint16_t)(VA_P_MOD1_SRC + s * span);
-        if (shadow_choice(t, src, VA_SRC_COUNT) == VA_SRC_OFF) {
-            const float v[3] = { choice_value(VA_SRC_MOTION, VA_SRC_COUNT), choice_value(VA_DST_CUTOFF, VA_DST_COUNT),
-                                 MOTION_AMOUNT };
-            for (uint16_t i = 0; i < 3u; i++) {
-                ui.shadow[t][src + i] = v[i];
-                send_param(t, (uint16_t)(src + i), v[i]);
-            }
-            return s;
-        }
-    }
-    return -1;
+    uint8_t *p = &ui.motion_dst[k >> 1];
+    uint32_t sh = (k & 1u) * 4u;
+    *p = (uint8_t)((*p & ~(15u << sh)) | ((uint32_t)(d & 15u) << sh));
 }
 
 static uint8_t playing_step(void)
@@ -374,19 +352,53 @@ static uint8_t playing_step(void)
     return (uint8_t)((live.clock.tick / OLS_TICKS_PER_STEP) % OLS_MOTION_STEPS);
 }
 
+/* lane k's value now on track t (its step playing), 0.5 if it is off or aimed elsewhere */
+static float motion_now(uint8_t t, uint32_t k)
+{
+    const ols_track_t *tr = &live.track[t];
+    if (!((tr->motion_on >> k) & 1u) || tr->motion_dst[k] != motion_dst_of(k)) {
+        return 0.5f;
+    }
+    return (float)tr->motion[k][playing_step()] * (1.0f / 255.0f);
+}
+
+/* ARP or REC held, on a synth track: the knobs are the motion lanes */
+static int motion_held(void)
+{
+    return (button_held(ui.buttons, B_ARP) || (button_held(ui.buttons, B_REC) && !ui.punch)) && !ui.on_a;
+}
+
+/* "+20%": a lane's value as the change it makes */
+static void motion_value_text(float v, char *t)
+{
+    int32_t p = (int32_t)((v - 0.5f) * 200.0f + (v >= 0.5f ? 0.5f : -0.5f));
+    t[0] = 0;
+    if (p > 0) {
+        copy_text(t, "+", 2);
+    }
+    int_text(p, t + (p > 0 ? 1 : 0));
+    text_cat(t, "%");
+}
+
 static void motion_say(void)
 {
     char t[8];
-    int_text((int32_t)(ui.motion_val * 100.0f + 0.5f), t);
-    text_cat(t, "%");
-    app_say("MOTION REC", t);
+    uint32_t k = (uint32_t)ui.motion_rec - 1u;
+    motion_value_text(ui.motion_val, t);
+    char h[20] = "MOTION ";
+    text_cat(h, VA_MOD_DST_NAMES[motion_dst_of(k)]);
+    app_say(h, t);
 }
 
-/* ARP held + K2 */
-static void motion_turn(int32_t turn)
+/* ARP or REC held + knob k */
+static void motion_turn(uint32_t k, int32_t turn)
 {
     uint8_t t = mirror.track;
-    if (ui.on_a || track_api(t) != &ENGINE_VA_API) {
+    if (ui.on_a) {
+        app_say("MOTION", "ON THE TRACKS");    /* (A plays, it keeps no loop: nothing to record into) */
+        return;
+    }
+    if (track_api(t) != &ENGINE_VA_API) {
         app_say("MOTION", "SYNTH TRACKS");
         return;
     }
@@ -394,36 +406,31 @@ static void motion_turn(int32_t turn)
         app_say("MOTION", "PLAY TO RECORD");
         return;
     }
-    if (!ui.motion_rec) {
-        int s = motion_slot(t);
-        if (s < 0) {
-            app_say("MOTION", "NO FREE MOD SLOT");
-            return;
-        }
-        ui.motion_rec = 1;
-        const ols_track_t *tr = &live.track[t];
-        ui.motion_val = tr->motion_on ? (float)tr->motion[playing_step()] * (1.0f / 255.0f) : 0.0f;
+    if (ui.motion_rec != k + 1u) {
+        ui.motion_rec = (uint8_t)(k + 1u);
+        ui.motion_val = motion_now(t, k);
     }
     ui.motion_val = fm_clampf(ui.motion_val + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
     ui.motion_sent_step = playing_step();
-    send_live(LIVE_MOTION_WRITE, 0, 0, ui.motion_val, t);
+    send_live(LIVE_MOTION_WRITE, (uint8_t)k, motion_dst_of(k), ui.motion_val, t);
     motion_say();
 }
 
-/* every frame: recording, each new step the playhead reaches takes the value; ARP let go (or stopped) ends it */
+/* every frame: recording, each new step the playhead reaches takes the value; the button let go (or stopped) ends it */
 static void motion_tick(uint32_t buttons)
 {
     if (!ui.motion_rec) {
         return;
     }
-    if (!button_held(buttons, B_ARP) || !live.clock.running) {
+    if (!(button_held(buttons, B_ARP) || button_held(buttons, B_REC)) || !live.clock.running) {
         ui.motion_rec = 0;
         return;
     }
     uint8_t step = playing_step();
     if (step != ui.motion_sent_step) {
         ui.motion_sent_step = step;
-        send_live(LIVE_MOTION_WRITE, 0, 0, ui.motion_val, mirror.track);
+        uint32_t k = (uint32_t)ui.motion_rec - 1u;
+        send_live(LIVE_MOTION_WRITE, (uint8_t)k, motion_dst_of(k), ui.motion_val, mirror.track);
     }
 }
 
@@ -1468,7 +1475,7 @@ static void button_pressed(uint32_t b, uint32_t buttons)
         ui.arp_used = 0;
         ui.arp_pend = 0;
         app_say("CREATIVE", ui.on_a ? "HOLD + KEY, TAP: ARP" : "HOLD + KEY");
-        ui.msg_right = force_text();            /* the strength the keys will take (K1 changes it) */
+        ui.msg_right = ui.on_a ? force_text() : "K: MOTION";   /* the knobs: the motion lanes (FORCE: OPTION CONTROL) */
         break;
     case B_GLO:
         app_say("SCENES", "HOLD + KEY");
@@ -2278,14 +2285,11 @@ static void scan_knobs(void)
         if (turn == 0) {
             continue;
         }
-        if (button_held(ui.buttons, B_ARP) && k <= 1u) {
-            if (k == 0u) {
-                force_turn(turn);               /* ARP held + K1: the creative gestures' FORCE */
-            } else {
-                motion_turn(turn);              /* ARP held + K2: the motion lane records */
-                mark_dirty();
-            }
-            ui.arp_used = 1;                    /* (A's arpeggio stays as it is) */
+        if (button_held(ui.buttons, B_ARP) || (button_held(ui.buttons, B_REC) && !ui.punch)) {
+            motion_turn(k, turn);               /* ARP or REC held + K1..K4: that knob's motion lane records */
+            mark_dirty();
+            ui.arp_used |= button_held(ui.buttons, B_ARP);   /* (A's arpeggio stays as it is) */
+            ui.rec_used |= button_held(ui.buttons, B_REC);   /* (REC let go: no record toggle) */
             continue;
         }
         if (ui.turned_at == 0 || plat_ms() - ui.turned_at > 400u) {
