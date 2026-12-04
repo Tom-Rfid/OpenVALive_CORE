@@ -2,6 +2,11 @@
 
 # Next (dev)
 
+## 4 December 2026 — the first loop sets the empty tracks
+
+- A LOOP REC take or a GRAB: every empty track takes its length (the first loop sets them all, REC on them then
+  records in that length); a track with notes keeps its own.
+
 ## 4 December 2026 — LOOP REC bar line to bar line, GRAB on EDIT held
 
 - **EDIT tapped**: the take starts on the bar line nearest the press and ends on the bar line nearest EDIT again

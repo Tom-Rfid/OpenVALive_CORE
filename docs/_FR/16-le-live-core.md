@@ -85,6 +85,7 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
   - N'importe quelle longueur, de 1 à 12 mesures entières (12 la terminent d'elle-même). `el_len` est sa longueur
     jusqu'ici (la mesure en cours compte), `el_ref` la boucle de la piste (une piste vide : la plus longue qui joue)
     pour les repères affichés à l'écran.
+  - Les pistes vides prennent sa longueur (la première boucle les règle toutes) ; une piste qui a des notes garde la sienne.
   - Sans note : rien. Un seul pas d'annulation. `el_seq` compte les prises terminées, `el_done` dit comment (1 une
     boucle, 2 rien).
 - **GRAB** (`LIVE_CAPTURE` avec b = 2, après `LIVE_LOOP_MARK` ; EDIT tenu 0,4 s) : une prise faite après coup. La

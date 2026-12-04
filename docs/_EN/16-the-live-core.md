@@ -81,6 +81,7 @@ catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus 
     the notes played since are the loop's next round, from its start.
   - Any length, 1 to 12 whole bars (12 end it by itself). `el_len` is its length so far (the bar being played
     counts), `el_ref` the track's loop (an empty track: the longest that plays) for the guides the screen shows.
+  - The empty tracks take its length (the first loop sets them all); a track with notes keeps its own.
   - No note: nothing done. One undo step. `el_seq` counts the takes ended, `el_done` says how (1 a loop, 2 nothing).
 - **GRAB** (`LIVE_CAPTURE` with b = 2, after `LIVE_LOOP_MARK`; EDIT held 0.4 s): a take made after the fact. The
   phrase just played on the selected track (back to a silence of a bar, 12 bars at most) becomes the loop, from the

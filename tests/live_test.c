@@ -426,6 +426,8 @@ static void test_loop_take(void)
           "EDIT early in bar 5: ended at once, the track plays");
     CHECK(live.track[0].pat.length == 3u * BAR && live.track[0].pat.count == 12 && has_note(60) && !has_note(40),
           "...3 bars, every note (%u bars, %u notes)", live.track[0].pat.length / BAR, live.track[0].pat.count);
+    CHECK(live.track[1].pat.length == 3u * BAR && live.track[3].pat.length == 3u * BAR,
+          "...the empty tracks take its length (%u bars)", live.track[1].pat.length / BAR);
     ols_live_undo_track(&live, 0);
     CHECK(live.track[0].pat.length == 4u * BAR && has_note(40), "one undo: the old loop back");
 
