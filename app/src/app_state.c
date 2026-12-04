@@ -446,13 +446,12 @@ static struct {
     uint8_t cap_armed;                          /* EDIT tapped while playing: the take waits for its first note */
     uint8_t edit_used;                          /* this EDIT press ended a take: nothing more on its release */
     uint8_t cap_free;                           /* EDIT tapped twice: FREE LOOP, its own length (whole bars at EDIT) */
-    uint8_t edit_hint;                          /* EDIT held without a note: "HOLD = PUNCH" shows; let go, nothing */
     uint32_t cap_armed_ms, edit_down_ms;        /* when the take was armed, when EDIT went down */
     uint8_t msg_inf;                            /* an infinity sign before the title (PERFORM: "∞ DIV / FILTER") */
     const char *msg_right;                      /* and at its right (SEL held: "A VOL"), 0 none */
     uint32_t msg_until;
     uint8_t msg_style;                          /* MSG_*: how the header message shows */
-    uint8_t punch;                              /* EDIT held + a note: a punch records (EDIT let go stops it) */
+    uint8_t punch;                              /* REC held + a note: a punch records (REC let go stops it) */
     uint8_t given_up;                           /* the armed role whose key was let go first (said when its button is) */
     uint8_t given_up_w;
     uint32_t keys_conf;                         /* the keys of the held layer that set things up (shown red / slow) */

@@ -51,11 +51,10 @@ static uint16_t transport_colour(void)
     return live.clock.running ? RGB(60, 210, 90) : C_GRAY;
 }
 
-/* EDIT held while playing (a loop being made: CAPTURE on release, a punch with notes): the transport shows a red
- * infinity sign in place of PLAY, until EDIT is let go */
+/* a loop being made (LOOP REC armed, a punch): the transport shows a red infinity sign in place of PLAY */
 static int edit_loop_on(void)
 {
-    return live.clock.running && (button_held(ui.buttons, B_EDIT) || ui.punch || ui.cap_armed);
+    return live.clock.running && (ui.punch || ui.cap_armed);
 }
 
 static const char *transport_word(void)

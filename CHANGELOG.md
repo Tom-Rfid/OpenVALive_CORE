@@ -2,6 +2,13 @@
 
 # Next (dev)
 
+## 4 December 2026 — PUNCH on REC held
+
+- **REC held + keys** (any key, playing): PUNCH, the old loop quiet and replaced as the playhead passes, until REC is
+  let go. REC + white key 1 (RESET) is gone: SEL's CLEAR TRACK does it.
+- EDIT (GLOBE) is LOOP REC only: held, it no longer punches ("HOLD = PUNCH" gone); the old loop goes quiet when the
+  take is armed (on release).
+
 ## 3 December 2026 — FREE LOOP (EDIT tapped twice), "HOLD = PUNCH"
 
 - EDIT tapped twice within 0.4 s (no note between): FREE LOOP, measured by nothing, no crossing: from its first note

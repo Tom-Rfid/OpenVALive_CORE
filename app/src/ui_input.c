@@ -13,7 +13,7 @@
  *   ARP tapped (A)   A's arpeggio: OFF, UP, DOWN, UP/DOWN, RANDOM
  *   PLAY             play / stop               REC            record into the track (starts playing)
  *   EDIT tapped      CAPTURE: what you just played becomes the loop (on release)
- *   EDIT held + keys PUNCH (playing): records over the track, replacing what the playhead passes; EDIT let go stops
+ *   REC held + keys PUNCH (playing): records over the track, replacing what the playhead passes; REC let go stops
  *   ENV / LFO        UNDO / REDO of the selected track (lit when there is one; none on A)   SAVE   save (on release)
  *   SAVE + white key 1..8   keep the track's sound as USER 1..8 (then on PRESET, after the factory sounds)
  *   SEL + PLAY       tap tempo                 SEL + REC      metronome on / off (REC from stop then counts in)
@@ -939,18 +939,19 @@ static void preset_turn(int32_t step, int family);
 
 static void load_user_sound(int u);
 
-/* EDIT held + a note played: a PUNCH, recording over the track until EDIT is let go (a target that plays its keys
- * itself calls this before the note, with the buttons held) */
+/* REC held + a note played (any key): a PUNCH, the track's old loop quiet and replaced as the playhead passes, until
+ * REC is let go (a target that plays its keys itself calls this before the note, with the buttons held) */
 static void punch_from_key(uint32_t buttons)
 {
-    if (!button_held(buttons, B_EDIT) || ui.on_a || ui.punch || !live.clock.running || live.recording) {
+    if (!button_held(buttons, B_REC) || ui.on_a || ui.punch || !live.clock.running || live.recording) {
         return;
     }
+    ui.rec_used = 1;                            /* (no record toggle when REC is let go) */
+    send_live(LIVE_QUIET, 1, 0, 0.0f, 0);
     send_live(LIVE_PUNCH, 1, 0, 0.0f, 0);
     ui.punch = 1;
-    ui.edit_hint = 0;
     char t[24] = "LET GO ";
-    text_cat(t, BTN_NAME[B_EDIT]);
+    text_cat(t, BTN_NAME[B_REC]);
     text_cat(t, ": STOP");
     app_say("PUNCH", t);
     ui.msg_style = MSG_ARMED;
@@ -985,11 +986,6 @@ static void key_pressed(uint32_t k, uint32_t buttons)
         return;
     }
 
-    if (button_held(held, B_REC) && w == 0 && !ui.on_a) {   /* REC + the leftmost white key: RESET the track */
-        ui.rec_used = 1;
-        arm_key(k, 0, KEY_ARMED_REC);
-        return;
-    }
     if (button_held(buttons, B_ARP)) {
         ui.arp_used = 1;                        /* a gesture, not a tap: A's arpeggio stays */
         if (w >= 0) {
@@ -1248,18 +1244,12 @@ static void button_pressed(uint32_t b, uint32_t buttons)
     case B_EDIT:                                /* a take running: it ends here; else on release: a take armed, or the
                                                  * end of a punch */
         ui.edit_down_ms = plat_ms();
-        ui.edit_hint = 0;
         if (edit_tapped_again()) {
             ui.edit_used = 1;
             break;
         }
-        ui.punch = 0;
         ui.edit_used = ui.cap_armed;
         take_end();
-        if (!ui.edit_used && live.clock.running && !ui.on_a && !live.recording) {
-            send_live(LIVE_QUIET, 1, 0, 0.0f, 0);   /* the track is taken again: its old loop goes quiet, only the
-                                                     * keys sound (until the take or the punch ends) */
-        }
         break;
     case B_ENV:
         if (ui.on_a) {
@@ -1435,9 +1425,18 @@ static void take_end(void)
     send_live(LIVE_QUIET, 0, 0, 0.0f, 0);       /* the track's old loop plays again (given up), or the new one */
 }
 
-/* REC let go: record on / off (a take is made while the loops play: PLAY first), unless it served RESET */
+/* REC let go: the end of a punch, else record on / off (a take is made while the loops play: PLAY first) */
 static void rec_released(void)
 {
+    if (ui.punch) {
+        ui.punch = 0;
+        ui.rec_used = 0;
+        send_live(LIVE_PUNCH, 0, 0, 0.0f, 0);   /* (the old loop back: what was not replaced plays again) */
+        app_say("PUNCH", "DONE");
+        ui.msg_style = MSG_TAKEN;
+        ui.msg_until = plat_ms() + 500u;
+        return;
+    }
     if (ui.rec_used) {
         return;
     }
@@ -1448,32 +1447,20 @@ static void rec_released(void)
     send_live(LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
 }
 
-/* EDIT let go: the end of a punch, else CAPTURE */
+/* EDIT let go: a LOOP REC armed (the track's old loop quiet until it ends) */
 static void edit_released(void)
 {
-    if (ui.punch) {
-        ui.punch = 0;
-        ui.edit_used = 0;
-        send_live(LIVE_PUNCH, 0, 0, 0.0f, 0);
-        app_say("PUNCH", "DONE");
-        ui.msg_style = MSG_TAKEN;
-        ui.msg_until = plat_ms() + 500u;
-        return;
-    }
     if (ui.edit_used) {                         /* (this press ended a take) */
         ui.edit_used = 0;
         return;
     }
-    if (ui.edit_hint) {                         /* held, "HOLD = PUNCH", nothing played: let go, nothing happens */
-        ui.edit_hint = 0;
-        ui.msg_until = 0;
-        send_live(LIVE_QUIET, 0, 0, 0.0f, 0);
-        return;
-    }
     if (!live.clock.running || ui.on_a) {
-        send_live(LIVE_QUIET, 0, 0, 0.0f, 0);
         say_not_now("LOOP REC");                /* a loop is made while playing (PLAY first), on a track */
         return;
+    }
+    if (!live.recording && !ui.punch) {
+        send_live(LIVE_QUIET, 1, 0, 0.0f, 0);   /* the track is taken again: its old loop goes quiet, only the keys
+                                                 * sound (until the take ends) */
     }
     send_live(LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0); /* tapped: a take waits for its first note, until EDIT again (tapped
                                                  * again within 0.4 s: FREE LOOP) */
@@ -1533,14 +1520,6 @@ static void validate_released(void)
 
 static void scan_buttons(uint32_t buttons)
 {
-    if (button_held(buttons, B_EDIT) && button_held(ui.buttons, B_EDIT) && !ui.edit_hint && !ui.punch
-        && !ui.edit_used && live.clock.running && !ui.on_a && !live.recording
-        && plat_ms() - ui.edit_down_ms >= 400u) {
-        ui.edit_hint = 1;                       /* EDIT held, no note yet: a punch, not a LOOP REC */
-        app_say("HOLD = PUNCH", "PLAY TO REPLACE");
-        ui.msg_style = MSG_WARN;
-        ui.msg_until = plat_ms() + 60000u;      /* (while it is held) */
-    }
     for (uint32_t b = 0; b < NB; b++) {
         uint32_t bit = 1u << b;
         if ((buttons & bit) && !(ui.buttons & bit)) {
@@ -2166,9 +2145,6 @@ static uint32_t keys_armable(uint32_t buttons)
     if (button_held(buttons, B_GLO)) {
         return white_mask(0, 16);
     }
-    if (button_held(buttons, B_REC)) {
-        return ui.on_a ? 0u : white_mask(0, 1);
-    }
     if (button_held(buttons, B_SAVE)) {         /* (the LOAD keys show what they hold instead: violet or grey) */
         return white_mask(OLS_USER_SOUNDS, 2 * OLS_USER_SOUNDS) | (1u << KEY_SAVE_ALL);
     }
@@ -2191,7 +2167,7 @@ static uint32_t keys_armable(uint32_t buttons)
 }
 
 /* the buttons that hold a layer on the keys */
-#define LAYER_BUTTONS_ALL ((1u << B_ARP) | (1u << B_GLO) | (1u << BTN_PERFORM) | (1u << BTN_TRACKS) | (1u << B_SAVE) | (1u << B_REC) \
+#define LAYER_BUTTONS_ALL ((1u << B_ARP) | (1u << B_GLO) | (1u << BTN_PERFORM) | (1u << BTN_TRACKS) | (1u << B_SAVE) \
                            | (1u << B_HOME) | (1u << BTN_PAGES))
 
 /* the keys' lights: lit, dim (it does something now), and which of them blink (*blink, may be 0) */
