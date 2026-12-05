@@ -806,12 +806,22 @@ static void test_stutter(void)
         repeated &= probe[0].on_note[i] == 64 || probe[0].on_note[i] == 65;
     }
     CHECK(probe[0].on_count > before && repeated, "stutter repeats steps 4-5 only");
-    /* let go mid-slice: the loop plays to the end of its slice, then the music is back, in time */
-    run(24 * TICK);                              /* half way into a slice */
+    /* divided again (1/16 while the 8th runs): the same start, step 4 only */
+    run(24 * TICK);                              /* (in step 5 of the slice) */
+    uint16_t from = live.track[0].stutter_from;
+    ols_live_stutter(&live, 1, 24);
+    before = probe[0].on_count;
+    run(4 * 24 * TICK);
+    repeated = 1;
+    for (int i = before; i < probe[0].on_count; i++) {
+        repeated &= probe[0].on_note[i] == 64;
+    }
+    CHECK(live.track[0].stutter_from == from && probe[0].on_count > before && repeated,
+          "a shorter loop divides the running one: same start, step 4 only");
+    /* let go mid-slice: at once, the music back where it is in time (a DJ "slip") */
+    run(12 * TICK);
     ols_live_stutter(&live, 0, 0);
-    CHECK(live.stutter && live.stutter_end > live.clock.tick, "release waits for the end of the slice");
-    run(24 * TICK + 10);
-    CHECK(!live.stutter && live.stutter_end == 0u, "...then the loop stops, on the grid of its slice");
+    CHECK(!live.stutter && live.stutter_end == 0u, "release: the loop stops at once");
     run(24 * TICK);
     uint8_t last = probe[0].on_note[probe[0].on_count - 1];
     CHECK(last == 60 + (uint8_t)(live.clock.tick / 24 % 16), "release: back where the music is");

@@ -44,9 +44,10 @@ catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus 
 - **Undo / redo per track**: the 8-step history is shared, but each step knows its track. A track's UNDO takes its own
   newest step and leaves the other tracks alone; `OLS_TRACK_ALL` takes the newest step of any track
   (`ols_live_undo_track`, `LIVE_UNDO` with a target).
-- **Loops (stutter) per track, let go on the grid**: a loop runs on one track or on all (`ols_live_stutter_track`).
-  Let go, it plays to the end of the slice it is in, then the music is back where it would be, in time with the bar
-  and the MIDI clock; `id = 1` lets go at once (panic).
+- **Loops (stutter) per track**: a loop runs on one track or on all (`ols_live_stutter_track`). A new length while
+  one runs on the same tracks divides it again, as a DJ loop does: the same start, the playhead going on in it (past
+  the new length: back to its start). Let go, it stops at once and the music is back where it is in time, with the
+  bar and the MIDI clock (a DJ "slip").
 
 ## REC and CAPTURE
 
