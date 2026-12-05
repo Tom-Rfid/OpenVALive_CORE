@@ -232,6 +232,9 @@ static int el_commit(ols_live_t *L, uint32_t len)
         first = first == 0xFFFFFFFFu ? t : first;
     }
     take_quantize(L, tr, first % len);          /* the take to the grid (QUANT) */
+    if (tr->mute) {
+        ols_live_mute(L, track, 0);             /* taken on a muted track: the new loop is heard */
+    }
     for (int t = 0; t < L->track_count; t++) {
         if (t != track && L->track[t].pat.count == 0u) {
             pattern_set_length(&L->track[t].pat, len);   /* an empty track takes the loop's length (the first loop
