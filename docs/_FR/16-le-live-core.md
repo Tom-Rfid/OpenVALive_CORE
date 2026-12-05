@@ -10,7 +10,7 @@ web et dans les tests. Cette page explique comment il marche et comment l'utilis
 |---|---|
 | `live_types.h` | unités de temps (96 ticks par noire), notes, motifs, un petit générateur aléatoire |
 | `clock.c` | l'horloge maître : tempo interne ou horloge MIDI, un compteur libre pour CAPTURE |
-| `pattern.c` | une boucle : jusqu'à 96 notes triées, de 1 pas à 8 mesures |
+| `pattern.c` | une boucle : jusqu'à 96 notes triées, de 1 pas à 12 mesures |
 | `live.c` | pistes, transport, séquenceur et mixage (le rendu) |
 | `live_record.c` | REC (overdub) et CAPTURE |
 | `live_history.c` | annuler / rétablir, effacer, Creative Engine et Euclide sur une piste |
@@ -45,24 +45,55 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
 - **Annuler / rétablir par piste** : l'historique de 8 pas est commun, mais chaque pas connaît sa piste. L'UNDO d'une
   piste prend son propre pas le plus récent et laisse les autres pistes tranquilles ; `OLS_TRACK_ALL` prend le pas le
   plus récent de n'importe quelle piste (`ols_live_undo_track`, `LIVE_UNDO` avec une cible).
-- **Boucles (stutter) par piste, relâchées sur la grille** : une boucle tourne sur une piste ou sur toutes
-  (`ols_live_stutter_track`). Relâchée, elle joue jusqu'à la fin de sa tranche, puis la musique reprend là où elle en
-  serait, calée sur la mesure et la MIDI clock ; `id = 1` relâche tout de suite (panique).
+- **Boucles (stutter) par piste** : une boucle tourne sur une piste ou sur toutes (`ols_live_stutter_track`). Une
+  nouvelle longueur pendant qu'une boucle tourne sur les mêmes pistes la redivise, comme une boucle DJ : même début,
+  la tête de lecture continue dedans (au-delà de la nouvelle longueur : retour au début). Relâchée, elle s'arrête à la
+  double-croche suivante (aucune note coupée au milieu) et la musique reprend là où elle en est, calée sur la mesure et
+  la MIDI clock (le « slip » des DJ) ; `id = 1` : tout de suite (panique).
 
 ## REC et CAPTURE
 
 - **REC** (overdub) : une note entre dans la boucle quand on relâche la touche, avec sa vraie durée et sa place
-  telle qu'elle a été jouée. Avec **quantize**, elle est calée à la double-croche. Une note calée juste devant la
-  tête de lecture n'est pas jouée deux fois. Une prise entière (REC allumé puis éteint) = un pas d'annulation.
+  telle qu'elle a été jouée ; pendant la prise, on l'entend comme on l'a jouée. Une prise entière (REC allumé puis
+  éteint) = un pas d'annulation.
+- **QUANTIZE** (`L->quantize` : `OLS_QUANT_OFF`, `OLS_QUANT_16`, `OLS_QUANT_AUTO`, par défaut ; `L->quant_force`,
+  0..100 %, 60 par défaut ; `LIVE_QUANTIZE` b = le mode, id = la force) : quand une prise se termine (REC éteint,
+  punch relâché, STOP, CAPTURE), ses notes sont recalées sur la grille, en deux temps :
+  1. la première note de la prise va sur la double-croche la plus proche, et toute la prise bouge d'autant : les
+     écarts entre les notes restent tels qu'ils ont été joués ;
+  2. chaque note fait FORCE % du chemin vers son trait de grille (0 % : telle que jouée, 100 % : sur la grille). Une
+     note à un tiers de pas ou plus (un triolet, une note poussée) reste où elle est ; un flam (deux coups à moins
+     de 5 ticks, 26 ms à 120 BPM) bouge d'un bloc.
+
+  AUTO trouve aussi les roulements : trois coups ou plus, chacun à moins de 3/4 de double-croche du précédent ; leur
+  grille est la triple-croche (1/32) ou le triolet de double-croche, selon leur allure. 1/16 garde la double-croche
+  partout. Les notes de la prise portent une marque (le bit haut de `chance`) jusqu'à la fin : les notes déjà dans
+  la boucle ne bougent jamais. QUANTIZE et sa force appartiennent à l'hôte (OPTION CONTROL sur le FM-1 et le
+  SMK-37) : un live set ne les change pas.
 - **CAPTURE** : les 128 dernières notes sont toujours gardées, qu'on enregistre ou pas, transport lancé ou pas.
   CAPTURE remonte depuis la note la plus récente de la piste sélectionnée et s'arrête à un silence d'une mesure et
   demie, ou à 8 mesures. La longueur est arrondie à 1, 2, 4 ou 8 mesures, puis :
   - si le transport **tournait**, les notes gardent leur place dans les mesures ;
   - s'il était **arrêté**, la première note devient le premier temps et le transport démarre à l'endroit de la
     phrase où l'on se trouve. La boucle continue en rythme avec ce qu'on jouait.
-- **Prise** (`LIVE_CAPTURE_ARM`, puis `LIVE_CAPTURE` avec b = 1 ; EDIT tapé sur le FM-1 et le SMK-37) : l'anneau repart
-  de zéro à l'armement ; à la fin, toutes les notes de la piste depuis l'armement font la boucle, même après un long
-  silence, et sa longueur va de la première note à la fin de la prise.
+- **Prise** (`LIVE_LOOP_MARK` à l'appui, `LIVE_CAPTURE_ARM`, puis `LIVE_CAPTURE` avec b = 1 ; EDIT tapé sur le FM-1 et
+  le SMK-37, `live_record.c`) : de barre de mesure à barre de mesure.
+  - Elle démarre sur la barre la plus proche de l'appui, à une demi-mesure près : tard dans une mesure, le « 1 »
+    suivant ; tôt dans une mesure, le « 1 » de cette mesure, et ce qui a été joué depuis est dedans (l'anneau le
+    garde). Une note une croche ou moins avant le « 1 » tombe dessus (une anacrouse).
+  - Elle se termine sur la barre la plus proche de l'appui qui la termine (EDIT, une autre ligne, un bouton de menu).
+    Une barre encore à venir : la prise va jusqu'à elle (la mesure en cours est finie). Un appui juste après une
+    barre : elle se termine dessus, et les notes jouées depuis sont le tour suivant de la boucle, depuis son début.
+  - N'importe quelle longueur, de 1 à 12 mesures entières (12 la terminent d'elle-même). `el_len` est sa longueur
+    jusqu'ici (la mesure en cours compte), `el_ref` la boucle de la piste (une piste vide : la plus longue qui joue)
+    pour les repères affichés à l'écran.
+  - Les pistes vides prennent sa longueur (la première boucle les règle toutes) ; une piste qui a des notes garde la sienne.
+  - Sans note : rien. Un seul pas d'annulation. `el_seq` compte les prises terminées, `el_done` dit comment (1 une
+    boucle, 2 rien).
+- **GRAB** (`LIVE_CAPTURE` avec b = 2, après `LIVE_LOOP_MARK` ; EDIT tenu 0,4 s) : une prise faite après coup. La
+  phrase qu'on vient de jouer sur la piste choisie (jusqu'à un silence d'une mesure, 12 mesures au plus) devient la
+  boucle, de la barre de sa première note (une anacrouse une croche avant compte) à la barre la plus proche de l'appui,
+  comme plus haut. À l'arrêt : la dernière phrase (CAPTURE b = 0).
 
 ## Annuler
 
@@ -106,7 +137,7 @@ identités (`rotate +3 −3`, deux `reverse`, `expand` + `contract`).
 
 ## Live sets (projets)
 
-`ols_project_save` écrit « OLSP » version 1 : tempo, swing, quantize, puis pour chaque piste l'état muet, le
+`ols_project_save` écrit « OLSP » version 1 : tempo, swing, quantize (un bit pour les anciennes versions, pas relu), puis pour chaque piste l'état muet, le
 volume, le type de moteur, tous les paramètres et la boucle, puis les scènes, et un CRC-32 à la fin.
 `ols_project_load` vérifie tout avant de changer quoi que ce soit. Un set fait avec moins de paramètres (les 40 de
 la 0.1) charge ce qui correspond. Sur le FM-1, un set occupe deux objets en flash. Sur l'ordinateur, c'est le

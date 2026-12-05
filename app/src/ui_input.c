@@ -6,14 +6,14 @@
  *   PRESET (turn)    sound of the track (12 synths, 3 drum kits)    K1..K4   the knob page
  *   SELECT past 4    A: the live line (keys play A's own sound, live; gestures act on every track)
  *   FX               next knob page (on release): SOUND (the track's 4 macros) / MACRO (ENERGY SPACE TENSION DENSITY,
- *                    on every track) / LIVE (MORPH SWING PUMP LEVEL) / SETUP (MIDI IN, XFADE, QUANTIZE, BARS) / USER
+ *                    on every track) / LIVE (MORPH SWING PUMP LEVEL) / SETUP (MIDI IN, XFADE, -, BARS) / USER
  *   GLO + PLAY       scene chain on / off (the stored scenes in turn)   GLO + ALGO   bars per scene 4 / 8 / 16
  *   GLO + SEL        MAP CONTROL: the pages, what the knobs of MACRO LIVE EQ USER control
  *   ARP + SEL        SOUND EDIT: every parameter of the track's sound, the modulation matrix (src/sound_edit.c)
  *   ARP tapped (A)   A's arpeggio: OFF, UP, DOWN, UP/DOWN, RANDOM
  *   PLAY             play / stop               REC            record into the track (starts playing)
  *   EDIT tapped      CAPTURE: what you just played becomes the loop (on release)
- *   EDIT held + keys PUNCH (playing): records over the track, replacing what the playhead passes; EDIT let go stops
+ *   REC held + keys PUNCH (playing): records over the track, replacing what the playhead passes; REC let go stops
  *   ENV / LFO        UNDO / REDO of the selected track (lit when there is one; none on A)   SAVE   save (on release)
  *   SAVE + white key 1..8   keep the track's sound as USER 1..8 (then on PRESET, after the factory sounds)
  *   SEL + PLAY       tap tempo                 SEL + REC      metronome on / off (REC from stop then counts in)
@@ -35,7 +35,7 @@
  *                    on A: hold the key = while held, tap = latched. SEQ tapped: the loop lets go (A: every loop).
  *                    Tracks taken out come back on the next bar, on the one.
  *   SEL  tracks      MUTE 1 2 3 4 (at once), (free), A VOL (the levels brought together over the longest loop), then
- *                    valid on release (SEL let go first): QUANTIZE, CLOCK IN, CLOCK OUT, EUCLID 3..8 hits, CONTROLLER;
+ *                    valid on release (SEL let go first): CLOCK IN, CLOCK OUT, EUCLID 3..8 hits, CONTROLLER;
  *                    black keys: 1st MUTE ALL 4 (A plays on), 3rd LOOP EDIT (at once), 4th CLEAR TRACK (A: every
  *                    track; valid on release)
  *
@@ -135,9 +135,19 @@ static int loop_step(int w, int dir)            /* the loop dir steps from w, -1
 static struct {
     uint8_t track;
     float bpm;
-    uint8_t quantize, clock_in, clock_out;
+    uint8_t quantize, quant_force, clock_in, clock_out;   /* quantize: OLS_QUANT_*, the force 0..100 % */
     int8_t scene_prev, scene_last;               /* the two last recalled scenes: Morph goes between them */
-} mirror = { 0, 120.0f, 0, 0, 0, -1, -1 };
+} mirror = { 0, 120.0f, OLS_QUANT_AUTO, OLS_QUANT_FORCE, 0, 0, -1, -1 };
+
+static const char *const QUANT_TEXT[3] = { "OFF", "1/16", "AUTO" };
+
+/* QUANTIZE (OFF, 1/16, AUTO: the 16th, and rolls to the 32nd or the triplet) and its force (how far a take's notes go
+ * to the grid): OPTION CONTROL's, kept with the settings, not changed while playing */
+static void quant_send(void)
+{
+    set.quant = (uint8_t)(QUANT_SET | (mirror.quantize & 3u) | ((mirror.quant_force / 10u) << 2));
+    send_live(LIVE_QUANTIZE, mirror.quantize, mirror.quant_force, 0.0f, 0);
+}
 
 static void select_line(int32_t to);           /* (encoders, below) */
 
@@ -236,7 +246,7 @@ static const char *armed_name(uint8_t role, int w)
         return set.wheel_pan ? "WHEEL BEND" : "WHEEL PAN";   /* what letting go switches the wheel to */
     }
     if (role == KEY_ARMED_SEL) {                /* the tracks layer's set-up keys */
-        static const char *const SEL_NAME[11] = { "CLEAR TRACK", "QUANTIZE", "CLOCK IN", "CLOCK OUT", "EUCLID 3", "EUCLID 4",
+        static const char *const SEL_NAME[11] = { "CLEAR TRACK", "", "CLOCK IN", "CLOCK OUT", "EUCLID 3", "EUCLID 4",
                                                   "EUCLID 5", "EUCLID 6", "EUCLID 7", "EUCLID 8", "FULL MIDI" };
         return w >= 5 && w <= 15 ? SEL_NAME[w - 5] : (w == SEL_AVOL ? "A VOL" : "");
     }
@@ -436,7 +446,7 @@ static void fx_release(int w)
     ui.fx_latched[w] = 0;
     switch (PERFORM_KEY[w].type) {
     case FX_LOOP:
-        send_live(LIVE_STUTTER, 0, 0, 0.0f, OLS_TRACK_ALL);     /* it ends with its slice: in time */
+        send_live(LIVE_STUTTER, 0, 0, 0.0f, OLS_TRACK_ALL);     /* on the next 1/16, the music where it is in time */
         break;
     case FX_ROLE:
         send_live(LIVE_OVERRIDE, 0, PERFORM_KEY[w].arg, 0.0f, ui.fx_target[w]);
@@ -825,9 +835,7 @@ static void track_key(int w)
             say_undo("CLEAR");
         }
     } else if (w == 6) {
-        mirror.quantize = (uint8_t)!mirror.quantize;
-        send_live(LIVE_QUANTIZE, mirror.quantize, 0, 0.0f, 0);
-        app_say("QUANTIZE", mirror.quantize ? "1/16" : "OFF");
+        /* free: QUANTIZE is in OPTION CONTROL now (a setting, not a live gesture) */
     } else if (w == 7) {
         mirror.clock_in = (uint8_t)!mirror.clock_in;
         send_live(LIVE_EXTERNAL_CLOCK, mirror.clock_in, 0, 0.0f, 0);
@@ -930,6 +938,24 @@ static void preset_turn(int32_t step, int family);
 
 static void load_user_sound(int u);
 
+/* REC held + a note played (any key): a PUNCH, the track's old loop quiet and replaced as the playhead passes, until
+ * REC is let go (a target that plays its keys itself calls this before the note, with the buttons held) */
+static void punch_from_key(uint32_t buttons)
+{
+    if (!button_held(buttons, B_REC) || ui.on_a || ui.punch || !live.clock.running || live.recording) {
+        return;
+    }
+    ui.rec_used = 1;                            /* (no record toggle when REC is let go) */
+    send_live(LIVE_QUIET, 1, 0, 0.0f, 0);
+    send_live(LIVE_PUNCH, 1, 0, 0.0f, 0);
+    ui.punch = 1;
+    char t[24] = "LET GO ";
+    text_cat(t, BTN_NAME[B_REC]);
+    text_cat(t, ": STOP");
+    app_say("PUNCH", t);
+    ui.msg_style = MSG_ARMED;
+}
+
 static void key_pressed(uint32_t k, uint32_t buttons)
 {
     ui.msg_until = 0;                           /* another key: the title shown goes at once (a new one may follow) */
@@ -959,11 +985,6 @@ static void key_pressed(uint32_t k, uint32_t buttons)
         return;
     }
 
-    if (button_held(held, B_REC) && w == 0 && !ui.on_a) {   /* REC + the leftmost white key: RESET the track */
-        ui.rec_used = 1;
-        arm_key(k, 0, KEY_ARMED_REC);
-        return;
-    }
     if (button_held(buttons, B_ARP)) {
         ui.arp_used = 1;                        /* a gesture, not a tap: A's arpeggio stays */
         if (w >= 0) {
@@ -1030,15 +1051,7 @@ static void key_pressed(uint32_t k, uint32_t buttons)
     int32_t note = app_play_note(key_note);
     uint32_t velocity = app_play_vel(key_note, touch_vel(k));
     uint8_t target = ui.on_a ? T_LIVE : mirror.track;       /* A: its own voice, live, not recorded */
-    if (button_held(buttons, B_EDIT) && !ui.on_a && !ui.punch && live.clock.running && !live.recording) {
-        send_live(LIVE_PUNCH, 1, 0, 0.0f, 0);   /* EDIT held + a note: record over, until EDIT is let go */
-        ui.punch = 1;
-        char t[24] = "LET GO ";
-        text_cat(t, BTN_NAME[B_EDIT]);
-        text_cat(t, ": STOP");
-        app_say("PUNCH", t);
-        ui.msg_style = MSG_ARMED;
-    }
+    punch_from_key(buttons);
     ui.key_role[k] = KEY_NOTE;
     ui.key_note[k] = (uint8_t)note;
     ui.key_track[k] = target;
@@ -1227,9 +1240,10 @@ static void button_pressed(uint32_t b, uint32_t buttons)
     case B_REC:                                 /* on release: record on / off, unless REC + key 1 (RESET) */
         ui.rec_used = 0;
         break;
-    case B_EDIT:                                /* a take running: it ends here; else on release: a take armed, or the
-                                                 * end of a punch */
-        ui.punch = 0;
+    case B_EDIT:                                /* its time kept (the loop's bar line: the nearest); a take running: it
+                                                 * ends here; else tapped (on release): a take, held: GRAB */
+        ui.edit_down_ms = plat_ms();
+        send_live(LIVE_LOOP_MARK, 0, 0, 0.0f, 0);
         ui.edit_used = ui.cap_armed;
         take_end();
         break;
@@ -1373,41 +1387,73 @@ static int swap_a(int t)
     return 1;
 }
 
-/* a note played on the line the take was armed on (EDIT tapped): the take starts here, the line paints green */
-static void cap_note(uint8_t track)
-{
-    if (ui.cap_armed && !ui.cap_on && track < TRACKS && track == ui.cap_track && track == mirror.track && !ui.on_a
-        && live.clock.running && !live.recording && !ui.punch) {
-        ui.cap_on = 1;
-    }
-}
-
-/* the loop take (EDIT tapped, notes played) ends: EDIT pressed again, or a menu button. Notes taken: the loop, from
- * the first note to now ("LOOP CAPTURED"); none: the take is given up */
+/* the loop take (EDIT tapped) ends: EDIT again, a menu button or another line. It ends on the bar line nearest (still
+ * to come: when the clock gets there); what it made is said then (loop_result) */
 static void take_end(void)
 {
     if (!ui.cap_armed) {
         return;
     }
-    if (ui.cap_on) {
-        send_live(LIVE_CAPTURE, 1, 0, 0.0f, 0);
-        char t[4] = "T1";                       /* "LOOP CAPTURED T1" in green */
-        t[1] = (char)('1' + ui.cap_track);
-        app_say("LOOP CAPTURED", t);
-        ui.msg_style = MSG_TAKEN;
-        ui.msg_until = plat_ms() + 1200u;
-    } else {
-        app_say(BTN_NAME[B_EDIT], "NO NOTE");
-        ui.msg_style = MSG_NOT_TAKEN;
-        ui.msg_until = plat_ms() + 700u;
-    }
+    send_live(LIVE_LOOP_MARK, 0, 0, 0.0f, 0);
+    send_live(LIVE_CAPTURE, 1, 0, 0.0f, 0);
     ui.cap_armed = 0;
-    ui.cap_on = 0;
+    ui.cap_wait = 1;
 }
 
-/* REC let go: record on / off (a take is made while the loops play: PLAY first), unless it served RESET */
+/* EDIT held (0.4 s), no take running: GRAB, the phrase just played becomes the loop (to the bar line nearest the
+ * press) */
+static void grab(void)
+{
+    ui.edit_used = 1;
+    if (ui.on_a || live.recording || ui.punch) {
+        say_not_now("GRAB");                    /* on a track, not while recording */
+        return;
+    }
+    ui.cap_track = mirror.track;
+    ui.cap_seq = live.el_seq;
+    send_live(LIVE_CAPTURE, 2, 0, 0.0f, 0);
+    ui.cap_wait = live.clock.running;           /* (stopped: the last phrase, the transport starts with it) */
+    app_say("GRAB", live.clock.running ? "TO THE BAR" : "");
+    ui.msg_style = MSG_ARMED;
+    ui.msg_until = plat_ms() + 1500u;
+}
+
+/* a take ended (EDIT, GRAB, or 12 bars by itself): said once, "LOOP CAPTURED T1 5 BARS" or "NO NOTE" */
+static void loop_result(void)
+{
+    if ((!ui.cap_armed && !ui.cap_wait) || live.el_seq == ui.cap_seq || live.el_armed) {
+        return;
+    }
+    ui.cap_armed = 0;
+    ui.cap_wait = 0;
+    ui.cap_seq = live.el_seq;
+    if (live.el_done == 1u) {
+        char m[16] = "T1 ";
+        m[1] = (char)('1' + live.el_track);
+        int_text((int32_t)(live.track[live.el_track].pat.length / OLS_TICKS_PER_BAR), m + 3);
+        text_cat(m, " BARS");
+        app_say("LOOP CAPTURED", m);
+        ui.msg_style = MSG_TAKEN;
+        ui.msg_until = plat_ms() + 1500u;
+    } else {
+        app_say("LOOP", "NO NOTE");
+        ui.msg_style = MSG_NOT_TAKEN;
+        ui.msg_until = plat_ms() + 800u;
+    }
+}
+
+/* REC let go: the end of a punch, else record on / off (a take is made while the loops play: PLAY first) */
 static void rec_released(void)
 {
+    if (ui.punch) {
+        ui.punch = 0;
+        ui.rec_used = 0;
+        send_live(LIVE_PUNCH, 0, 0, 0.0f, 0);   /* (the old loop back: what was not replaced plays again) */
+        app_say("PUNCH", "DONE");
+        ui.msg_style = MSG_TAKEN;
+        ui.msg_until = plat_ms() + 500u;
+        return;
+    }
     if (ui.rec_used) {
         return;
     }
@@ -1418,18 +1464,9 @@ static void rec_released(void)
     send_live(LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
 }
 
-/* EDIT let go: the end of a punch, else CAPTURE */
+/* EDIT let go: a LOOP REC armed (the track's old loop quiet until it ends) */
 static void edit_released(void)
 {
-    if (ui.punch) {
-        ui.punch = 0;
-        ui.edit_used = 0;
-        send_live(LIVE_PUNCH, 0, 0, 0.0f, 0);
-        app_say("PUNCH", "DONE");
-        ui.msg_style = MSG_TAKEN;
-        ui.msg_until = plat_ms() + 500u;
-        return;
-    }
     if (ui.edit_used) {                         /* (this press ended a take) */
         ui.edit_used = 0;
         return;
@@ -1438,9 +1475,15 @@ static void edit_released(void)
         say_not_now("LOOP REC");                /* a loop is made while playing (PLAY first), on a track */
         return;
     }
-    send_live(LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0); /* tapped: a take waits for its first note, until EDIT again */
+    if (!live.recording && !ui.punch) {
+        send_live(LIVE_QUIET, 1, 0, 0.0f, 0);   /* the track is taken again: its old loop goes quiet, only the keys
+                                                 * sound (until the take ends) */
+    }
+    ui.cap_seq = live.el_seq;
+    send_live(LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0); /* tapped: the take starts on the bar line nearest the press, until
+                                                 * EDIT again */
     ui.cap_armed = 1;
-    ui.cap_on = 0;
+    ui.cap_wait = 0;
     ui.cap_track = mirror.track;
     char t[24] = "PLAY: ";
     text_cat(t, BTN_NAME[B_EDIT]);
@@ -1493,6 +1536,11 @@ static void validate_released(void)
 
 static void scan_buttons(uint32_t buttons)
 {
+    if (button_held(buttons, B_EDIT) && button_held(ui.buttons, B_EDIT) && !ui.edit_used
+        && plat_ms() - ui.edit_down_ms >= 400u) {
+        grab();                                 /* EDIT held: GRAB (the press's time kept: its bar line) */
+    }
+    loop_result();
     for (uint32_t b = 0; b < NB; b++) {
         uint32_t bit = 1u << b;
         if ((buttons & bit) && !(ui.buttons & bit)) {
@@ -1539,6 +1587,9 @@ static int32_t detents(int role)
 /* the line selected: a track, or A (TRACKS) */
 static void select_line(int32_t to)
 {
+    if (ui.cap_armed && (to == TRACKS || to != (int32_t)mirror.track)) {
+        take_end();                             /* another line: the loop take ends on its own track (ENV undoes it) */
+    }
     ui.pend_sound = -1;                         /* a sound waiting for SEL is given up */
     ui.turned_at = 0;
     ui.redraw = 1;
@@ -1970,10 +2021,7 @@ static void setup_knob(uint32_t k, int32_t turn)
         }
         break;
     }
-    case 2:
-        mirror.quantize = step > 0;
-        send_live(LIVE_QUANTIZE, mirror.quantize, 0, 0.0f, 0);
-        app_say("QUANTIZE", mirror.quantize ? "1/16" : "OFF");
+    case 2:                                     /* free: QUANTIZE is in OPTION CONTROL now */
         break;
     default: {                                  /* loop length of the selected track, in bars (A has no loop) */
         if (ui.on_a) {
@@ -2100,9 +2148,6 @@ static uint32_t keys_armable(uint32_t buttons)
     if (button_held(buttons, B_GLO)) {
         return white_mask(0, 16);
     }
-    if (button_held(buttons, B_REC)) {
-        return ui.on_a ? 0u : white_mask(0, 1);
-    }
     if (button_held(buttons, B_SAVE)) {         /* (the LOAD keys show what they hold instead: violet or grey) */
         return white_mask(OLS_USER_SOUNDS, 2 * OLS_USER_SOUNDS) | (1u << KEY_SAVE_ALL);
     }
@@ -2125,7 +2170,7 @@ static uint32_t keys_armable(uint32_t buttons)
 }
 
 /* the buttons that hold a layer on the keys */
-#define LAYER_BUTTONS_ALL ((1u << B_ARP) | (1u << B_GLO) | (1u << BTN_PERFORM) | (1u << BTN_TRACKS) | (1u << B_SAVE) | (1u << B_REC) \
+#define LAYER_BUTTONS_ALL ((1u << B_ARP) | (1u << B_GLO) | (1u << BTN_PERFORM) | (1u << BTN_TRACKS) | (1u << B_SAVE) \
                            | (1u << B_HOME) | (1u << BTN_PAGES))
 
 /* the keys' lights: lit, dim (it does something now), and which of them blink (*blink, may be 0) */
@@ -2168,9 +2213,6 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         }
         if (!ui.on_a) {
             *lit |= 1u << KEY_SEL_LEDIT;        /* LOOP EDIT: acts at once (violet) */
-        }
-        if (live.quantize) {
-            *lit |= 1u << WHITE_KEY[6];
         }
         if (live.clock.external) {
             *lit |= 1u << WHITE_KEY[7];

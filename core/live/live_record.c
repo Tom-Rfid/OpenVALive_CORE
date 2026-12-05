@@ -3,8 +3,13 @@
  * live_record.c : recording into a track, and Capture.
  *
  * Recording (REC while playing): a note enters the pattern when its key is
- * released, with its real length. A take (REC on .. off) is one undo step. Timing is kept as played (96 PPQN), or
- * rounded to the 16th when quantize is on.
+ * released, with its real length. A take (REC on .. off) is one undo step. Timing is kept as played (96 PPQN) while
+ * the take runs; when it ends, QUANT recalls the take's notes to the grid (take_quantize): the first note on the
+ * 16th and the whole take shifted as much (the gaps between notes as played), then each note a share of the way
+ * (the force) to its grid line, so the loop sits in time and still sounds played. A note far from the grid (a third
+ * of a step or more: a triplet, a push) is left where it is. AUTO finds rolls (three hits or more, each less than
+ * 3/4 of a 16th after the last) and draws them to the 32nd or the 16th triplet, whichever their pace is nearer;
+ * a flam (two hits within 5 ticks) moves as one.
  *
  * Capture: every note played is kept in a ring of the last 128 notes,
  * recording or not, transport running or not. CAPTURE turns the last phrase
@@ -63,10 +68,251 @@ static void capture_note_off(ols_live_t *L, int track, uint8_t note)
 
 /* ---------------------------------------------------------------- recording */
 
-static uint32_t quantized(const ols_pattern_t *p, uint32_t pos)
+#define FLAM_TICKS 5u                           /* hits this close are one (a flam): ~26 ms at 120 BPM */
+#define ROLL_GAP (OLS_TICKS_PER_STEP * 3u / 4u)   /* hits closer than this, three or more: a roll */
+#define ROLL_MIN 3u
+
+static uint32_t nearest(uint32_t pos, uint32_t grid)
 {
-    uint32_t step = (pos + OLS_TICKS_PER_STEP / 2u) / OLS_TICKS_PER_STEP;
-    return (step * OLS_TICKS_PER_STEP) % p->length;
+    return (pos + grid / 2u) / grid * grid;
+}
+
+/* the marked notes of a track to the grid (see the top); the first note was at `first` (0xFFFF: unknown) */
+static void take_quantize(ols_live_t *L, ols_track_t *tr, uint32_t first)
+{
+    ols_pattern_t *p = &tr->pat, *s = &L->scratch;
+    s->length = p->length;
+    s->count = 0;
+    uint16_t kept = 0;
+    for (uint16_t i = 0; i < p->count; i++) {   /* the take's notes out, in order */
+        ols_note_t n = p->n[i];
+        if (n.chance & TAKE_MARK) {
+            n.chance &= (uint8_t)~TAKE_MARK;
+            s->n[s->count++] = n;
+        } else {
+            p->n[kept++] = n;
+        }
+    }
+    p->count = kept;
+    if (s->count == 0u) {
+        return;
+    }
+    if (L->quantize != OLS_QUANT_OFF) {
+        int32_t len = (int32_t)p->length;
+        if (first < p->length) {                /* the first note on the 16th, all the take with it */
+            int32_t shift = (int32_t)nearest(first, OLS_TICKS_PER_STEP) - (int32_t)first;
+            for (uint16_t i = 0; i < s->count; i++) {
+                s->n[i].tick = (uint16_t)(((int32_t)s->n[i].tick + shift + len) % len);
+            }
+            pattern_sort(s);
+        }
+        /* the hits (a flam is one: lead[] its first note) and each hit's grid */
+        uint8_t lead[OLS_PATTERN_NOTES], grid[OLS_PATTERN_NOTES];
+        for (uint16_t i = 0; i < s->count; i++) {
+            lead[i] = (uint8_t)((i > 0u && (uint32_t)(s->n[i].tick - s->n[lead[i - 1]].tick) <= FLAM_TICKS) ? lead[i - 1] : i);
+            grid[i] = OLS_TICKS_PER_STEP;
+        }
+        if (L->quantize == OLS_QUANT_AUTO) {   /* rolls: runs of hits, each close after the last */
+            uint16_t i = 0;
+            while (i < s->count) {
+                uint16_t j = i, hits = 1;
+                uint32_t last = s->n[i].tick;
+                for (uint16_t k = (uint16_t)(i + 1u); k < s->count; k++) {
+                    if (lead[k] != k) {
+                        j = k;                          /* (a flam's second note: same hit) */
+                        continue;
+                    }
+                    if ((uint32_t)s->n[k].tick - last >= ROLL_GAP) {
+                        break;
+                    }
+                    last = s->n[k].tick;
+                    hits++;
+                    j = k;
+                }
+                if (hits >= ROLL_MIN) {
+                    uint32_t pace = (last - s->n[i].tick) / (hits - 1u);
+                    uint8_t g = pace * 2u < 12u + 16u ? 12u : 16u;   /* the 32nd or the 16th triplet */
+                    for (uint16_t k = i; k <= j; k++) {
+                        grid[k] = g;
+                    }
+                }
+                i = (uint16_t)(j + 1u);
+            }
+        }
+        int32_t force = L->quant_force;
+        int32_t move = 0;
+        for (uint16_t i = 0; i < s->count; i++) {
+            if (lead[i] == i) {                 /* a hit: a share of the way to its grid line, unless far from it */
+                int32_t pos = s->n[i].tick, g = grid[i];
+                int32_t d = (int32_t)nearest((uint32_t)pos, (uint32_t)g) - pos;
+                int32_t far = (d < 0 ? -d : d) * 3 >= g;
+                move = far ? 0 : (d * force + (d < 0 ? -50 : 50)) / 100;
+            }
+            s->n[i].tick = (uint16_t)(((int32_t)s->n[i].tick + move + len) % len);
+        }
+    }
+    for (uint16_t i = 0; i < s->count; i++) {   /* back in, in order (a note on another of its own: one) */
+        const ols_note_t *n = &s->n[i];
+        int at = pattern_add(p, n->tick, n->len, n->note, n->vel);
+        if (at >= 0) {
+            p->n[at].chance = n->chance;
+            p->n[at].ratchet = n->ratchet;
+        }
+    }
+}
+
+/* ---------------------------------------------------------------- the LOOP REC take, and GRAB
+ *
+ * EDIT tapped: the take starts on the bar line nearest the press (half a bar either side: a press late in a bar starts
+ * it on the next "1", a press early in a bar keeps what was played since its "1"). EDIT again: it ends on the bar line
+ * nearest that press; one still to come, the take runs to it (the bar being played is finished). 1..12 whole bars;
+ * at 12 it ends by itself. A note an 8th or less before the start is on the "1" (a pickup). The notes past the end
+ * (a late press) are the loop's next round: they stay, from its start. GRAB (EDIT held) is a take made after the
+ * fact: the phrase just played (back to a silence of a bar), from the bar line at its first note to the bar line
+ * nearest the press. The loop keeps its place in the bars (a note's tick in the loop = its clock tick). */
+
+#define LT_PICKUP (OLS_PPQN / 2u)               /* a note this much before the "1": on the "1" */
+
+static uint32_t bar_nearest(uint32_t t)
+{
+    return (t + OLS_TICKS_PER_BAR / 2u) / OLS_TICKS_PER_BAR * OLS_TICKS_PER_BAR;
+}
+
+static uint32_t el_reference(const ols_live_t *L, int track)
+{
+    const ols_track_t *tr = &L->track[track];
+    uint32_t r = tr->pat.count ? tr->pat.length : 0u;
+    if (r == 0u) {                              /* an empty track: the longest loop that plays, as a reference */
+        for (int t = 0; t < L->track_count; t++) {
+            if (L->track[t].pat.count && L->track[t].pat.length > r) {
+                r = L->track[t].pat.length;
+            }
+        }
+    }
+    r = r / OLS_TICKS_PER_BAR * OLS_TICKS_PER_BAR;
+    return r ? (r > OLS_MAX_TICKS ? OLS_MAX_TICKS : r) : 4u * OLS_TICKS_PER_BAR;
+}
+
+/* the take's notes in the ring, oldest first: index by age, 0 at the end */
+static int el_note(ols_live_t *L, uint32_t *age, ols_capture_note_t **out)
+{
+    while (*age > 0u) {
+        ols_capture_note_t *c = capture_at(L, --*age);
+        if (c->track == L->el_track && c->on_grid && c->t + LT_PICKUP >= L->el_t0) {
+            *out = c;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the take into its track (one undo step), len ticks long: 0 = no note, nothing done */
+static int el_commit(ols_live_t *L, uint32_t len)
+{
+    uint32_t age = L->cap_count;
+    ols_capture_note_t *c;
+    if (!el_note(L, &age, &c)) {
+        return 0;
+    }
+    int track = L->el_track;
+    ols_track_t *tr = &L->track[track];
+    ols_live_undo_push(L, track);
+    uint32_t now = capture_now(L), first = 0xFFFFFFFFu;
+    live_sequencer_notes_off(L, tr);
+    pattern_clear(&tr->pat, len);
+    age = L->cap_count;
+    while (el_note(L, &age, &c)) {
+        uint32_t t = c->t < L->el_t0 ? L->el_t0 : c->t;   /* (a pickup: on the "1") */
+        uint32_t d = c->len ? c->len : (now > c->t ? now - c->t : OLS_TICKS_PER_STEP);
+        d = d > len ? len : (d < 1u ? 1u : d);
+        int at = pattern_add(&tr->pat, t % len, d, c->note, c->vel);
+        if (at >= 0) {
+            tr->pat.n[at].chance |= TAKE_MARK;
+        }
+        first = first == 0xFFFFFFFFu ? t : first;
+    }
+    take_quantize(L, tr, first % len);          /* the take to the grid (QUANT) */
+    if (tr->mute) {
+        ols_live_mute(L, track, 0);             /* taken on a muted track: the new loop is heard */
+    }
+    for (int t = 0; t < L->track_count; t++) {
+        if (t != track && L->track[t].pat.count == 0u) {
+            pattern_set_length(&L->track[t].pat, len);   /* an empty track takes the loop's length (the first loop
+                                                          * sets them all); a track with notes keeps its own */
+        }
+    }
+    L->changes++;
+    return 1;
+}
+
+static void el_finish(ols_live_t *L, int made)
+{
+    if (L->quiet == L->el_track + 1u) {
+        L->quiet = 0;                           /* the track plays (its new loop, or its old one) */
+    }
+    L->el_armed = 0;
+    L->el_end = 0;
+    L->el_done = made ? 1u : 2u;
+    L->el_seq++;
+    if (made) {
+        L->cap_count = 0;                       /* the notes are used: the next GRAB starts afresh */
+    }
+}
+
+/* the take ends on bar line e: now if it is past, else when the clock gets there */
+static int el_end_at(ols_live_t *L, uint32_t e)
+{
+    e = e < L->el_t0 + OLS_TICKS_PER_BAR ? L->el_t0 + OLS_TICKS_PER_BAR : e;
+    e = e > L->el_t0 + OLS_MAX_TICKS ? L->el_t0 + OLS_MAX_TICKS : e;
+    L->el_len = e - L->el_t0;
+    if (e > L->clock.tick) {
+        L->el_end = e;
+        return 1;
+    }
+    int made = el_commit(L, e - L->el_t0);
+    el_finish(L, made);
+    return made;
+}
+
+void live_elastic_cancel(ols_live_t *L)
+{
+    L->el_armed = 0;
+    L->el_end = 0;
+}
+
+void live_elastic_tick(ols_live_t *L, uint32_t now)
+{
+    if (L->el_end) {
+        if (now >= L->el_end) {
+            el_end_at(L, L->el_end);
+        }
+        return;
+    }
+    if (now >= L->el_t0 + OLS_MAX_TICKS) {
+        el_end_at(L, L->el_t0 + OLS_MAX_TICKS);  /* the longest loop: it ends by itself */
+        return;
+    }
+    uint32_t bars = now > L->el_t0 ? (now - L->el_t0) / OLS_TICKS_PER_BAR + 1u : 1u;
+    L->el_len = bars * OLS_TICKS_PER_BAR;       /* the bar being played counts */
+}
+
+void live_take_begin(ols_live_t *L)
+{
+    L->take_on = 1;
+    L->take_first = 0xFFFFu;
+}
+
+/* the take ends: its notes to the grid, on every track (the take's track, or another one selected while it ran) */
+void live_take_end(ols_live_t *L)
+{
+    if (!L->take_on) {
+        return;
+    }
+    for (int t = 0; t < L->track_count; t++) {
+        take_quantize(L, &L->track[t], L->take_first);
+    }
+    L->take_on = 0;
+    L->changes++;
 }
 
 void live_record_note_on(ols_live_t *L, int track, uint8_t note, uint8_t vel)
@@ -83,6 +329,10 @@ void live_record_note_on(ols_live_t *L, int track, uint8_t note, uint8_t vel)
     h->vel = vel;
     h->start = L->clock.tick;
     h->pos = (uint16_t)live_track_pos(L, tr, L->clock.tick);
+    if (L->take_on == 1u) {
+        L->take_first = h->pos;                 /* the take's first note: QUANT sets it on the 16th */
+        L->take_on = 2;
+    }
 }
 
 void live_record_note_off(ols_live_t *L, int track, uint8_t note)
@@ -99,15 +349,9 @@ void live_record_note_off(ols_live_t *L, int track, uint8_t note)
         tr->held_count--;
 
         uint32_t len = L->clock.tick > h.start ? L->clock.tick - h.start : 1u;
-        uint32_t pos = L->quantize ? quantized(&tr->pat, h.pos) : h.pos;
-
-        pattern_add(&tr->pat, pos, len, note, h.vel);
-
-        /* quantized ahead of the playhead: it would sound again right now */
-        uint32_t here = live_track_pos(L, tr, L->clock.tick);
-        if (pos > h.pos && pos > here) {
-            tr->suppress_note = note;
-            tr->suppress_tick = (uint16_t)pos;
+        int at = pattern_add(&tr->pat, h.pos, len, note, h.vel);
+        if (at >= 0 && L->take_on) {
+            tr->pat.n[at].chance |= TAKE_MARK;  /* to the grid when the take ends */
         }
         L->changes++;
         return;
@@ -179,8 +423,12 @@ static int capture_notes(ols_live_t *L, int take)
             continue;
         }
         uint32_t len = c->len ? c->len : OLS_TICKS_PER_STEP;
-        pattern_add(&tr->pat, (c->t - origin) % length, len, c->note, c->vel);
+        int at = pattern_add(&tr->pat, (c->t - origin) % length, len, c->note, c->vel);
+        if (at >= 0) {
+            tr->pat.n[at].chance |= TAKE_MARK;
+        }
     }
+    take_quantize(L, tr, (oldest_t - origin) % length);   /* the phrase is a take: to the grid (QUANT) */
 
     if (!grid && !L->clock.external) {
         /* carry on in time: the transport starts where the phrase is now */
@@ -204,10 +452,63 @@ OLS_COLD int ols_live_capture(ols_live_t *L)
 
 OLS_COLD void ols_live_capture_arm(ols_live_t *L)
 {
-    L->cap_count = 0;
+    L->el_track = L->current;
+    L->el_t0 = bar_nearest(L->el_mark);
+    L->el_ref = el_reference(L, L->current);
+    L->el_end = 0;
+    L->el_len = OLS_TICKS_PER_BAR;
+    L->el_armed = L->clock.running;
 }
 
 OLS_COLD int ols_live_capture_take(ols_live_t *L)
 {
-    return capture_notes(L, 1);
+    if (!L->el_armed) {
+        L->quiet = 0;
+        return capture_notes(L, 1);
+    }
+    if (L->el_end) {
+        return 1;                               /* (its end already set) */
+    }
+    return el_end_at(L, bar_nearest(L->el_mark));
+}
+
+OLS_COLD int ols_live_grab(ols_live_t *L)
+{
+    if (!L->clock.running) {
+        return ols_live_capture(L);             /* (stopped: the last phrase, the transport starting with it) */
+    }
+    if (L->el_armed) {
+        return ols_live_capture_take(L);
+    }
+    int track = L->current;
+    uint32_t e = bar_nearest(L->el_mark), oldest = 0, newer = 0;
+    int found = 0;
+    for (uint32_t age = 0; age < L->cap_count; age++) {    /* the phrase: back to a silence of a bar */
+        const ols_capture_note_t *c = capture_at(L, age);
+        if (c->track != track || !c->on_grid) {
+            continue;
+        }
+        uint32_t c_end = c->t + (c->len ? c->len : OLS_TICKS_PER_STEP);
+        if (found && (c_end + OLS_TICKS_PER_BAR <= newer || e > c->t + OLS_MAX_TICKS + LT_PICKUP)) {
+            break;
+        }
+        oldest = c->t;
+        newer = c->t;
+        found = 1;
+    }
+    if (!found) {
+        L->el_done = 2;
+        L->el_seq++;
+        return 0;
+    }
+    uint32_t t0 = (oldest + LT_PICKUP) / OLS_TICKS_PER_BAR * OLS_TICKS_PER_BAR;
+    if (e > t0 + OLS_MAX_TICKS) {
+        t0 = e - OLS_MAX_TICKS;                 /* the last 12 bars of a longer phrase */
+    }
+    L->el_track = (uint8_t)track;
+    L->el_t0 = t0;
+    L->el_ref = el_reference(L, track);
+    L->el_end = 0;
+    L->el_armed = 1;
+    return el_end_at(L, e);
 }

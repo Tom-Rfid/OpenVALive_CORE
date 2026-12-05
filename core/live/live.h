@@ -61,7 +61,9 @@ typedef enum {
     LIVE_PLAY,
     LIVE_STOP,
     LIVE_RECORD_TOGGLE,
-    LIVE_CAPTURE,              /* b = 0: the last phrase played; 1: every note since LIVE_CAPTURE_ARM, the loop to now */
+    LIVE_CAPTURE,              /* b = 0: the last phrase played; 1: the LOOP REC take ends (on the bar line nearest the
+                                * mark); 2: GRAB, the phrase just played becomes the loop (to the bar line nearest the
+                                * mark) */
     LIVE_UNDO,                 /* target = a track (its own steps) or OLS_TRACK_ALL (the newest step) */
     LIVE_REDO,                 /* target: as LIVE_UNDO */
     LIVE_CLEAR,                /* empties the track (undoable) */
@@ -78,7 +80,7 @@ typedef enum {
     LIVE_STUTTER,              /* b = 1 on / 0 off, id = on: repeat length in ticks, off: 1 = now (else at the end of
                                 * the slice playing: the music stays in time), target = a track or OLS_TRACK_ALL */
     LIVE_OVERRIDE,             /* b = 1 hold / 0 release, id = OLS_ROLE_*, v = value, target = track or OLS_TRACK_ALL */
-    LIVE_QUANTIZE,             /* b = 0 off / 1 to the 16th */
+    LIVE_QUANTIZE,             /* b = OLS_QUANT_OFF / _16 / _AUTO, id = the force 0..100 % */
     LIVE_EXTERNAL_CLOCK,       /* b = 0 internal / 1 follow MIDI clock */
     LIVE_SEND_CLOCK,           /* b = 0 / 1: MIDI clock and transport out */
     LIVE_GAIN,                 /* v = track gain 0..2, target = track */
@@ -93,9 +95,13 @@ typedef enum {
     LIVE_RESTART,              /* every track back to its start, now (internal clock; external: the clock decides) */
     LIVE_NOTE_EDIT,            /* a loop's note: target = track, b = ols_note_edit_t, id = note index, v = the value */
     LIVE_PAN,                  /* target = track, v = -1 left .. 1 right (a spring-loaded wheel: back to 0) */
-    LIVE_CAPTURE_ARM,          /* a take starts afresh: the notes played from now on, LIVE_CAPTURE b = 1 makes the loop */
+    LIVE_CAPTURE_ARM,          /* a LOOP REC take starts, on the bar line nearest the mark (LIVE_LOOP_MARK) */
     LIVE_SLICE,                /* b = 1 on / 0 off: the target track (or OLS_TRACK_ALL) opened and shut; id (on, !0):
                                 * the slice's length in ticks (24 = a 1/16; open the first half, shut the second) */
+    LIVE_QUIET,                /* b = 1: the selected track is taken again (LOOP REC armed, EDIT held): its old notes go
+                                * quiet, only the keys and the take's own notes sound; 0: they play again. A punch's end,
+                                * CAPTURE and STOP end it too */
+    LIVE_LOOP_MARK,            /* EDIT pressed: its time kept (the take's start / end, GRAB's end are the bar line nearest) */
     LIVE_CMD_COUNT
 } ols_live_cmd_t;
 
@@ -167,6 +173,14 @@ typedef struct {
     float base;                /* value to restore on release */
 } ols_override_t;
 
+/* the take's notes, recalled to the grid when it ends (REC off, the punch let go, STOP, CAPTURE): its first note on the
+ * 16th and every note shifted as much, then each note drawn quant_force % of the way to its grid; AUTO finds runs of
+ * hits faster than the 16th (a roll) and draws them to the 32nd or the 16th triplet */
+#define OLS_QUANT_OFF 0u
+#define OLS_QUANT_16 1u
+#define OLS_QUANT_AUTO 2u
+#define OLS_QUANT_FORCE 60u    /* the force by default */
+
 typedef struct {
     ols_clock_t clock;
     ols_track_t track[OLS_TRACKS];
@@ -174,8 +188,23 @@ typedef struct {
     uint8_t current;           /* selected track: keys, MIDI in, record, creative */
     uint8_t recording;
     uint8_t punch;             /* 1: the recording replaces (LIVE_PUNCH): old notes go as the playhead passes them */
-    uint8_t quantize;
+    uint8_t quantize;          /* a take's notes drawn to the grid when it ends: OLS_QUANT_OFF / _16 / _AUTO */
+    uint8_t quant_force;       /* how far, 0..100 % of the way (live_record.c take_quantize) */
+    uint8_t take_on;           /* 1: a take runs, 2: its first note is known (take_first) */
+    uint16_t take_first;       /* where the take's first note started in its loop, as played */
     uint32_t punch_start;      /* clock tick of the punch: after one loop length it only adds */
+    uint8_t quiet;             /* track + 1 being taken again (LIVE_QUIET): only its take's notes play; 0: none */
+    /* the LOOP REC take (live_record.c): it starts on the bar line nearest EDIT (LIVE_LOOP_MARK, then
+     * LIVE_CAPTURE_ARM) and ends on the bar line nearest EDIT again (LIVE_CAPTURE 1), 1..12 whole bars; GRAB
+     * (LIVE_CAPTURE 2) makes one after the fact, from the phrase just played */
+    uint8_t el_armed;          /* a take on el_track: from el_t0 (it may be a bar line still to come) */
+    uint8_t el_done;           /* how the last take ended: 1 a loop made, 2 nothing (no note); el_seq counts them */
+    uint8_t el_track;
+    uint8_t el_seq;            /* +1 each time a take ends (the app says how, once) */
+    uint32_t el_t0, el_ref;    /* its start (a bar line, clock ticks), the track's loop for the guides (ticks) */
+    uint32_t el_end;           /* 0: open; else the bar line it ends on (still to come) */
+    uint32_t el_len;           /* the loop's length if it ended now (ticks, whole bars) */
+    uint32_t el_mark;          /* clock tick of the last LIVE_LOOP_MARK (EDIT pressed) */
     float swing;               /* 0..1: 1 pushes every off-beat 16th by two thirds of a step */
     float master;              /* mix gain */
     uint32_t rng;
@@ -294,8 +323,10 @@ void ols_live_select(ols_live_t *L, int track);
 void ols_live_mute(ols_live_t *L, int track, int mute);
 
 int  ols_live_capture(ols_live_t *L);           /* 1 = a loop was made */
-void ols_live_capture_arm(ols_live_t *L);       /* forget the notes played so far: a take starts */
-int  ols_live_capture_take(ols_live_t *L);      /* every note since the arm, the loop from the first to now: 1 = made */
+void ols_live_capture_arm(ols_live_t *L);       /* a LOOP REC take starts, on the bar line nearest the mark */
+int  ols_live_capture_take(ols_live_t *L);      /* it ends on the bar line nearest the mark (now or still to come) */
+int  ols_live_grab(ols_live_t *L);              /* GRAB: the phrase just played, the loop to the bar line nearest the
+                                                 * mark: 1 = a loop is made (or will be, on that bar line) */
 void ols_live_undo_push(ols_live_t *L, int track);
 int  ols_live_undo(ols_live_t *L);                  /* the newest step, whatever its track */
 int  ols_live_redo(ols_live_t *L);

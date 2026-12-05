@@ -6,7 +6,7 @@
  *   b / n        previous / next track            v      mute the track
  *   Space        play / stop                      r      record into the track
  *   c            CAPTURE what you just played     x / X  undo / redo
- *   i            quantize on / off                !      panic (all notes off)
+ *   i            quantize off/1/16/auto           !      panic (all notes off)
  *   Up / Down    octave                           Left / Right   sound of the track (synths, drum kits)
  *   Tab          next control                     + / -  change it
  *                (macros, MORPH SWING TEMPO LEVEL ENERGY SPACE TENSION DENSITY PUMP)
@@ -305,8 +305,9 @@ int handle_key(int key)
         say("redo");
         break;
     case 'i':
-        desktop_live(LIVE_QUANTIZE, (uint8_t)!app.live.quantize, 0, 0.0f);
-        say(app.live.quantize ? "quantize off" : "quantize 1/16");
+        desktop_live(LIVE_QUANTIZE, (uint8_t)((app.live.quantize + 1u) % 3u), app.live.quant_force, 0.0f);
+        say(app.live.quantize == OLS_QUANT_OFF ? "quantize 1/16" : (app.live.quantize == OLS_QUANT_16 ? "quantize auto"
+                                                                                                    : "quantize off"));
         break;
     case '!':
         desktop_send(EV_LIVE, OLS_TRACK_ALL, LIVE_STUTTER, 0, 1, 0.0f);   /* id 1: at once */

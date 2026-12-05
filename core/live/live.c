@@ -47,6 +47,8 @@ void ols_live_init(ols_live_t *L, const ols_engine_t *engines, int count, float 
     L->duck_gain = 1.0f;
     L->duck_release = dsp_expf(-1.0f / (0.12f * sample_rate));   /* the pump comes back in ~120 ms */
     L->chain_bars = 4;
+    L->quantize = OLS_QUANT_AUTO;
+    L->quant_force = OLS_QUANT_FORCE;
     L->click_coef = dsp_expf(-1.0f / (0.012f * sample_rate));   /* a 12 ms tick */
 }
 
@@ -223,7 +225,8 @@ static void play_track_tick(ols_live_t *L, int t, uint32_t now)
                 set_skip_bit(tr, i, 1);
             }
         }
-        if (skip_bit(tr, i) || ols_live_track_silent(L, t)) {
+        if (skip_bit(tr, i) || ols_live_track_silent(L, t)
+            || (L->quiet == (uint8_t)(t + 1) && !(n->chance & TAKE_MARK))) {  /* taken again: the old notes wait */
             continue;
         }
 
@@ -337,6 +340,9 @@ static void sequencer_tick(ols_live_t *L, uint32_t now)
     }
     if (L->punch) {
         punch_erase(L, now);
+    }
+    if (L->el_armed) {
+        live_elastic_tick(L, now);        /* the LOOP REC take: its length, its end on a bar line */
     }
     for (int t = 0; t < L->track_count; t++) {
         stop_due_notes(L, t, now);        /* stops first: a note may restart on the same tick */
@@ -664,8 +670,13 @@ void ols_live_stop(ols_live_t *L)
         live_sequencer_notes_off(L, &L->track[t]);
         L->track[t].held_count = 0;
     }
+    if (L->recording) {
+        live_take_end(L);
+    }
     L->recording = 0;
     L->punch = 0;
+    L->quiet = 0;
+    live_elastic_cancel(L);
     live_stutter_end(L);
     L->rec_from = 0;
     /* what waited for a bar happens now */

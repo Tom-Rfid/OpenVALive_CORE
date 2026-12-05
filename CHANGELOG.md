@@ -1,5 +1,79 @@
 # Changelog
 
+# Next (dev)
+
+# v0.4.0 — 4 December 2026 (with OpenVALive FM-1 and SMK-37 0.2.0)
+
+## 5 December 2026 — perform loops divide again, let go at once; a muted track comes back with its loop
+
+- A loop length while a loop runs (another LOOP key, SEQ + OCT): it divides the running loop, as a DJ loop: same
+  start, the playhead going on in it. Let go: on the next 1/16 (no note cut), the music back where it is in time (a DJ "slip").
+- LOOP REC / GRAB on a muted track: the track comes back.
+
+## 4 December 2026 — the first loop sets the empty tracks
+
+- A LOOP REC take or a GRAB: every empty track takes its length (the first loop sets them all, REC on them then
+  records in that length); a track with notes keeps its own.
+
+## 4 December 2026 — LOOP REC bar line to bar line, GRAB on EDIT held
+
+- **EDIT tapped**: the take starts on the bar line nearest the press and ends on the bar line nearest EDIT again
+  (half a bar either side; late in a bar, the bar is finished first). Any length 1..12 bars. The line shows its bars
+  and the next guide, a multiple of the track's loop ("3/4 BARS" orange, "4 BARS" mint). The elastic take (crossings,
+  play-back by itself) and FREE LOOP (EDIT tapped twice) are gone.
+- **EDIT held 0.4 s: GRAB**, the phrase just played becomes the loop, from the bar line at its first note to the bar
+  line nearest the press. New command `LIVE_LOOP_MARK` (EDIT pressed), `LIVE_CAPTURE` b = 2 (GRAB); `el_seq` /
+  `el_done` say how a take ended.
+- PUNCH: the old notes on the tick where it starts go too (one could be left after a whole loop).
+
+## 4 December 2026 — PUNCH on REC held
+
+- **REC held + keys** (any key, playing): PUNCH, the old loop quiet and replaced as the playhead passes, until REC is
+  let go. REC + white key 1 (RESET) is gone: SEL's CLEAR TRACK does it.
+- EDIT (GLOBE) is LOOP REC only: held, it no longer punches ("HOLD = PUNCH" gone); the old loop goes quiet when the
+  take is armed (on release).
+
+## 3 December 2026 — FREE LOOP (EDIT tapped twice), "HOLD = PUNCH"
+
+- EDIT tapped twice within 0.4 s (no note between): FREE LOOP, measured by nothing, no crossing: from its first note
+  to EDIT, to the nearest whole bar (1 to 12: 3, 5, 7 too); it becomes the track's length, the next take's reference.
+  The line yellow, "FREE 3 BARS" on its right (`LIVE_CAPTURE_ARM` b = 2).
+- EDIT held 0.4 s without a note: "HOLD = PUNCH / PLAY TO REPLACE" in orange (a punch, not a LOOP REC); let go
+  without playing, nothing happens (it used to arm a LOOP REC).
+
+## 3 December 2026 — LOOP REC: an elastic take (4 → 8 → 12 bars)
+
+- The take keeps the track's own length (an empty track: the longest loop that plays) and grows by that length when
+  played across the point it started from: 4 → 8 → 12 bars (`OLS_MAX_BARS` is now 12). A note an 8th or less after
+  that point is the phrase's end on the "1": no more bars. Ended before it, the end folds onto the loop's start.
+- Silent at that point, the take plays itself back; a note played then reopens it (the play-back stops at once); a
+  round untouched or 12 bars end it by itself ("LOOP CAPTURED T2 8 BARS"). One undo step.
+- On the screen: the line green, orange once it grows, the bars it would have on its right ("8 BARS", "8 BARS >"
+  while it plays itself back). With no loop anywhere, LOOP REC is as before (1, 2, 4 or 8 bars at EDIT).
+
+## 3 December 2026 — LOOP REC and the punch: the track's old loop goes quiet
+
+- From EDIT pressed (LOOP REC armed, or held for a punch) until the take ends, the selected track's old notes are
+  silent (`LIVE_QUIET`): only the keys and the take's own notes sound; the other tracks play on. The punch's notes
+  play when the loop comes round. EDIT, a menu button, STOP or another line ends it.
+- Another line selected during a LOOP REC take ends the take on its own track (ENV undoes it).
+
+## 2 December 2026 — OPTION CONTROL: M-FLASHER MODE (a target with APP_UPDATE_MODE: the SMK-37)
+
+- The chip's update mode on demand, for M-Flasher: PRESET turned twice within 3 s. Nothing at power-on (SEQ + REC
+  there stopped the MIDI update). Tried on the SMK-37: M-Flasher sees it, FLASH-SMK37.bat still updates it.
+
+## 1 December 2026 — QUANTIZE AUTO and its force, in OPTION CONTROL (tried on the keyboard 2 Dec: it works)
+
+- A take's notes are recalled to the grid when it ends (REC off, the punch let go, STOP, CAPTURE): its first note on
+  the 16th and the whole take moved as much, then each note FORCE % of the way to its grid line (60 % by default);
+  a note a third of a step or more away stays (triplets, pushes), a flam moves as one. While the take runs it plays
+  as played; the take and its recall are one undo step.
+- QUANTIZE: OFF / 1/16 / AUTO (default): AUTO finds rolls (3 hits or more, each closer than 3/4 of a 16th) and draws
+  them to the 32nd or the 16th triplet. The old QUANTIZE (1/16, the whole way, at the key's release) is gone.
+- QUANTIZE and QUANT FORCE (by 10 %) are OPTION CONTROL rows, kept with the settings (a live set leaves them): SETUP's
+  K3 and SEL's 7th white key (QNT) are free. The desktop app's `i` goes OFF / 1/16 / AUTO.
+
 # v0.3.0 — 27 November 2026 (with OpenVALive FM-1 and SMK-37 0.1.0)
 
 ## 26 November 2026 — MOOD per track, FX held aligns the tracks, a sound taken in green; BLEEP +20 %, METAL -10 %

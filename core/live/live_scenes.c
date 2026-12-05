@@ -276,8 +276,10 @@ void live_stutter_end(ols_live_t *L)
     L->stutter_end = 0;
 }
 
-/* One loop at a time: a new one replaces the running one, on `track` or every track (OLS_TRACK_ALL).
- * Letting go waits for the end of the slice playing, so the music comes back in time (now = 1: at once). */
+/* One loop at a time, on `track` or every track (OLS_TRACK_ALL). A new length while one runs on the same tracks
+ * divides it again, as a DJ loop does: same start, the new length, the playhead going on where it is in it (past
+ * the new length: back to its start). Letting go: on the next 1/16 (a note is not cut in its middle, the music
+ * comes back on the grid), the music back where it is in time (as a DJ "slip"); now = 1: at once (panic). */
 void ols_live_stutter_track(ols_live_t *L, int on, uint32_t ticks, int track, int now)
 {
     uint32_t tick = L->clock.tick;
@@ -285,11 +287,11 @@ void ols_live_stutter_track(ols_live_t *L, int on, uint32_t ticks, int track, in
         if (!L->stutter) {
             return;
         }
-        if (now || !L->clock.running || L->stutter_len == 0u) {
+        uint32_t next = (tick + OLS_TICKS_PER_STEP - 1u) / OLS_TICKS_PER_STEP * OLS_TICKS_PER_STEP;
+        if (now || !L->clock.running || next <= tick) {
             live_stutter_end(L);
         } else {
-            uint32_t into = tick >= L->stutter_start ? tick - L->stutter_start : 0u;
-            L->stutter_end = L->stutter_start + (into / L->stutter_len + 1u) * L->stutter_len;
+            L->stutter_end = next;              /* (live.c lets it go there) */
         }
         return;
     }
@@ -298,6 +300,17 @@ void ols_live_stutter_track(ols_live_t *L, int on, uint32_t ticks, int track, in
     }
     int only = track == (int)OLS_TRACK_ALL ? -1 : live_track_index(L, track);
     if (track != (int)OLS_TRACK_ALL && only < 0) {
+        return;
+    }
+    int same = L->stutter && L->stutter_len && L->clock.running && tick >= L->stutter_start;
+    for (int t = 0; same && t < L->track_count; t++) {
+        same = L->track[t].stutter == (uint8_t)(only < 0 || only == t);
+    }
+    if (same) {                                 /* divided again: the same start, the playhead going on in it */
+        uint32_t into = (tick - L->stutter_start) % L->stutter_len;
+        L->stutter_start = tick - into % ticks;
+        L->stutter_len = (uint16_t)ticks;
+        L->stutter_end = 0;
         return;
     }
     live_stutter_end(L);

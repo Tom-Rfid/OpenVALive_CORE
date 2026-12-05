@@ -51,11 +51,10 @@ static uint16_t transport_colour(void)
     return live.clock.running ? RGB(60, 210, 90) : C_GRAY;
 }
 
-/* EDIT held while playing (a loop being made: CAPTURE on release, a punch with notes): the transport shows a red
- * infinity sign in place of PLAY, until EDIT is let go */
+/* a loop being made (LOOP REC armed, a punch): the transport shows a red infinity sign in place of PLAY */
 static int edit_loop_on(void)
 {
-    return live.clock.running && (button_held(ui.buttons, B_EDIT) || ui.punch || ui.cap_armed);
+    return live.clock.running && (ui.punch || ui.cap_armed);
 }
 
 static const char *transport_word(void)
@@ -94,6 +93,8 @@ static void draw_header(void)
             c1 = C_GREEN;
         } else if (ui.msg_style == MSG_PRESS) { /* "REC (arrow down) PLAY FIRST": green, a button to press */
             c0 = c1 = C_GREEN;
+        } else if (ui.msg_style == MSG_WARN) {  /* "HOLD = PUNCH": orange, mind what the gesture does */
+            c0 = c1 = C_ORANGE;
         }
         int32_t x = 8;
         if (ui.msg_inf) {                       /* PERFORM: the loops (divided) and the filters */
@@ -377,7 +378,7 @@ static const struct {
     char name[4];
 } KEY_NAME[] = {
     { NAMES_SEL, 0, 0, "M1" }, { NAMES_SEL, 1, 0, "M2" }, { NAMES_SEL, 2, 0, "M3" }, { NAMES_SEL, 3, 0, "M4" },
-    { NAMES_SEL, 5, 0, "AV" }, { NAMES_SEL, 6, 0, "QNT" }, { NAMES_SEL, 7, 0, "CKI" }, { NAMES_SEL, 8, 0, "CKO" },
+    { NAMES_SEL, 5, 0, "AV" }, { NAMES_SEL, 7, 0, "CKI" }, { NAMES_SEL, 8, 0, "CKO" },
     { NAMES_SEL, 9, NAME_YELLOW, "E3" }, { NAMES_SEL, 10, NAME_YELLOW, "E4" }, { NAMES_SEL, 11, NAME_YELLOW, "E5" },
     { NAMES_SEL, 12, 0, "E6" }, { NAMES_SEL, 13, 0, "E7" }, { NAMES_SEL, 14, 0, "E8" }, { NAMES_SEL, 15, 0, "MID" },
     { NAMES_SEL, NB(0), 0, "MA" }, { NAMES_SEL, NB(2), NAME_BLUE, "LE" }, { NAMES_SEL, NB(3), NAME_RED, "CLR" },
@@ -725,11 +726,14 @@ static void draw_track(int t)
         cv_rect(0, y0, 240, TRACK_ROW_H - 1, C_VIO_BG);      /* the selected track's line, violet */
     }
     draw_clip_take(t, y0, TRACK_ROW_H - 1);
-    if (ui.cap_armed && (!live.clock.running || live.recording || ui.on_a || ui.cap_track != mirror.track)) {
-        ui.cap_on = 0;                          /* (a stop, REC, another line: the take is given up) */
-        ui.cap_armed = 0;
+    if ((ui.cap_armed || ui.cap_wait) && (!live.clock.running || live.recording || ui.on_a)) {
+        ui.cap_armed = 0;                       /* (a stop, REC: the take is given up) */
+        ui.cap_wait = 0;
     }
-    int capturing = ui.cap_on && t == ui.cap_track;
+    /* the loop take (core live_record.c), from its start (a bar line): green; its bars on the right with the next
+     * guide, a multiple of the track's loop ("3/4 BARS", orange), mint on a guide ("4 BARS": the length that fits) */
+    int capturing = (ui.cap_armed || ui.cap_wait) && live.el_armed && t == live.el_track
+                    && live.clock.tick >= live.el_t0;
     /* recording: from the first note taken (or the punch), the playhead paints the line pink where it records, so
      * the take's start is seen coming back round (when to stop); let go, it paints it back as it passes */
     uint8_t *painting = rec_painting;
@@ -797,6 +801,23 @@ static void draw_track(int t)
             w = STRIP_X + STRIP_W - x;
         }
         cv_rect(x, y, w, 3, note_colour);
+    }
+    if (capturing && live.el_ref) {
+        uint32_t bars = live.el_len / OLS_TICKS_PER_BAR, ref = live.el_ref / OLS_TICKS_PER_BAR;
+        uint32_t guide = (bars + ref - 1u) / ref * ref;
+        guide = guide > OLS_MAX_BARS ? OLS_MAX_BARS : guide;
+        char b[16] = "";
+        int_text((int32_t)bars, b);             /* the bars it would have now */
+        if (guide != bars) {
+            char g[4];
+            int_text((int32_t)guide, g);
+            text_cat(b, "/");
+            text_cat(b, g);
+        }
+        text_cat(b, " BARS");
+        int32_t bx = 172;
+        cv_rect(bx - 3, y0 + 2, 239 - bx + 3, TRACK_ROW_H - 4, RGB(0, 0, 0));   /* readable over the notes */
+        cv_text(bx, y0 + 3, &FONT_XS, b, guide == bars ? C_MINT : C_ORANGE);
     }
 
     /* playhead */
@@ -870,8 +891,8 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
             *text = XFADE_TEXT[ui.xfade & 3u];
             break;
         case 2:
-            *bar = live.quantize ? 1.0f : 0.0f;
-            *text = live.quantize ? "1/16" : "OFF";
+            *bar = 0.0f;                        /* (free: QUANT is in OPTION CONTROL) */
+            *text = "";
             break;
         default:
             *bar = (float)live.track[t].pat.length / (float)OLS_MAX_TICKS;

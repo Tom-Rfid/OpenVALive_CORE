@@ -92,6 +92,8 @@ void app_init(void)
     ui_started = 0;
     settings_load();
     apply_midi_channel();
+    live.quantize = quant_mode();                 /* (OPTION CONTROL's, kept with the settings) */
+    live.quant_force = quant_force();
     live_voice_sound(set.live_sound);             /* audio not running yet: straight in */
 #ifdef APP_CLIPS
     engine_drum_init(&pad_drum);                  /* the pads' drum kit */
@@ -108,6 +110,7 @@ static void sync_mirror(void)
     mirror.track = live.current;
     mirror.bpm = live.clock.bpm;
     mirror.quantize = live.quantize;
+    mirror.quant_force = live.quant_force;
     mirror.clock_in = live.clock.external;
     mirror.clock_out = live.send_clock;
     ui.metronome = live.metronome;
@@ -261,7 +264,12 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "help_page")) {
         *got = ui.help_shown;                     /* the help page drawn, 1 or 2 (0: none) */
     } else if (!strcmp(what, "cap")) {
-        *got = ui.cap_on;                         /* CAPTURE's green line shown */
+        *got = (ui.cap_armed || ui.cap_wait) && live.el_armed && live.clock.tick >= live.el_t0;   /* the take's
+                                                    * green line shown */
+    } else if (!strcmp(what, "cap_armed")) {
+        *got = ui.cap_armed;                      /* a LOOP REC take runs (EDIT tapped) */
+    } else if (!strcmp(what, "loop_bars")) {
+        *got = (int)(live.track[mirror.track].pat.length / OLS_TICKS_PER_BAR);   /* the track's loop, in bars */
     } else if (!strcmp(what, "preset")) {
         *got = set.preset[mirror.track];
     } else if (!strcmp(what, "octave")) {

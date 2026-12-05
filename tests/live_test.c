@@ -167,20 +167,96 @@ static void test_record_and_undo(void)
     CHECK(n->tick == 50 && n->len == 30 && n->note == 67 && n->vel == 110,
           "recorded as played: tick %u len %u", n->tick, n->len);
 
-    live.quantize = 1;
     run(10 * TICK);                            /* now at tick 90 */
     ols_live_note_on(&live, 0, 69, 100);
     run(5 * TICK);
     ols_live_note_off(&live, 0, 69);
-    CHECK(pattern_find(&live.track[0].pat, 96, 69) >= 0, "quantized to the 16th (tick 96)");
-
-    int before = probe[0].on_count;
-    run(10 * TICK);                            /* passes tick 96: must not double the held note */
-    CHECK(probe[0].on_count == before, "a note quantized ahead is not played twice in the take");
+    CHECK(pattern_find(&live.track[0].pat, 90, 69) >= 0, "kept as played while the take runs (tick 90)");
 
     ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
+    /* QUANT AUTO, 60 % by default: the first note 50 -> 48 (the 16th), the take moves by -2: 69 at 88, a third of a
+     * step from 96: left there */
+    CHECK(pattern_find(&live.track[0].pat, 48, 67) >= 0 && pattern_find(&live.track[0].pat, 88, 69) >= 0,
+          "REC off: the take's first note on the 16th, the take moved with it");
     CHECK(ols_live_undo(&live) && live.track[0].pat.count == 0, "undo removes the whole take");
     CHECK(ols_live_redo(&live) && live.track[0].pat.count == 2, "redo brings it back");
+}
+
+/* QUANT: a take recorded by hand, notes placed at given ticks (the loop's own positions), then the take's end */
+static void take_of(const uint16_t *ticks, int n, uint8_t quant, uint8_t force)
+{
+    setup_probes();
+    ols_live_command(&live, LIVE_QUANTIZE, quant, force, 0.0f, 0);
+    ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
+    uint32_t at = 0;
+    for (int i = 0; i < n; i++) {
+        run((ticks[i] - at) * TICK);
+        at = ticks[i];
+        ols_live_note_on(&live, 0, (uint8_t)(40 + i), 100);
+        run(2 * TICK);
+        at += 2;
+        ols_live_note_off(&live, 0, (uint8_t)(40 + i));
+    }
+    ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
+}
+
+static uint32_t tick_of(int i)
+{
+    int k = -1;
+    for (int j = 0; j < (int)live.track[0].pat.count; j++) {
+        k = live.track[0].pat.n[j].note == 40 + i ? j : k;
+    }
+    return k >= 0 ? live.track[0].pat.n[k].tick : 9999u;
+}
+
+static void test_quantize(void)
+{
+    /* late hand: first note 5 ticks late, the others late or early around the 16ths */
+    static const uint16_t hand[] = { 101, 127, 150, 195, 245 };
+    take_of(hand, 5, OLS_QUANT_16, 100);
+    CHECK(tick_of(0) == 96 && tick_of(1) == 120 && tick_of(2) == 144 && tick_of(3) == 192 && tick_of(4) == 240,
+          "force 100 %%: every note on its 16th (%u %u %u %u %u)", tick_of(0), tick_of(1), tick_of(2), tick_of(3), tick_of(4));
+    take_of(hand, 5, OLS_QUANT_16, 60);
+    /* shifted by -5: 96 122 145 190 240; then 60 % of -2 -1 +2 -> -1 -1 +1 */
+    CHECK(tick_of(0) == 96 && tick_of(1) == 121 && tick_of(2) == 144 && tick_of(3) == 191 && tick_of(4) == 240,
+          "force 60 %%: closer, still played (%u %u %u %u %u)", tick_of(0), tick_of(1), tick_of(2), tick_of(3), tick_of(4));
+    take_of(hand, 5, OLS_QUANT_OFF, 60);
+    CHECK(tick_of(0) == 101 && tick_of(4) == 245, "OFF: as played");
+    CHECK(ols_live_undo(&live) && live.track[0].pat.count == 0, "the take and its quantize: one undo step");
+
+    /* 8th triplets (32 ticks apart): far from the 16ths, left alone */
+    static const uint16_t trip[] = { 96, 128, 160, 192 };
+    take_of(trip, 4, OLS_QUANT_AUTO, 100);
+    CHECK(tick_of(1) == 128 && tick_of(2) == 160, "triplets far from the 16th stay (%u %u)", tick_of(1), tick_of(2));
+
+    /* AUTO: a roll in 32nds (12 ticks), a little uneven, after a beat */
+    static const uint16_t roll[] = { 0, 96, 109, 119, 133, 144 };
+    take_of(roll, 6, OLS_QUANT_AUTO, 100);
+    CHECK(tick_of(1) == 96 && tick_of(2) == 108 && tick_of(3) == 120 && tick_of(4) == 132 && tick_of(5) == 144,
+          "AUTO: a roll to the 32nd (%u %u %u %u %u)", tick_of(1), tick_of(2), tick_of(3), tick_of(4), tick_of(5));
+    take_of(roll, 6, OLS_QUANT_16, 100);
+    CHECK(tick_of(2) == 109 && tick_of(4) == 133, "1/16: the roll's in-between hits are too far, left (%u %u)",
+          tick_of(2), tick_of(4));
+
+    /* AUTO: 16th triplets (16 ticks) */
+    static const uint16_t trip16[] = { 0, 192, 209, 223, 240 };
+    take_of(trip16, 5, OLS_QUANT_AUTO, 100);
+    CHECK(tick_of(2) == 208 && tick_of(3) == 224, "AUTO: a fast run of triplets to the 16th triplet (%u %u)",
+          tick_of(2), tick_of(3));
+
+    /* a flam: the grace note moves with its hit */
+    static const uint16_t flam[] = { 0, 94, 98 };
+    take_of(flam, 3, OLS_QUANT_16, 100);
+    CHECK(tick_of(1) == 96 && tick_of(2) == 100, "a flam moves as one (%u %u)", tick_of(1), tick_of(2));
+
+    /* QUANT is the host's setting: a live set opened does not change it */
+    static uint8_t buf[65536];
+    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_OFF, 0, 0.0f, 0);
+    uint32_t size = ols_project_save(&live, buf, sizeof buf);
+    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_16, 30, 0.0f, 0);
+    CHECK(size && ols_project_load(&live, buf, size) && live.quantize == OLS_QUANT_16 && live.quant_force == 30,
+          "a live set leaves QUANT and its force as they are (%u, %u)", live.quantize, live.quant_force);
+    ols_live_command(&live, LIVE_QUANTIZE, OLS_QUANT_AUTO, OLS_QUANT_FORCE, 0.0f, 0);
 }
 
 /* bars added to a loop play it again (no silent hole) */
@@ -239,6 +315,196 @@ static void test_punch(void)
     ols_live_stop(&live);
 }
 
+/* LIVE_QUIET (EDIT pressed: LOOP REC armed, a punch): the track's old loop goes quiet, the keys and the take sound */
+static void test_quiet(void)
+{
+    setup_probes();
+    ols_live_stop(&live);
+    live.current = 0;
+    pattern_set_length(&live.track[0].pat, OLS_TICKS_PER_BAR);
+    live.track[0].pat.count = 0;
+    for (int st = 0; st < 4; st++) {
+        pattern_add(&live.track[0].pat, (uint32_t)st * 96u + 12u, 24, (uint8_t)(60 + st), 100);
+    }
+    ols_live_play(&live);
+    run(OLS_TICKS_PER_BAR * TICK);
+    CHECK(probe[0].on_count == 4, "the loop plays (%d notes)", probe[0].on_count);
+    ols_live_command(&live, LIVE_QUIET, 1, 0, 0.0f, 0);
+    probe[0].on_count = 0;
+    run(OLS_TICKS_PER_BAR * TICK);
+    CHECK(probe[0].on_count == 0, "quiet: the old loop is silent (%d notes)", probe[0].on_count);
+    ols_live_note_on(&live, 0, 72, 100);       /* the keys still sound */
+    run(12 * TICK);
+    ols_live_note_off(&live, 0, 72);
+    CHECK(probe[0].on_count == 1 && probe[0].on_note[0] == 72, "quiet: the key sounds");
+    /* a punch while quiet: the notes it records play when the loop comes round, the old ones do not */
+    ols_live_command(&live, LIVE_PUNCH, 1, 0, 0.0f, 0);
+    ols_live_note_on(&live, 0, 74, 100);
+    run(12 * TICK);
+    ols_live_note_off(&live, 0, 74);
+    probe[0].on_count = 0;
+    run(OLS_TICKS_PER_BAR * TICK);
+    int took = 0, old = 0;
+    for (int i = 0; i < probe[0].on_count && i < 64; i++) {
+        took += probe[0].on_note[i] == 74;
+        old += probe[0].on_note[i] >= 60 && probe[0].on_note[i] <= 63;
+    }
+    CHECK(took == 1 && old == 0, "quiet punch: the take plays (%d), the old notes do not (%d)", took, old);
+    ols_live_command(&live, LIVE_PUNCH, 0, 0, 0.0f, 0);
+    CHECK(live.quiet == 0, "EDIT let go: quiet ends");
+    probe[0].on_count = 0;
+    run(OLS_TICKS_PER_BAR * TICK);
+    CHECK(probe[0].on_count == 1 && probe[0].on_note[0] == 74, "...the loop the punch left plays (%d notes)",
+          probe[0].on_count);                  /* (a whole bar punched: the old notes were all replaced) */
+    ols_live_command(&live, LIVE_QUIET, 1, 0, 0.0f, 0);
+    ols_live_stop(&live);
+    CHECK(live.quiet == 0, "STOP ends quiet");
+}
+
+/* ---------------------------------------------------------------- the elastic LOOP REC take */
+
+#define BAR OLS_TICKS_PER_BAR
+static void to_tick(uint32_t t)
+{
+    if (live.clock.tick < t) {
+        run((t - live.clock.tick) * TICK);
+    }
+}
+static void hit(uint32_t t, uint8_t note)
+{
+    to_tick(t);
+    ols_live_note_on(&live, 0, note, 100);
+    to_tick(t + 12u);
+    ols_live_note_off(&live, 0, note);
+}
+/* track 0 holds a 4-bar loop (one note), the transport plays */
+static void loop_setup(void)
+{
+    setup_probes();
+    ols_live_stop(&live);
+    live.current = 0;
+    for (int t = 0; t < OLS_TRACKS; t++) {
+        live.track[t].pat.count = 0;
+    }
+    pattern_set_length(&live.track[0].pat, 4u * BAR);
+    pattern_add(&live.track[0].pat, 0, 24, 40, 100);
+    ols_live_play(&live);
+}
+static void press_at(uint32_t t, ols_live_cmd_t cmd, uint8_t b)
+{
+    to_tick(t);
+    ols_live_command(&live, LIVE_LOOP_MARK, 0, 0, 0.0f, 0);
+    ols_live_command(&live, cmd, b, 0, 0.0f, 0);
+}
+static int has_note(uint8_t note)
+{
+    for (uint16_t i = 0; i < live.track[0].pat.count; i++) {
+        if (live.track[0].pat.n[i].note == note) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void test_loop_take(void)
+{
+    /* EDIT early in bar 2: the take starts on bar 2's "1" (what was played since is in); EDIT early in bar 5: it ends
+     * on bar 5's line, now: 3 bars */
+    loop_setup();
+    hit(BAR + 10u, 60);
+    ols_live_command(&live, LIVE_QUIET, 1, 0, 0.0f, 0);
+    press_at(BAR + 100u, LIVE_CAPTURE_ARM, 0);
+    CHECK(live.el_armed && live.el_t0 == BAR, "LOOP REC: started on the nearest bar line, behind (%u)", live.el_t0);
+    for (uint32_t b = 1; b < 12; b++) {
+        hit(BAR + b * 96u, (uint8_t)(60 + b));
+    }
+    to_tick(3u * BAR + 10u);
+    CHECK(live.el_len == 3u * BAR, "...3 bars so far, the bar being played counted (%u)", live.el_len / BAR);
+    uint8_t seq = live.el_seq;
+    press_at(4u * BAR + 150u, LIVE_CAPTURE, 1);
+    CHECK(!live.el_armed && live.el_done == 1 && live.el_seq == seq + 1u && live.quiet == 0,
+          "EDIT early in bar 5: ended at once, the track plays");
+    CHECK(live.track[0].pat.length == 3u * BAR && live.track[0].pat.count == 12 && has_note(60) && !has_note(40),
+          "...3 bars, every note (%u bars, %u notes)", live.track[0].pat.length / BAR, live.track[0].pat.count);
+    CHECK(!live.track[0].mute, "...the track plays (it was not muted)");
+    CHECK(live.track[1].pat.length == 3u * BAR && live.track[3].pat.length == 3u * BAR,
+          "...the empty tracks take its length (%u bars)", live.track[1].pat.length / BAR);
+    ols_live_undo_track(&live, 0);
+    CHECK(live.track[0].pat.length == 4u * BAR && has_note(40), "one undo: the old loop back");
+
+    /* EDIT late in bar 2: it starts on bar 3 (a note an 8th before is on the "1", one before that is out); EDIT late
+     * in bar 6: the bar is finished, it ends on bar 7's line: 4 bars; a 1-bar press is still a bar */
+    loop_setup();
+    hit(2u * BAR - 150u, 59);
+    press_at(2u * BAR - 60u, LIVE_CAPTURE_ARM, 0);
+    CHECK(live.el_t0 == 2u * BAR, "LOOP REC late in a bar: starts on the next \"1\" (%u)", live.el_t0);
+    hit(2u * BAR - 20u, 61);
+    hit(3u * BAR, 62);
+    press_at(5u * BAR + 250u, LIVE_CAPTURE, 1);
+    CHECK(live.el_armed && live.el_end == 6u * BAR && live.el_len == 4u * BAR,
+          "EDIT late in bar 6: it runs to bar 7's line (%u)", live.el_end);
+    hit(5u * BAR + 300u, 63);
+    to_tick(6u * BAR + 2u);
+    CHECK(!live.el_armed && live.el_done == 1 && live.track[0].pat.length == 4u * BAR && has_note(61)
+          && has_note(62) && has_note(63) && !has_note(59), "...ended there: 4 bars, the pickup on the \"1\"");
+
+    /* taken on a muted track: the track comes back, the new loop heard */
+    loop_setup();
+    ols_live_mute(&live, 0, 1);
+    press_at(BAR, LIVE_CAPTURE_ARM, 0);
+    hit(BAR + 10u, 60);
+    press_at(2u * BAR + 20u, LIVE_CAPTURE, 1);
+    CHECK(live.el_done == 1 && !live.track[0].mute, "a loop taken on a muted track: unmuted");
+
+    /* 12 bars at most: it ends by itself */
+    loop_setup();
+    press_at(10u, LIVE_CAPTURE_ARM, 0);
+    hit(BAR, 60);
+    to_tick(12u * BAR + 2u);
+    CHECK(!live.el_armed && live.el_done == 1 && live.track[0].pat.length == 12u * BAR, "12 bars: it ends by itself");
+
+    /* nothing played: nothing done, the old loop stays */
+    loop_setup();
+    press_at(BAR, LIVE_CAPTURE_ARM, 0);
+    press_at(3u * BAR, LIVE_CAPTURE, 1);
+    CHECK(!live.el_armed && live.el_done == 2 && has_note(40), "no note: nothing done");
+
+    /* STOP gives it up */
+    loop_setup();
+    press_at(BAR, LIVE_CAPTURE_ARM, 0);
+    ols_live_stop(&live);
+    CHECK(!live.el_armed, "STOP: the take given up");
+}
+
+static void test_grab(void)
+{
+    /* an old note, two bars of silence, then a phrase in bars 5..7; EDIT held early in bar 8: bars 5..7 */
+    loop_setup();
+    live.cap_count = 0;
+    hit(BAR, 50);
+    for (uint32_t b = 0; b < 10; b++) {
+        hit(4u * BAR + 10u + b * 100u, (uint8_t)(60 + b));
+    }
+    press_at(7u * BAR + 40u, LIVE_CAPTURE, 2);
+    CHECK(!live.el_armed && live.el_done == 1 && live.track[0].pat.length == 3u * BAR && live.track[0].pat.count == 10
+          && !has_note(50) && !has_note(40), "GRAB: the phrase since the silence, to the nearest bar line (%u bars, "
+          "%u notes)", live.track[0].pat.length / BAR, live.track[0].pat.count);
+    press_at(8u * BAR, LIVE_CAPTURE, 2);
+    CHECK(live.el_done == 2 && live.track[0].pat.length == 3u * BAR, "GRAB again, nothing new played: nothing done");
+
+    /* held late in a bar: the bar is finished first */
+    loop_setup();
+    live.cap_count = 0;
+    hit(2u * BAR - 30u, 70);                    /* (a pickup into bar 3) */
+    hit(2u * BAR + 200u, 71);
+    press_at(3u * BAR + 300u, LIVE_CAPTURE, 2);
+    CHECK(live.el_armed && live.el_end == 4u * BAR, "GRAB late in bar 4: it waits for bar 5's line");
+    hit(3u * BAR + 340u, 72);
+    to_tick(4u * BAR + 2u);
+    CHECK(!live.el_armed && live.track[0].pat.length == 2u * BAR && has_note(70) && has_note(71) && has_note(72),
+          "...then 2 bars from the pickup's \"1\"");
+}
+
 static void test_capture_stopped(void)
 {
     setup_probes();
@@ -287,6 +553,7 @@ static void test_capture_take(void)
     run(24 * TICK);
     ols_live_note_off(&live, 0, 40);
     run(OLS_TICKS_PER_BAR * TICK);
+    ols_live_command(&live, LIVE_LOOP_MARK, 0, 0, 0.0f, 0);
     ols_live_command(&live, LIVE_CAPTURE_ARM, 0, 0, 0.0f, 0);
     ols_live_note_on(&live, 0, 48, 100);       /* the take: a note, two bars of silence (a phrase would end), a note */
     run(24 * TICK);
@@ -296,10 +563,12 @@ static void test_capture_take(void)
     run(24 * TICK);
     ols_live_note_off(&live, 0, 50);
     run(OLS_TICKS_PER_BAR / 2 * TICK);
+    ols_live_command(&live, LIVE_LOOP_MARK, 0, 0, 0.0f, 0);
     ols_live_command(&live, LIVE_CAPTURE, 1, 0, 0.0f, 0);
+    run(OLS_TICKS_PER_BAR / 2 * TICK);         /* (to the bar line nearest the press) */
     const ols_pattern_t *p = &live.track[0].pat;
     CHECK(p->count == 2, "a take keeps every note since the arm, across a long silence (%u)", p->count);
-    CHECK(p->length == 4 * OLS_TICKS_PER_BAR, "the loop runs to the take's end, in bars (got %u)", p->length);
+    CHECK(p->length == 3 * OLS_TICKS_PER_BAR, "the loop runs from bar line to bar line (got %u)", p->length);
     ols_live_stop(&live);
 }
 
@@ -537,12 +806,25 @@ static void test_stutter(void)
         repeated &= probe[0].on_note[i] == 64 || probe[0].on_note[i] == 65;
     }
     CHECK(probe[0].on_count > before && repeated, "stutter repeats steps 4-5 only");
-    /* let go mid-slice: the loop plays to the end of its slice, then the music is back, in time */
-    run(24 * TICK);                              /* half way into a slice */
+    /* divided again (1/16 while the 8th runs): the same start, step 4 only */
+    run(24 * TICK);                              /* (in step 5 of the slice) */
+    uint16_t from = live.track[0].stutter_from;
+    ols_live_stutter(&live, 1, 24);
+    before = probe[0].on_count;
+    run(4 * 24 * TICK);
+    repeated = 1;
+    for (int i = before; i < probe[0].on_count; i++) {
+        repeated &= probe[0].on_note[i] == 64;
+    }
+    CHECK(live.track[0].stutter_from == from && probe[0].on_count > before && repeated,
+          "a shorter loop divides the running one: same start, step 4 only");
+    /* let go mid-step: on the next 1/16, the music back where it is in time (a DJ "slip") */
+    run(12 * TICK);
     ols_live_stutter(&live, 0, 0);
-    CHECK(live.stutter && live.stutter_end > live.clock.tick, "release waits for the end of the slice");
-    run(24 * TICK + 10);
-    CHECK(!live.stutter && live.stutter_end == 0u, "...then the loop stops, on the grid of its slice");
+    CHECK(live.stutter && live.stutter_end > live.clock.tick && live.stutter_end % 24u == 0u
+          && live.stutter_end - live.clock.tick <= 24u, "release: on the next 1/16");
+    run(24 * TICK);
+    CHECK(!live.stutter && live.stutter_end == 0u, "...then the loop stops");
     run(24 * TICK);
     uint8_t last = probe[0].on_note[probe[0].on_count - 1];
     CHECK(last == 60 + (uint8_t)(live.clock.tick / 24 % 16), "release: back where the music is");
@@ -1180,11 +1462,15 @@ int main(void)
     test_sample_accurate_notes();
     test_ratchet_chance_mute_swing();
     test_record_and_undo();
+    test_quantize();
     test_capture_stopped();
     test_length_repeats();
     test_punch();
     test_capture_running();
     test_capture_take();
+    test_quiet();
+    test_loop_take();
+    test_grab();
     test_undo_depth();
     test_creative();
     test_scenes_morph_override();
