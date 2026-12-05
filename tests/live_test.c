@@ -908,10 +908,13 @@ static void test_stutter(void)
     }
     CHECK(live.track[0].stutter_from == from && probe[0].on_count > before && repeated,
           "a shorter loop divides the running one: same start, step 4 only");
-    /* let go mid-slice: at once, the music back where it is in time (a DJ "slip") */
+    /* let go mid-step: on the next 1/16, the music back where it is in time (a DJ "slip") */
     run(12 * TICK);
     ols_live_stutter(&live, 0, 0);
-    CHECK(!live.stutter && live.stutter_end == 0u, "release: the loop stops at once");
+    CHECK(live.stutter && live.stutter_end > live.clock.tick && live.stutter_end % 24u == 0u
+          && live.stutter_end - live.clock.tick <= 24u, "release: on the next 1/16");
+    run(24 * TICK);
+    CHECK(!live.stutter && live.stutter_end == 0u, "...then the loop stops");
     run(24 * TICK);
     uint8_t last = probe[0].on_note[probe[0].on_count - 1];
     CHECK(last == 60 + (uint8_t)(live.clock.tick / 24 % 16), "release: back where the music is");

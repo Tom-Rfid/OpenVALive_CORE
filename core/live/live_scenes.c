@@ -278,14 +278,20 @@ void live_stutter_end(ols_live_t *L)
 
 /* One loop at a time, on `track` or every track (OLS_TRACK_ALL). A new length while one runs on the same tracks
  * divides it again, as a DJ loop does: same start, the new length, the playhead going on where it is in it (past
- * the new length: back to its start). Letting go: at once, the music back where it is in time (as a DJ "slip"). */
+ * the new length: back to its start). Letting go: on the next 1/16 (a note is not cut in its middle, the music
+ * comes back on the grid), the music back where it is in time (as a DJ "slip"); now = 1: at once (panic). */
 void ols_live_stutter_track(ols_live_t *L, int on, uint32_t ticks, int track, int now)
 {
     uint32_t tick = L->clock.tick;
-    (void)now;
     if (!on) {
-        if (L->stutter) {
+        if (!L->stutter) {
+            return;
+        }
+        uint32_t next = (tick + OLS_TICKS_PER_STEP - 1u) / OLS_TICKS_PER_STEP * OLS_TICKS_PER_STEP;
+        if (now || !L->clock.running || next <= tick) {
             live_stutter_end(L);
+        } else {
+            L->stutter_end = next;              /* (live.c lets it go there) */
         }
         return;
     }

@@ -57,8 +57,8 @@ keeps its last value. Projects version 3 keep the four lanes and their destinati
   (`ols_live_undo_track`, `LIVE_UNDO` with a target).
 - **Loops (stutter) per track**: a loop runs on one track or on all (`ols_live_stutter_track`). A new length while
   one runs on the same tracks divides it again, as a DJ loop does: the same start, the playhead going on in it (past
-  the new length: back to its start). Let go, it stops at once and the music is back where it is in time, with the
-  bar and the MIDI clock (a DJ "slip").
+  the new length: back to its start). Let go, it stops on the next 1/16 (no note cut in its middle) and the music is
+  back where it is in time, with the bar and the MIDI clock (a DJ "slip"); `id = 1`: at once (panic).
 
 ## REC and CAPTURE
 
