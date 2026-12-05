@@ -30,6 +30,30 @@ static float drive_run(int preset, float drive, float mode, double *sum)
     return peak;
 }
 
+/* DELAY SYNC: the DELAY TIME knob picks a note length at the tempo (1/8 at 120 BPM = 0.25 s), follows the tempo, a
+ * length the buffer cannot hold falls back to the longest that fits; off: the free time again */
+static int delay_sync_test(void)
+{
+    static engine_va_t e;
+    int bad = 0;
+    engine_va_init(&e, delay_ram, 48000);
+    engine_va_delay_sync = 1;
+    engine_va_set_param(&e, VA_P_DELAY_TIME, 5.5f / (float)VA_DELAY_SYNCS);   /* "1/8" */
+    engine_va_clock(&e, 120.0f, 0.0f);
+    bad += fabsf(e.delay.time_target - 0.25f * 44100.0f) > 2.0f;
+    engine_va_clock(&e, 100.0f, 0.0f);
+    bad += fabsf(e.delay.time_target - 0.3f * 44100.0f) > 2.0f;
+    engine_va_set_param(&e, VA_P_DELAY_TIME, 1.0f);                         /* "1/2" = 1.2 s: too long, 1/4D = 0.9 */
+    bad += fabsf(e.delay.time_target - 0.9f * 44100.0f) > 2.0f;
+    engine_va_delay_sync = 0;
+    engine_va_clock(&e, 100.0f, 0.0f);
+    bad += e.delay_bpm != 0.0f;
+    if (bad) {
+        printf("delay sync: %.0f samples (bpm %.1f)\n", (double)e.delay.time_target, (double)e.delay_bpm);
+    }
+    return bad;
+}
+
 /* The DIST modes: with Drive at 0 they change nothing (old sounds identical); with Drive up, HARD and FOLD differ
  * from TUBE, and every one stays in range. */
 static int drive_modes_test(void)
@@ -91,6 +115,7 @@ int main(void)
         }
     }
     bad += drive_modes_test();
-    printf("sounds: %d synth sounds play and end, DIST TUBE / HARD / FOLD, %d failed\n", VA_PRESET_COUNT, bad);
+    bad += delay_sync_test();
+    printf("sounds: %d synth sounds play and end, DIST TUBE / HARD / FOLD, DELAY SYNC, %d failed\n", VA_PRESET_COUNT, bad);
     return bad != 0;
 }

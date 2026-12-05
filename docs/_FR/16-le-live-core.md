@@ -57,6 +57,8 @@ pistes et leurs destinations.
 - **Annuler / rétablir par piste** : l'historique de 8 pas est commun, mais chaque pas connaît sa piste. L'UNDO d'une
   piste prend son propre pas le plus récent et laisse les autres pistes tranquilles ; `OLS_TRACK_ALL` prend le pas le
   plus récent de n'importe quelle piste (`ols_live_undo_track`, `LIVE_UNDO` avec une cible).
+- **Mutes sur la mesure** : `LIVE_MUTE_TOGGLE` coupe tout de suite ; réactivée pendant la lecture, la piste revient
+  sur la mesure suivante (`unmute_bar` ; basculée à nouveau avant : elle reste coupée ; à l'arrêt : tout de suite).
 - **Boucles (stutter) par piste** : une boucle tourne sur une piste ou sur toutes (`ols_live_stutter_track`). Une
   nouvelle longueur pendant qu'une boucle tourne sur les mêmes pistes la redivise, comme une boucle DJ : même début,
   la tête de lecture continue dedans (au-delà de la nouvelle longueur : retour au début). Relâchée, elle s'arrête à la

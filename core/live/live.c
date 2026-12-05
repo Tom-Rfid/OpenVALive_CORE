@@ -336,6 +336,12 @@ static void sequencer_tick(ols_live_t *L, uint32_t now)
     metronome_tick(L, now);
     live_motion_tick(L, now);
     if (now % OLS_TICKS_PER_BAR == 0u) {
+        for (int t = 0; t < L->track_count; t++) {
+            if (L->track[t].unmute_bar) {
+                L->track[t].unmute_bar = 0;     /* a track unmuted during the bar: back on the one */
+                L->track[t].mute = 0;
+            }
+        }
         bar_start(L, now);
     }
     live_xfade_step(L, now);
@@ -689,6 +695,10 @@ void ols_live_stop(ols_live_t *L)
     for (int t = 0; t < L->track_count; t++) {
         live_sequencer_notes_off(L, &L->track[t]);
         L->track[t].held_count = 0;
+        if (L->track[t].unmute_bar) {
+            L->track[t].unmute_bar = 0;         /* (stopped: an unmute waiting for its bar is done now) */
+            L->track[t].mute = 0;
+        }
     }
     if (L->recording) {
         live_take_end(L);
@@ -731,6 +741,7 @@ void ols_live_mute(ols_live_t *L, int track, int mute)
         return;
     }
     L->track[t].mute = (uint8_t)(mute != 0);
+    L->track[t].unmute_bar = 0;
     if (mute) {
         live_sequencer_notes_off(L, &L->track[t]);
     }

@@ -721,6 +721,9 @@ static void draw_track(int t)
     int32_t y0 = t * TRACK_ROW_H;
     int selected = ui.hovering ? t == ui.hover : (!ui.on_a && t == mirror.track);   /* SEL + SELECT: the line pointed at */
     uint16_t label = tr->mute ? C_DIM : (selected ? C_VIO : C_GRAY);
+    if (tr->unmute_bar && (plat_ms() / 125u) & 1u) {
+        label = C_MINT;                         /* unmuted, waiting for the bar: its number blinks */
+    }
     uint16_t note_colour = tr->mute ? C_DIM : (!live.clock.running ? C_MINT : (selected ? C_HI : C_AMB));   /* stopped:
                                                  * the notes mint */
     uint32_t length = p->length;

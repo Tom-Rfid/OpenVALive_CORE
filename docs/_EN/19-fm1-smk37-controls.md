@@ -108,6 +108,9 @@ keeps no loop). REC held for the knobs does not toggle recording when let go. Th
 | MAX VOLUME | 20..100 % by 5, **100 %** (default) | the MASTER's ceiling: past it, turning MASTER up changes nothing (the header shows what comes out). For parents, or anyone who wants a safe level; kept with the settings (SAVE ALL, or leaving OPTION CONTROL), whatever live set is loaded. EDIT: the theme's (100 % on electro, 70 % on kids) |
 | SCALE LOCK | OFF / MAJOR / MINOR / PENTA / PENTA MIN / BLUES (from C), the theme's at start (electro OFF, kids PENTA) | a synth line's key plays the scale's note at or below it: with PENTA every key sounds right with the others. Drum lines and MIDI in are not changed. Kept with the settings. EDIT: the theme's |
 | CREATIVE FORCE | VEL / 0..100 % by 10, **50 %** | the creative gestures' strength (was ARP + K1); until power-off |
+| DELAY TIME | **SYNC** / FREE | SYNC: every synth sound's DELAY TIME knob picks a note length at the tempo (1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 1/4D, 1/2; longer than the delay can hold: the longest that fits), following the tempo; FREE: seconds, as before |
+| REVERB | **OFF**, 15 .. 100 % | the master reverb (the four tracks and A, after the slicer, before the EQ); OFF costs nothing |
+| REVERB SIZE | **ROOM** / HALL | its length and brightness |
 | MOTION K1..K4 | PITCH .. DELAY; **CUTOFF, RESO, DELAY, PW** | where each knob's motion lane acts (ARP or REC held + that knob); until power-off |
 | M-FLASHER MODE (SMK-37) | TURN | the chip's update mode, for M-Flasher (a backup, a restore, a firmware from any computer): PRESET turned once shows "TURN AGAIN", turned again within 3 s the keyboard leaves the instrument ("UPDATE MODE" on the screen) and waits for M-Flasher; switch it off and on to come back. Replaces SEQ + REC at power-on, which stopped the MIDI update |
 | T1–T4, A NEW SOUND | SAME PAGE / a page | the knob page a new sound brings |

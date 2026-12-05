@@ -71,7 +71,8 @@ typedef enum {
     LIVE_REDO,                 /* target: as LIVE_UNDO */
     LIVE_CLEAR,                /* empties the track (undoable) */
     LIVE_SELECT,               /* b = track */
-    LIVE_MUTE_TOGGLE,          /* b = track */
+    LIVE_MUTE_TOGGLE,          /* b = track: muted at once; unmuted while playing: back on the next bar (pressed again
+                                * before it: it stays out) */
     LIVE_CREATIVE,             /* b = ols_creative_op_t, v = amount, id = arg (int16) */
     LIVE_EUCLID,               /* b = hits, id = steps, uses the last note played */
     LIVE_LENGTH,               /* id = ticks */
@@ -132,6 +133,7 @@ typedef struct {
     uint8_t kind;              /* which kind of engine (the host's numbering: bank.h), saved in projects */
     ols_pattern_t pat;
     uint8_t mute;
+    uint8_t unmute_bar;                         /* unmuted while playing: it comes back on the next bar, on the one */
     float gain;
     float pan, pan_now;        /* -1 left .. 0 centre .. 1 right (LIVE_PAN), and where the mix is (ramped) */
 

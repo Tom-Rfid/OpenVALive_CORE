@@ -67,6 +67,10 @@ void engine_va_clock(void *ctx, float bpm, float beats)
     e->bpm = bpm;
     e->beats = beats;
     e->since_clock = 0;
+    if ((engine_va_delay_sync != 0) != (e->delay_bpm != 0.0f)
+        || (e->delay_bpm != 0.0f && dsp_fabsf(e->delay_bpm - bpm) > 0.05f)) {
+        va_update_delay(e);                     /* DELAY SYNC turned on / off, or the tempo moved: the delay follows */
+    }
 }
 
 void engine_va_motion(void *ctx, float value01)

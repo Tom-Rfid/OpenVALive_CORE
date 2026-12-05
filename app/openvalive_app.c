@@ -315,6 +315,8 @@ int app_expect(const char *what, int *got)
         *got = ui.pend_sound;                   /* a sound waiting for SEL, -1 none */
     } else if (!strcmp(what, "motion_on")) {
         *got = live.track[mirror.track].motion_on;   /* the selected track's motion lane plays */
+    } else if (!strcmp(what, "reverb")) {
+        *got = (int)((uint32_t)set.clock >> REVERB_SHIFT);   /* REVERB (OPTION CONTROL): 0 off .. 7 */
     } else if (!strcmp(what, "motion_k1")) {
         *got = motion_dst_of(0);                /* MOTION K1 (OPTION CONTROL): K1's lane destination (VA_DST_*) */
     } else if (!strcmp(what, "motion_dst")) {

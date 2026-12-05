@@ -94,6 +94,7 @@ static void settings_defaults(void)
 static void apply_clock_settings(void)
 {
     clock_set_external(&live.clock, (set.clock & CLOCK_IN_BIT) != 0u);
+    engine_va_delay_sync = !(set.clock & DELAY_FREE_BIT);   /* DELAY TIME: SYNC unless FREE */
     live.send_clock = (uint8_t)((set.clock & CLOCK_OUT_BIT) != 0u);
 }
 
@@ -125,8 +126,8 @@ static int new_valid(void)
     if (set.scale >= SCALES) {
         set.scale = SCALE_OFF;                  /* (padding before: not a reason to drop the settings) */
     }
-    if (set.clock > (CLOCK_IN_BIT | CLOCK_OUT_BIT)) {
-        set.clock = 0;                          /* (padding before: not a reason to drop the settings) */
+    if (set.clock & 4u) {
+        set.clock = 0;                          /* (the one bit no setting uses: not ours, start clean) */
     }
     if (!(set.quant & QUANT_SET) || (set.quant & 3u) > OLS_QUANT_AUTO || ((set.quant >> 2) & 15u) > 10u) {
         set.quant = 0;                          /* (padding before: AUTO at 60 %) */

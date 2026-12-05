@@ -2,6 +2,16 @@
 
 # Next (dev)
 
+## 5 December 2026 — DELAY SYNC, master reverb, unmutes on the bar (branch motion)
+
+- **DELAY TIME: SYNC** (OPTION CONTROL, the default): the DELAY TIME knob picks a note length at the tempo (1/32 ..
+  1/2, triplets and dotted), following it; FREE: seconds as before. VA: `engine_va_delay_sync`, VA_DELAY_SYNC_NAMES.
+- **REVERB** (OFF, 15..100 %) and **REVERB SIZE** (ROOM / HALL) in OPTION CONTROL: a master reverb (Freeverb style:
+  four combs on the mono sum, two all-passes a side, at half rate, ~7 KB of 16-bit lines); OFF costs nothing.
+- **A track unmuted while playing comes back on the next bar** (its number blinks until then; again before it: it
+  stays out; stopped: at once). Muting stays immediate.
+- Settings: DELAY SYNC, REVERB and REVERB SIZE in the CLOCK byte's free bits.
+
 ## 4 December 2026 — motion lanes v2 (branch motion)
 
 - Four motion lanes a synth track: **ARP or REC held + K1..K4**, the loop playing, records that knob's lane, aimed

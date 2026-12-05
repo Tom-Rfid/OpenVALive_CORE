@@ -195,7 +195,9 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         break;
     case LIVE_MUTE_TOGGLE: {
         int t = live_track_index(L, b);
-        if (t >= 0) {
+        if (t >= 0 && L->track[t].mute && L->clock.running) {
+            L->track[t].unmute_bar ^= 1u;       /* playing: it comes back on the next bar (again: it stays out) */
+        } else if (t >= 0) {
             ols_live_mute(L, t, !L->track[t].mute);
         }
         break;

@@ -271,6 +271,10 @@ enum { SCALE_OFF, SCALE_MAJOR, SCALE_MINOR, SCALE_PENTA, SCALE_PENTA_MIN, SCALE_
 #define FORCE_DEFAULT 50u
 #define CLOCK_IN_BIT 1u
 #define CLOCK_OUT_BIT 2u
+#define DELAY_FREE_BIT 16u                      /* (in set.clock) DELAY TIME free in seconds; clear: SYNC, note lengths */
+#define REVERB_HALL_BIT 8u                      /* (in set.clock) REVERB SIZE: HALL; clear: ROOM */
+#define REVERB_SHIFT 5u                         /* (in set.clock, bits 5..7) REVERB: 0 off .. 7 (100 %) */
+#define REVERB_LEVELS 7u
 typedef char settings_size_kept[(sizeof(settings_t) == 80u) ? 1 : -1];   /* (a field more: a new format) */
 #define USER_FROM_NONE 0xFFu
 

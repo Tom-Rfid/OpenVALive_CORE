@@ -338,6 +338,7 @@ typedef struct {
     float lfo_origin[2];         /* beats when the LFO was last started by a key (tempo-locked + RETRIG/ONE) */
     uint8_t lfo_done[2];         /* ONE: the cycle is over, the value holds */
     float bpm, beats;            /* the clock (engine.h clock): tempo, and beats at its last call */
+    float delay_bpm;             /* the tempo the delay time was locked to (DELAY SYNC): 0 = free */
     uint32_t since_clock;        /* samples rendered since */
     float motion;                /* the motion lane, 0..1 */
     float motion_dst[VA_DST_COUNT];   /* the motion lanes aimed at a destination: -0.5..+0.5 (0 none) */
@@ -399,6 +400,13 @@ extern const char *const VA_PRESET_NAMES[VA_PRESET_COUNT];
 extern const char *const VA_MOD_SRC_NAMES[VA_SRC_COUNT];
 extern const char *const VA_MOD_DST_NAMES[VA_DST_COUNT];
 extern const char *const VA_LFO_SYNC_NAMES[VA_LFO_SYNCS];
+
+/* DELAY TIME locked to the tempo (every VA engine; the host's DELAY SYNC setting): the knob picks a note length
+ * (VA_DELAY_SYNC_NAMES, as a named choice: index = value x VA_DELAY_SYNCS); one the delay's buffer cannot hold falls
+ * back to the longest that fits */
+#define VA_DELAY_SYNCS 11
+extern const char *const VA_DELAY_SYNC_NAMES[VA_DELAY_SYNCS];
+extern uint8_t engine_va_delay_sync;
 extern const char *const VA_LFO_TRIG_NAMES[VA_TRIG_COUNT];
 extern const char *const VA_DRIVE_MODE_NAMES[VA_DRIVE_MODES];
 

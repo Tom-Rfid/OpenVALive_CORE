@@ -926,6 +926,28 @@ static void test_stutter(void)
     CHECK(!live.stutter && !live.track[1].stutter, "panic: the loop stops at once");
 }
 
+/* a mute while playing: out at once; back on the next bar (again before it: it stays out); stopped: at once */
+static void test_mute_bar(void)
+{
+    setup_probes();
+    ols_live_play(&live);
+    run(10 * TICK);
+    ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
+    CHECK(live.track[2].mute, "mute: at once");
+    run(40 * TICK);
+    ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
+    CHECK(live.track[2].mute && live.track[2].unmute_bar, "unmute while playing: it waits for the bar");
+    run((OLS_TICKS_PER_BAR - 50u + 2u) * TICK);
+    CHECK(!live.track[2].mute && !live.track[2].unmute_bar, "...back on the one");
+    ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
+    ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
+    ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
+    CHECK(live.track[2].mute && !live.track[2].unmute_bar, "unmuted then again before the bar: it stays out");
+    ols_live_stop(&live);
+    ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
+    CHECK(!live.track[2].mute, "stopped: unmuted at once");
+}
+
 static void test_undo_per_track(void)
 {
     setup_probes();
@@ -1569,6 +1591,7 @@ int main(void)
     test_clock_out();
     test_motion_lane();
     test_stutter();
+    test_mute_bar();
     test_undo_per_track();
     test_va_split_render();
     test_drums();

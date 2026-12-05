@@ -55,6 +55,8 @@ keeps its last value. Projects version 3 keep the four lanes and their destinati
 - **Undo / redo per track**: the 8-step history is shared, but each step knows its track. A track's UNDO takes its own
   newest step and leaves the other tracks alone; `OLS_TRACK_ALL` takes the newest step of any track
   (`ols_live_undo_track`, `LIVE_UNDO` with a target).
+- **Mutes on the bar**: `LIVE_MUTE_TOGGLE` mutes at once; unmuted while playing, the track comes back on the next bar
+  (`unmute_bar`; toggled again before it: it stays out; stopped: at once).
 - **Loops (stutter) per track**: a loop runs on one track or on all (`ols_live_stutter_track`). A new length while
   one runs on the same tracks divides it again, as a DJ loop does: the same start, the playhead going on in it (past
   the new length: back to its start). Let go, it stops on the next 1/16 (no note cut in its middle) and the music is

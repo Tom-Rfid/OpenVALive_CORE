@@ -125,7 +125,7 @@ void app_update_mode(void);
 #define CONF_UPDATE_ROWS 0
 #endif
 enum { CONF_PLAY_MODE, CONF_DRUM_MAP, CONF_PERC, CONF_KEYS_SCREEN = CONF_PERC + APP_PERC_COUNT, CONF_HELP, CONF_QUANT, CONF_FORCE,
-       CONF_MAX_VOL, CONF_SCALE, CONF_CFORCE, CONF_MOTION, CONF_UPDATE = CONF_MOTION + OLS_MOTION_LANES, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
+       CONF_MAX_VOL, CONF_SCALE, CONF_CFORCE, CONF_DSYNC, CONF_REVERB, CONF_RSIZE, CONF_MOTION, CONF_UPDATE = CONF_MOTION + OLS_MOTION_LANES, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
        CONF_MENU = CONF_NEW_PAGE + TRACKS + 1, CONF_ROWS };
 /* the menu buttons: one pressed leaves a set-up screen (what it changed is kept) */
 #define MENU_BUTTONS ((1u << B_HOME) | (1u << B_GLO) | (1u << BTN_PAGES) | (1u << B_ARP) | (1u << BTN_PERFORM) \
@@ -201,6 +201,12 @@ static void conf_name(uint32_t c, char *t)
         t[8] = (char)('1' + (c - CONF_MOTION));
     } else if (c == CONF_CFORCE) {
         copy_text(t, "CREATIVE FORCE", 16);
+    } else if (c == CONF_DSYNC) {
+        copy_text(t, "DELAY TIME", 16);
+    } else if (c == CONF_REVERB) {
+        copy_text(t, "REVERB", 16);
+    } else if (c == CONF_RSIZE) {
+        copy_text(t, "REVERB SIZE", 16);
     } else if (c >= CONF_NEW_PAGE && c < CONF_MENU) {
         copy_text(t, NEW_PAGE_LINE[c - CONF_NEW_PAGE], 16);
     } else {
@@ -241,6 +247,17 @@ static const char *conf_text(uint32_t c)
     }
     if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
         return VA_MOD_DST_NAMES[motion_dst_of(c - CONF_MOTION)];   /* where that knob's lane acts */
+    }
+    if (c == CONF_DSYNC) {
+        return (set.clock & DELAY_FREE_BIT) ? "FREE" : "SYNC";   /* SYNC: note lengths at the tempo */
+    }
+    if (c == CONF_REVERB) {
+        static const char *const REV_TEXT[REVERB_LEVELS + 1u] = { "OFF", "15%", "30%", "45%", "55%", "70%", "85%",
+                                                                   "100%" };
+        return REV_TEXT[(uint32_t)set.clock >> REVERB_SHIFT];
+    }
+    if (c == CONF_RSIZE) {
+        return (set.clock & REVERB_HALL_BIT) ? "HALL" : "ROOM";
     }
     if (c == CONF_CFORCE) {
         return force_text() + 6;                /* "50%" / "VEL" (the creative gestures' strength) */
@@ -296,6 +313,15 @@ static void conf_turn(uint32_t c, int32_t turn)
         int32_t d = (int32_t)motion_dst_of(k) + step;
         d = d < 1 ? VA_DST_COUNT - 1 : (d >= VA_DST_COUNT ? 1 : d);
         motion_dst_set(k, (uint8_t)d);
+    } else if (c == CONF_DSYNC) {
+        set.clock ^= DELAY_FREE_BIT;
+        engine_va_delay_sync = !(set.clock & DELAY_FREE_BIT);
+    } else if (c == CONF_REVERB) {              /* OFF, then 7 levels */
+        int32_t lv = (int32_t)((uint32_t)set.clock >> REVERB_SHIFT) + step;
+        lv = lv < 0 ? 0 : (lv > (int32_t)REVERB_LEVELS ? (int32_t)REVERB_LEVELS : lv);
+        set.clock = (uint8_t)((set.clock & ((1u << REVERB_SHIFT) - 1u)) | ((uint32_t)lv << REVERB_SHIFT));
+    } else if (c == CONF_RSIZE) {
+        set.clock ^= REVERB_HALL_BIT;
     } else if (c == CONF_CFORCE) {
         force_turn(turn);
         mapui.drawn = 0;
@@ -339,6 +365,13 @@ static void conf_default(uint32_t c)
         set.no_help = 0;                        /* ON */
     } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
         motion_dst_set(c - CONF_MOTION, 0);     /* its default */
+    } else if (c == CONF_DSYNC) {
+        set.clock &= (uint8_t)~DELAY_FREE_BIT;
+        engine_va_delay_sync = 1;
+    } else if (c == CONF_REVERB) {
+        set.clock &= (uint8_t)((1u << REVERB_SHIFT) - 1u);   /* OFF */
+    } else if (c == CONF_RSIZE) {
+        set.clock &= (uint8_t)~REVERB_HALL_BIT;
     } else if (c == CONF_CFORCE) {
         ui.force = FORCE_DEFAULT;
         mapui.drawn = 0;
