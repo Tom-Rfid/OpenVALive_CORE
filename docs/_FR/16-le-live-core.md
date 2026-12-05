@@ -57,9 +57,10 @@ pistes et leurs destinations.
 - **Annuler / rétablir par piste** : l'historique de 8 pas est commun, mais chaque pas connaît sa piste. L'UNDO d'une
   piste prend son propre pas le plus récent et laisse les autres pistes tranquilles ; `OLS_TRACK_ALL` prend le pas le
   plus récent de n'importe quelle piste (`ols_live_undo_track`, `LIVE_UNDO` avec une cible).
-- **Boucles (stutter) par piste, relâchées sur la grille** : une boucle tourne sur une piste ou sur toutes
-  (`ols_live_stutter_track`). Relâchée, elle joue jusqu'à la fin de sa tranche, puis la musique reprend là où elle en
-  serait, calée sur la mesure et la MIDI clock ; `id = 1` relâche tout de suite (panique).
+- **Boucles (stutter) par piste** : une boucle tourne sur une piste ou sur toutes (`ols_live_stutter_track`). Une
+  nouvelle longueur pendant qu'une boucle tourne sur les mêmes pistes la redivise, comme une boucle DJ : même début,
+  la tête de lecture continue dedans (au-delà de la nouvelle longueur : retour au début). Relâchée, elle s'arrête tout
+  de suite et la musique reprend là où elle en est, calée sur la mesure et la MIDI clock (le « slip » des DJ).
 
 ## REC et CAPTURE
 

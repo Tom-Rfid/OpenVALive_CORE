@@ -13,6 +13,12 @@
 
 # v0.4.0 — 4 December 2026 (with OpenVALive FM-1 and SMK-37 0.2.0)
 
+## 5 December 2026 — perform loops divide again, let go at once; a muted track comes back with its loop
+
+- A loop length while a loop runs (another LOOP key, SEQ + OCT): it divides the running loop, as a DJ loop: same
+  start, the playhead going on in it. Let go: at once, the music back where it is in time (a DJ "slip").
+- LOOP REC / GRAB on a muted track: the track comes back.
+
 ## 4 December 2026 — the first loop sets the empty tracks
 
 - A LOOP REC take or a GRAB: every empty track takes its length (the first loop sets them all, REC on them then
