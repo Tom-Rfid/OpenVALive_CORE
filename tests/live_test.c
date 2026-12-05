@@ -426,6 +426,7 @@ static void test_loop_take(void)
           "EDIT early in bar 5: ended at once, the track plays");
     CHECK(live.track[0].pat.length == 3u * BAR && live.track[0].pat.count == 12 && has_note(60) && !has_note(40),
           "...3 bars, every note (%u bars, %u notes)", live.track[0].pat.length / BAR, live.track[0].pat.count);
+    CHECK(!live.track[0].mute, "...the track plays (it was not muted)");
     CHECK(live.track[1].pat.length == 3u * BAR && live.track[3].pat.length == 3u * BAR,
           "...the empty tracks take its length (%u bars)", live.track[1].pat.length / BAR);
     ols_live_undo_track(&live, 0);
@@ -446,6 +447,14 @@ static void test_loop_take(void)
     to_tick(6u * BAR + 2u);
     CHECK(!live.el_armed && live.el_done == 1 && live.track[0].pat.length == 4u * BAR && has_note(61)
           && has_note(62) && has_note(63) && !has_note(59), "...ended there: 4 bars, the pickup on the \"1\"");
+
+    /* taken on a muted track: the track comes back, the new loop heard */
+    loop_setup();
+    ols_live_mute(&live, 0, 1);
+    press_at(BAR, LIVE_CAPTURE_ARM, 0);
+    hit(BAR + 10u, 60);
+    press_at(2u * BAR + 20u, LIVE_CAPTURE, 1);
+    CHECK(live.el_done == 1 && !live.track[0].mute, "a loop taken on a muted track: unmuted");
 
     /* 12 bars at most: it ends by itself */
     loop_setup();
