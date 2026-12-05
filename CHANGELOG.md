@@ -7,7 +7,7 @@
 ## 5 December 2026 — perform loops divide again, let go at once; a muted track comes back with its loop
 
 - A loop length while a loop runs (another LOOP key, SEQ + OCT): it divides the running loop, as a DJ loop: same
-  start, the playhead going on in it. Let go: at once, the music back where it is in time (a DJ "slip").
+  start, the playhead going on in it. Let go: on the next 1/16 (no note cut), the music back where it is in time (a DJ "slip").
 - LOOP REC / GRAB on a muted track: the track comes back.
 
 ## 4 December 2026 — the first loop sets the empty tracks

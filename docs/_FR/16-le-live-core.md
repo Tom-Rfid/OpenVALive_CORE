@@ -47,8 +47,9 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
   plus récent de n'importe quelle piste (`ols_live_undo_track`, `LIVE_UNDO` avec une cible).
 - **Boucles (stutter) par piste** : une boucle tourne sur une piste ou sur toutes (`ols_live_stutter_track`). Une
   nouvelle longueur pendant qu'une boucle tourne sur les mêmes pistes la redivise, comme une boucle DJ : même début,
-  la tête de lecture continue dedans (au-delà de la nouvelle longueur : retour au début). Relâchée, elle s'arrête tout
-  de suite et la musique reprend là où elle en est, calée sur la mesure et la MIDI clock (le « slip » des DJ).
+  la tête de lecture continue dedans (au-delà de la nouvelle longueur : retour au début). Relâchée, elle s'arrête à la
+  double-croche suivante (aucune note coupée au milieu) et la musique reprend là où elle en est, calée sur la mesure et
+  la MIDI clock (le « slip » des DJ) ; `id = 1` : tout de suite (panique).
 
 ## REC et CAPTURE
 

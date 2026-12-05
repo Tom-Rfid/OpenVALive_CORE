@@ -446,7 +446,7 @@ static void fx_release(int w)
     ui.fx_latched[w] = 0;
     switch (PERFORM_KEY[w].type) {
     case FX_LOOP:
-        send_live(LIVE_STUTTER, 0, 0, 0.0f, OLS_TRACK_ALL);     /* at once, the music where it is in time */
+        send_live(LIVE_STUTTER, 0, 0, 0.0f, OLS_TRACK_ALL);     /* on the next 1/16, the music where it is in time */
         break;
     case FX_ROLE:
         send_live(LIVE_OVERRIDE, 0, PERFORM_KEY[w].arg, 0.0f, ui.fx_target[w]);
