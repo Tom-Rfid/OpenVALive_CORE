@@ -200,6 +200,23 @@ static void take_of(const uint16_t *ticks, int n, uint8_t quant, uint8_t force)
     ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
 }
 
+/* the same pitch hit at given ticks, each `held` ticks long */
+static void take_same(const uint16_t *ticks, int n, uint32_t held, uint8_t quant, uint8_t force)
+{
+    setup_probes();
+    ols_live_command(&live, LIVE_QUANTIZE, quant, force, 0.0f, 0);
+    ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
+    uint32_t at = 0;
+    for (int i = 0; i < n; i++) {
+        run((ticks[i] - at) * TICK);
+        ols_live_note_on(&live, 0, 50, 100);
+        run(held * TICK);
+        at = ticks[i] + held;
+        ols_live_note_off(&live, 0, 50);
+    }
+    ols_live_command(&live, LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
+}
+
 static uint32_t tick_of(int i)
 {
     int k = -1;
@@ -243,6 +260,32 @@ static void test_quantize(void)
     take_of(trip16, 5, OLS_QUANT_AUTO, 100);
     CHECK(tick_of(2) == 208 && tick_of(3) == 224, "AUTO: a fast run of triplets to the 16th triplet (%u %u)",
           tick_of(2), tick_of(3));
+
+    /* very short close notes: a fast double of one pitch (7 ticks apart) stays two notes, on the 32nd, apart */
+    static const uint16_t dbl[] = { 96, 103 };
+    take_same(dbl, 2, 3, OLS_QUANT_AUTO, 100);
+    const ols_pattern_t *qp = &live.track[0].pat;
+    CHECK(qp->count == 2 && qp->n[0].tick == 96 && qp->n[1].tick == 103 && qp->n[0].tick + qp->n[0].len < qp->n[1].tick,
+          "AUTO: a fast double stays two notes, as played (%u: %u %u)", qp->count, qp->n[0].tick, qp->count > 1 ? qp->n[1].tick : 0);
+    take_same(dbl, 2, 3, OLS_QUANT_16, 100);
+    CHECK(qp->count == 2 && qp->n[1].tick > qp->n[0].tick, "1/16: the second does not land on the first (%u %u)",
+          qp->n[0].tick, qp->count > 1 ? qp->n[1].tick : 0);
+    /* held long, played close: each note ends before the next of its pitch */
+    static const uint16_t legato[] = { 96, 118, 140 };
+    take_same(legato, 3, 30, OLS_QUANT_16, 100);
+    int clean = qp->count == 3;
+    for (uint16_t i = 0; i + 1u < qp->count; i++) {
+        clean &= qp->n[i].tick + qp->n[i].len < qp->n[i + 1u].tick;
+    }
+    CHECK(clean, "close notes of one pitch never overlap (%u notes)", qp->count);
+
+    /* a slide across the keys (a note every 5..7 ticks, a little late): it moves as one, its rhythm as played */
+    static const uint16_t slide[] = { 99, 105, 111, 118, 124, 131 };
+    take_of(slide, 6, OLS_QUANT_AUTO, 100);
+    CHECK(tick_of(0) == 96 && tick_of(1) == 102 && tick_of(2) == 108 && tick_of(3) == 115 && tick_of(5) == 128,
+          "a slide moves as one, its rhythm kept (%u %u %u %u %u)", tick_of(0), tick_of(1), tick_of(2), tick_of(3), tick_of(5));
+    take_of(slide, 6, OLS_QUANT_16, 100);
+    CHECK(tick_of(1) == 102 && tick_of(4) == 121, "...in 1/16 too (%u %u)", tick_of(1), tick_of(4));
 
     /* a flam: the grace note moves with its hit */
     static const uint16_t flam[] = { 0, 94, 98 };

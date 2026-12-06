@@ -4,6 +4,12 @@
 
 # v0.4.0 — 4 December 2026 (with OpenVALive FM-1 and SMK-37 0.2.0)
 
+## 6 December 2026 — QUANT keeps slides and fast notes clean
+
+- A slide across the keys (hits each less than 9 ticks apart) moves as one when a take is quantized: its rhythm as
+  played. A hit never lands on or before the one before it (a fast double stays two notes); a note never lasts into
+  the next one of its pitch. AUTO's rolls start at two hits.
+
 ## 5 December 2026 — perform loops divide again, let go at once; a muted track comes back with its loop
 
 - A loop length while a loop runs (another LOOP key, SEQ + OCT): it divides the running loop, as a DJ loop: same

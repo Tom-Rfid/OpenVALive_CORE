@@ -63,9 +63,11 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
      écarts entre les notes restent tels qu'ils ont été joués ;
   2. chaque note fait FORCE % du chemin vers son trait de grille (0 % : telle que jouée, 100 % : sur la grille). Une
      note à un tiers de pas ou plus (un triolet, une note poussée) reste où elle est ; un flam (deux coups à moins
-     de 5 ticks, 26 ms à 120 BPM) bouge d'un bloc.
+     de 5 ticks, 26 ms à 120 BPM) bouge d'un bloc, comme un glissé (des coups à moins de 9 ticks l'un de l'autre : un
+     glissando sur les touches garde le rythme joué). Un coup ne tombe jamais sur le précédent ni avant lui, et une
+     note ne dure jamais jusque dans la suivante de même hauteur (les notes très courtes et rapprochées restent nettes).
 
-  AUTO trouve aussi les roulements : trois coups ou plus, chacun à moins de 3/4 de double-croche du précédent ; leur
+  AUTO trouve aussi les roulements : deux coups ou plus (un double rapide aussi), chacun à moins de 3/4 de double-croche du précédent ; leur
   grille est la triple-croche (1/32) ou le triolet de double-croche, selon leur allure. 1/16 garde la double-croche
   partout. Les notes de la prise portent une marque (le bit haut de `chance`) jusqu'à la fin : les notes déjà dans
   la boucle ne bougent jamais. QUANTIZE et sa force appartiennent à l'hôte (OPTION CONTROL sur le FM-1 et le

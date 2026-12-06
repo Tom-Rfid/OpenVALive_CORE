@@ -7,9 +7,12 @@
  * the take runs; when it ends, QUANT recalls the take's notes to the grid (take_quantize): the first note on the
  * 16th and the whole take shifted as much (the gaps between notes as played), then each note a share of the way
  * (the force) to its grid line, so the loop sits in time and still sounds played. A note far from the grid (a third
- * of a step or more: a triplet, a push) is left where it is. AUTO finds rolls (three hits or more, each less than
- * 3/4 of a 16th after the last) and draws them to the 32nd or the 16th triplet, whichever their pace is nearer;
- * a flam (two hits within 5 ticks) moves as one.
+ * of a step or more: a triplet, a push) is left where it is. AUTO finds rolls (two hits or more, each less than
+ * 3/4 of a 16th after the last: a fast double too) and draws them to the 32nd or the 16th triplet, whichever their
+ * pace is nearer; a flam (two hits within 5 ticks) moves as one, and so does a slide (hits each less than 9 ticks
+ * after the last, faster than a 32nd: a glissando across the keys keeps the rhythm it was played with). A hit never lands on or before the one before it
+ * (two quick hits stay two), and a note never lasts into the next one of the same pitch (very short, close notes
+ * stay clean).
  *
  * Capture: every note played is kept in a ring of the last 128 notes,
  * recording or not, transport running or not. CAPTURE turns the last phrase
@@ -69,8 +72,10 @@ static void capture_note_off(ols_live_t *L, int track, uint8_t note)
 /* ---------------------------------------------------------------- recording */
 
 #define FLAM_TICKS 5u                           /* hits this close are one (a flam): ~26 ms at 120 BPM */
+#define SLIDE_GAP 9u                            /* hits closer than this, one after the other: a slide (a glissando,
+                                                 * faster than any grid): it moves as one, as played */
 #define ROLL_GAP (OLS_TICKS_PER_STEP * 3u / 4u)   /* hits closer than this, three or more: a roll */
-#define ROLL_MIN 3u
+#define ROLL_MIN 2u                             /* (a fast double is a roll of two) */
 
 static uint32_t nearest(uint32_t pos, uint32_t grid)
 {
@@ -109,7 +114,9 @@ static void take_quantize(ols_live_t *L, ols_track_t *tr, uint32_t first)
         /* the hits (a flam is one: lead[] its first note) and each hit's grid */
         uint8_t lead[OLS_PATTERN_NOTES], grid[OLS_PATTERN_NOTES];
         for (uint16_t i = 0; i < s->count; i++) {
-            lead[i] = (uint8_t)((i > 0u && (uint32_t)(s->n[i].tick - s->n[lead[i - 1]].tick) <= FLAM_TICKS) ? lead[i - 1] : i);
+            uint32_t gap = i > 0u ? (uint32_t)(s->n[i].tick - s->n[i - 1u].tick) : 0xFFFFu;
+            int with = i > 0u && ((uint32_t)(s->n[i].tick - s->n[lead[i - 1]].tick) <= FLAM_TICKS || gap < SLIDE_GAP);
+            lead[i] = (uint8_t)(with ? lead[i - 1] : i);   /* (a flam, or the next key of a slide: with its first) */
             grid[i] = OLS_TICKS_PER_STEP;
         }
         if (L->quantize == OLS_QUANT_AUTO) {   /* rolls: runs of hits, each close after the last */
@@ -140,15 +147,35 @@ static void take_quantize(ols_live_t *L, ols_track_t *tr, uint32_t first)
             }
         }
         int32_t force = L->quant_force;
-        int32_t move = 0;
+        int32_t move = 0, prev = -1000;         /* prev: where the hit before landed (not wrapped) */
         for (uint16_t i = 0; i < s->count; i++) {
+            int32_t pos = s->n[i].tick;
             if (lead[i] == i) {                 /* a hit: a share of the way to its grid line, unless far from it */
-                int32_t pos = s->n[i].tick, g = grid[i];
+                int32_t g = grid[i];
                 int32_t d = (int32_t)nearest((uint32_t)pos, (uint32_t)g) - pos;
                 int32_t far = (d < 0 ? -d : d) * 3 >= g;
                 move = far ? 0 : (d * force + (d < 0 ? -50 : 50)) / 100;
+                if (pos + move <= prev) {       /* (onto the hit before, or past it: two quick hits stay two) */
+                    move = pos > prev ? 0 : prev + 2 - pos;
+                }
+                prev = pos + move;
             }
-            s->n[i].tick = (uint16_t)(((int32_t)s->n[i].tick + move + len) % len);
+            s->n[i].tick = (uint16_t)((pos + move + len) % len);
+        }
+        pattern_sort(s);
+        for (uint16_t i = 0; i < s->count; i++) {   /* a note ends before the next of its pitch starts */
+            for (uint16_t k = 1; k <= s->count; k++) {
+                const ols_note_t *nx = &s->n[(i + k) % s->count];
+                if (nx->note != s->n[i].note) {
+                    continue;
+                }
+                int32_t gap = ((int32_t)nx->tick - (int32_t)s->n[i].tick + len) % len;
+                gap = gap == 0 ? len : gap;
+                if ((int32_t)s->n[i].len >= gap) {
+                    s->n[i].len = (uint16_t)(gap > 1 ? gap - 1 : 1);
+                }
+                break;
+            }
         }
     }
     for (uint16_t i = 0; i < s->count; i++) {   /* back in, in order (a note on another of its own: one) */
