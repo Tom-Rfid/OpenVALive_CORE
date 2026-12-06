@@ -16,7 +16,7 @@
 
 #include "live.h"
 
-#define OLS_PROJECT_MAX (16u + OLS_TRACKS * (8u + 2u * OLS_MAX_PARAMS + 8u * OLS_PATTERN_NOTES) \
+#define OLS_PROJECT_MAX (16u + OLS_TRACKS * (9u + 2u * OLS_MAX_PARAMS + 8u * OLS_PATTERN_NOTES) \
                          + 1u + OLS_SCENES * (2u + OLS_TRACKS * 2u * OLS_MAX_PARAMS) + 4u)
 
 /* Writes the project into buf. Returns its size, or 0 if max is too small. */

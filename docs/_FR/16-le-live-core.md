@@ -89,7 +89,11 @@ au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sor
   - N'importe quelle longueur, de 1 à 12 mesures entières (12 la terminent d'elle-même). `el_len` est sa longueur
     jusqu'ici (la mesure en cours compte), `el_ref` la boucle de la piste (une piste vide : la plus longue qui joue)
     pour les repères affichés à l'écran.
-  - Les pistes vides prennent sa longueur (la première boucle les règle toutes) ; une piste qui a des notes garde la sienne.
+  - Son « 1 » est la mesure où elle a démarré : le tick 0 de la boucle, à gauche de la ligne de piste, où que la prise
+    ait démarré (`pat.phase`, en mesures entières : le tick du transport où un tour démarre, modulo la longueur ; un
+    live set le garde).
+  - Les pistes vides prennent sa longueur et son « 1 » (la première boucle les règle toutes) ; une piste qui a des
+    notes garde la sienne.
   - Sans note : rien. Un seul pas d'annulation. `el_seq` compte les prises terminées, `el_done` dit comment (1 une
     boucle, 2 rien).
 - **GRAB** (`LIVE_CAPTURE` avec b = 2, après `LIVE_LOOP_MARK` ; EDIT tenu 0,4 s) : une prise faite après coup. La
@@ -139,8 +143,10 @@ identités (`rotate +3 −3`, deux `reverse`, `expand` + `contract`).
 
 ## Live sets (projets)
 
-`ols_project_save` écrit « OLSP » version 1 : tempo, swing, quantize (un bit pour les anciennes versions, pas relu), puis pour chaque piste l'état muet, le
-volume, le type de moteur, tous les paramètres et la boucle, puis les scènes, et un CRC-32 à la fin.
+`ols_project_save` écrit « OLSP » version 4 : tempo, swing, quantize (un bit pour les anciennes versions, pas relu), puis pour chaque piste l'état muet, le
+volume, le type de moteur (la phase de la boucle en mesures entières au-dessus), tous les paramètres et la boucle,
+puis les scènes, un octet par piste pour les motion lanes (0 ici ; les sets des firmwares à thème les portent), et
+un CRC-32 à la fin. Les versions 1 à 3 se chargent.
 `ols_project_load` vérifie tout avant de changer quoi que ce soit. Un set fait avec moins de paramètres (les 40 de
 la 0.1) charge ce qui correspond. Sur le FM-1, un set occupe deux objets en flash. Sur l'ordinateur, c'est le
 fichier `openvalive.set`.

@@ -247,9 +247,12 @@ static int el_commit(ols_live_t *L, uint32_t len)
     uint32_t now = capture_now(L), first = 0xFFFFFFFFu;
     live_sequencer_notes_off(L, tr);
     pattern_clear(&tr->pat, len);
+    tr->pat.phase = (uint16_t)(L->el_t0 % len);   /* the loop's tick 0 = its "1" (the bar it started on): on the
+                                                   * screen it starts at the left, it plays in its place */
     age = L->cap_count;
     while (el_note(L, &age, &c)) {
         uint32_t t = c->t < L->el_t0 ? L->el_t0 : c->t;   /* (a pickup: on the "1") */
+        t = t + len - tr->pat.phase;            /* (t - phase, kept positive: its tick in the loop, mod len) */
         uint32_t d = c->len ? c->len : (now > c->t ? now - c->t : OLS_TICKS_PER_STEP);
         d = d > len ? len : (d < 1u ? 1u : d);
         int at = pattern_add(&tr->pat, t % len, d, c->note, c->vel);
@@ -264,8 +267,9 @@ static int el_commit(ols_live_t *L, uint32_t len)
     }
     for (int t = 0; t < L->track_count; t++) {
         if (t != track && L->track[t].pat.count == 0u) {
-            pattern_set_length(&L->track[t].pat, len);   /* an empty track takes the loop's length (the first loop
-                                                          * sets them all); a track with notes keeps its own */
+            pattern_set_length(&L->track[t].pat, len);   /* an empty track takes the loop's length and its "1" (the
+                                                          * first loop sets them all); a track with notes keeps its own */
+            L->track[t].pat.phase = tr->pat.phase;
         }
     }
     L->changes++;

@@ -84,7 +84,9 @@ catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus 
     the notes played since are the loop's next round, from its start.
   - Any length, 1 to 12 whole bars (12 end it by itself). `el_len` is its length so far (the bar being played
     counts), `el_ref` the track's loop (an empty track: the longest that plays) for the guides the screen shows.
-  - The empty tracks take its length (the first loop sets them all); a track with notes keeps its own.
+  - Its "1" is the bar it started on: the loop's tick 0, at the left of the track line, wherever the take started
+    (`pat.phase`, whole bars: the transport's tick where a round starts, mod the length; a live set keeps it).
+  - The empty tracks take its length and its "1" (the first loop sets them all); a track with notes keeps its own.
   - No note: nothing done. One undo step. `el_seq` counts the takes ended, `el_done` says how (1 a loop, 2 nothing).
 - **GRAB** (`LIVE_CAPTURE` with b = 2, after `LIVE_LOOP_MARK`; EDIT held 0.4 s): a take made after the fact. The
   phrase just played on the selected track (back to a silence of a bar, 12 bars at most) becomes the loop, from the
@@ -131,8 +133,9 @@ All of them are pure functions (`creative.h`) and are tested for order, range an
 
 ## Live sets (projects)
 
-`ols_project_save` writes "OLSP" version 1: tempo, swing, quantize (a bit for older readers, not read back), then per track the mute, gain, engine kind,
-every parameter and the loop, then the scenes, and a CRC-32 at the end. `ols_project_load` checks everything
+`ols_project_save` writes "OLSP" version 4: tempo, swing, quantize (a bit for older readers, not read back), then per track the mute, gain, engine kind
+(the loop's phase in whole bars above it), every parameter and the loop, then the scenes, a byte a track for the
+motion lanes (0 here; the themed firmwares' sets carry them), and a CRC-32 at the end. Versions 1 to 3 load. `ols_project_load` checks everything
 before it changes anything. A set made with fewer parameters (0.1's 40) loads what fits. On the FM-1 a set takes
 two flash objects. On the desktop it is the file `openvalive.set`.
 

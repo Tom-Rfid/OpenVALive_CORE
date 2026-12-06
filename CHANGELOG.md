@@ -4,6 +4,13 @@
 
 # v0.4.0 — 4 December 2026 (with OpenVALive FM-1 and SMK-37 0.2.0)
 
+## 6 December 2026 — a loop's "1" at the left of the line
+
+- A LOOP REC take or a GRAB started on a bar that isn't a multiple of its length (a 3-bar loop from bar 5, a 2-bar
+  one from bar 4): its first bar is now the loop's start, at the left of the track line, as played (the notes at the
+  left showed nowhere: the line followed the transport's bars). The live set keeps it (project version 4; 1 to 3
+  load).
+
 ## 6 December 2026 — QUANT keeps slides and fast notes clean
 
 - A slide across the keys (hits each less than 9 ticks apart) moves as one when a take is quantized: its rhythm as

@@ -5,7 +5,10 @@
 #include "project.h"
 #include "live_internal.h"
 
-#define PROJECT_VERSION 1u
+#define PROJECT_VERSION 4u                 /* 4: each loop's phase (whole bars, above the kind byte), the motion lanes
+                                            * after the scenes as in 3 (a mask a track; none here: read and left);
+                                            * 2 and 3 (motion lanes, the themed firmwares' previews) and 1 load */
+#define MOTION_STEPS_V3 16u                /* (a motion lane in a file: its destination, 16 steps) */
 #define HEADER_SIZE 16u
 
 /* ---------------------------------------------------------------- CRC-32 */
@@ -72,7 +75,8 @@ static void write_track(writer_t *w, const ols_track_t *tr)
     put8(w, tr->mute);
     put8(w, gain > 255.0f ? 255u : (uint32_t)gain);
     put8(w, params);
-    put8(w, tr->kind);
+    put8(w, (uint32_t)tr->kind | (uint32_t)(tr->pat.phase / OLS_TICKS_PER_BAR) << 4);   /* (the phase in whole
+                                                                                        * bars, 0..15, above the kind) */
     put16(w, tr->pat.length);
     put16(w, tr->pat.count);
     for (uint16_t id = 0; id < params; id++) {
@@ -143,6 +147,10 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
         }
     }
 
+    for (int t = 0; t < L->track_count; t++) {
+        put8(&w, 0);                            /* (version 3 and after: the motion lanes, none here) */
+    }
+
     put32(&w, ols_crc32(buf, w.len));
     return w.overflow ? 0u : w.len;
 }
@@ -177,7 +185,8 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
     reader_t r = { buf, len - 4u, 0, 0 };
 
     r.pos = 4;                                  /* "OLSP", checked by the caller */
-    if (get8(&r) != PROJECT_VERSION) {
+    uint32_t version = get8(&r);
+    if (version < 1u || version > PROJECT_VERSION) {
         return 0;
     }
     uint32_t tracks = get8(&r);
@@ -208,6 +217,8 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
         uint32_t gain = get8(&r);
         uint32_t params = get8(&r);
         uint32_t kind = get8(&r);
+        uint32_t phase = version >= 4u ? (kind >> 4) * OLS_TICKS_PER_BAR : 0u;
+        kind = version >= 4u ? kind & 15u : kind;
         uint32_t length = get16(&r);
         uint32_t count = get16(&r);
         params_of[t] = (uint8_t)params;
@@ -230,6 +241,7 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
             tr->mute = (uint8_t)(mute != 0);
             tr->gain = (float)gain * 0.01f;
             pattern_clear(&tr->pat, length);
+            tr->pat.phase = (uint16_t)(phase % length);
         }
         for (uint32_t id = 0; id < params; id++) {
             uint32_t v = get16(&r);
@@ -283,6 +295,17 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
                 scene->kind[t] = (uint8_t)((kinds >> (2 * t)) & 3u);
             }
             scene->valid = 1;
+        }
+    }
+    for (uint32_t t = 0; version >= 2u && t < tracks; t++) {   /* the motion lanes (none here: read and left) */
+        uint32_t on = get8(&r);
+        for (uint32_t k = 0; k < 8u; k++) {
+            if (version == 2u ? (k == 0u && on) : ((on >> k) & 1u)) {
+                r.pos += (version >= 3u ? 1u : 0u) + MOTION_STEPS_V3;
+            }
+        }
+        if (on >= (version >= 3u ? 16u : 2u)) {
+            return 0;
         }
     }
     return !r.bad && r.pos == r.len;
