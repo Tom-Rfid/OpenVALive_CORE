@@ -29,6 +29,7 @@ void ols_live_init(ols_live_t *L, const ols_engine_t *engines, int count, float 
         tr->suppress_note = 0xFF;
         tr->last_note = 60;
         tr->last_vel = 100;
+        tr->motion_step = OLS_MOTION_NONE;
         pattern_clear(&tr->pat, OLS_TICKS_PER_BAR);
     }
 
@@ -63,6 +64,8 @@ void ols_live_set_engine(ols_live_t *L, int track, ols_engine_t engine, uint8_t 
     tr->held_count = 0;
     tr->engine = engine;
     tr->kind = kind;
+    tr->motion_step = OLS_MOTION_NONE;          /* the motion lanes go on with the new engine (next tick) */
+    live_motion_resend(L);
     /* the track's macros apply to the new engine too */
     for (int m = 0; m < OLS_MACRO_COUNT; m++) {
         if (L->macro[track][m] != 0.5f) {
@@ -331,6 +334,17 @@ static void sequencer_tick(ols_live_t *L, uint32_t now)
         live_stutter_end(L);              /* the slice ended: back where the music is, in time */
     }
     metronome_tick(L, now);
+    live_motion_tick(L, now);
+    for (int t = 0; t < L->track_count; t++) {
+        ols_track_t *tr = &L->track[t];
+        uint32_t length = tr->pat.length;
+        int at_loop = L->unmute_loop && length && length % OLS_TICKS_PER_BAR == 0u;   /* (a loop of whole bars) */
+        if (tr->unmute_bar && (at_loop ? live_loop_pos(tr, now) == 0u : now % OLS_TICKS_PER_BAR == 0u)) {
+            tr->unmute_bar = 0;                 /* a track unmuted while playing: back on the one (of the bar, or of
+                                                 * its own loop: UNMUTE ON LOOP) */
+            tr->mute = 0;
+        }
+    }
     if (now % OLS_TICKS_PER_BAR == 0u) {
         bar_start(L, now);
     }
@@ -492,6 +506,20 @@ static void tell_engines_clock(ols_live_t *L)
     }
 }
 
+/* CLOCK OUT with the transport stopped: the pulses go on at the tempo (on the free-running tick), so a drum
+ * machine or a DAW shows the tempo and is ready on START. Playing, sequencer_tick sends them on the beat. */
+static void stopped_clock_out(ols_live_t *L, uint32_t free_before)
+{
+    if (!L->send_clock || L->clock.external || L->clock.running) {
+        return;
+    }
+    for (uint32_t t = free_before + 1u; t != L->clock.free_tick + 1u; t++) {
+        if (t % OLS_TICKS_PER_MIDI_CLOCK == 0u) {
+            live_midi_out(L, 0xF8, 0, 0);
+        }
+    }
+}
+
 void ols_live_render(ols_live_t *L, float *out_l, float *out_r, int n)
 {
     uint32_t offset = 0;
@@ -510,7 +538,9 @@ void ols_live_render(ols_live_t *L, float *out_l, float *out_r, int n)
         tell_engines_clock(L);
         render_tracks(L, out_l + offset, out_r + offset, count);
         render_click(L, out_l + offset, out_r + offset, count);
+        uint32_t free_before = L->clock.free_tick;
         clock_advance(&L->clock, count);
+        stopped_clock_out(L, free_before);
         offset += count;
     }
 
@@ -669,6 +699,10 @@ void ols_live_stop(ols_live_t *L)
     for (int t = 0; t < L->track_count; t++) {
         live_sequencer_notes_off(L, &L->track[t]);
         L->track[t].held_count = 0;
+        if (L->track[t].unmute_bar) {
+            L->track[t].unmute_bar = 0;         /* (stopped: an unmute waiting for its bar is done now) */
+            L->track[t].mute = 0;
+        }
     }
     if (L->recording) {
         live_take_end(L);
@@ -711,6 +745,7 @@ void ols_live_mute(ols_live_t *L, int track, int mute)
         return;
     }
     L->track[t].mute = (uint8_t)(mute != 0);
+    L->track[t].unmute_bar = 0;
     if (mute) {
         live_sequencer_notes_off(L, &L->track[t]);
     }

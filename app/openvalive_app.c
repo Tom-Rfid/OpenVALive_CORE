@@ -92,14 +92,18 @@ void app_init(void)
     ui_started = 0;
     settings_load();
     apply_midi_channel();
+    apply_clock_settings();
+    set_master_cap(set.max_vol);                  /* MAX VOLUME, before the audio starts */
     live.quantize = quant_mode();                 /* (OPTION CONTROL's, kept with the settings) */
     live.quant_force = quant_force();
+    live.unmute_loop = (uint8_t)((set.quant & UNMUTE_LOOP_BIT) != 0u);   /* (SEL + the 2nd black key, kept with them) */
     live_voice_sound(set.live_sound);             /* audio not running yet: straight in */
 #ifdef APP_CLIPS
     engine_drum_init(&pad_drum);                  /* the pads' drum kit */
     engine_drum_load_kit(&pad_drum, (dr_kit_t)set.pad_kit);
 #endif
     ui.pend_sound = -1;
+    ui.force = FORCE_DEFAULT;                     /* the creative gestures at 50 %, whatever the touch */
     arp_mode = set.arp_mode;
     ui.lv_level = 1.0f;
 }
@@ -277,6 +281,8 @@ int app_expect(const char *what, int *got)
         *got = set.preset[mirror.track];
     } else if (!strcmp(what, "octave")) {
         *got = set.octave[ui.on_a ? TRACKS : mirror.track];
+    } else if (!strcmp(what, "unmute_loop")) {
+        *got = live.unmute_loop;                /* UNMUTE ON LOOP (SEL + the 2nd black key) */
     } else if (!strcmp(what, "msg_red")) {
         *got = ui.msg_style == MSG_NOT_TAKEN && plat_ms() < ui.msg_until;   /* a gesture not taken: its name red */
     } else if (!strcmp(what, "dirty")) {
@@ -315,6 +321,38 @@ int app_expect(const char *what, int *got)
         *got = ols_live_can_undo_track(&live, mirror.track);   /* the selected track's own history */
     } else if (!strcmp(what, "pending")) {
         *got = ui.pend_sound;                   /* a sound waiting for SEL, -1 none */
+    } else if (!strcmp(what, "motion_on")) {
+        *got = live.track[mirror.track].motion_on;   /* the selected track's motion lane plays */
+    } else if (!strcmp(what, "reverb")) {
+        *got = (int)((uint32_t)set.clock >> REVERB_SHIFT);   /* REVERB (OPTION CONTROL): 0 off .. 7 */
+    } else if (!strcmp(what, "motion_k1")) {
+        *got = motion_dst_of(0);                /* MOTION K1 (OPTION CONTROL): K1's lane destination (VA_DST_*) */
+    } else if (!strcmp(what, "motion_dst")) {
+        const ols_track_t *tr = &live.track[mirror.track];   /* the first lane playing: its destination (VA_DST_*) */
+        uint32_t k = 0;
+        while (k < OLS_MOTION_LANES - 1u && !((tr->motion_on >> k) & 1u)) {
+            k++;
+        }
+        *got = tr->motion_dst[k];
+    } else if (!strcmp(what, "motion_varied")) {   /* 1: the first lane's steps differ (more than 20 of 255 apart) */
+        const ols_track_t *tr = &live.track[mirror.track];
+        uint32_t k = 0;
+        while (k < OLS_MOTION_LANES - 1u && !((tr->motion_on >> k) & 1u)) {
+            k++;
+        }
+        int lo = 255, hi = 0;
+        for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+            int v = tr->motion[k][s];
+            lo = v < lo ? v : lo;
+            hi = v > hi ? v : hi;
+        }
+        *got = hi - lo > 20;
+    } else if (!strcmp(what, "force")) {
+        *got = ui.force;                        /* the creative gestures' FORCE (ARP + K1): 0..100, 255 = VEL */
+    } else if (!strcmp(what, "clock_in")) {
+        *got = live.clock.external;             /* CLOCK IN (SEL + white key 7): 1 follows the MIDI clock */
+    } else if (!strcmp(what, "clock_out")) {
+        *got = live.send_clock;                 /* CLOCK OUT (SEL + white key 8) */
     } else if (!strcmp(what, "drum_map")) {
         *got = set.drum_map;                    /* DRUM_MAP_ORIGINAL 0, DRUM_MAP_GM 1 */
     } else if (!strcmp(what, "drum_key_d#")) {
@@ -349,6 +387,20 @@ int app_expect(const char *what, int *got)
         *got = set.page;                        /* PAGE_*: SOUND 0 MACRO 1 LIVE 2 SETUP 3 USER 4 DRUM EQ 5 EQ 6 */
     } else if (!strcmp(what, "eq_bass")) {
         *got = set.eq[0];                       /* 0..255, 128 flat */
+    } else if (!strcmp(what, "max_vol")) {
+        *got = set.max_vol;                     /* MAX VOLUME, % (0: none) */
+    } else if (!strcmp(what, "held_note")) {
+        *got = -1;                              /* the note the first held key plays (SCALE LOCK, drum keys...) */
+        for (uint32_t k = 0; k < NKEYS; k++) {
+            if (((ui.keys >> k) & 1u) && ui.key_role[k] == KEY_NOTE) {
+                *got = ui.key_note[k];
+                break;
+            }
+        }
+    } else if (!strcmp(what, "scale")) {
+        *got = set.scale;                       /* SCALE LOCK: SCALE_* (0 off) */
+    } else if (!strcmp(what, "master_cap")) {
+        *got = master_cap_q12;                  /* the MASTER's ceiling, Q12 (4096: none) */
     } else if (!strcmp(what, "perc_g#4")) {
         *got = drum_key_note(68);               /* G#4: PERC 3 on the FM-1 */
     } else if (!strcmp(what, "perc_g#3")) {

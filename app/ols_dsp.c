@@ -25,5 +25,6 @@
 #include "../core/live/live_record.c"
 #include "../core/live/live_history.c"
 #include "../core/live/live_scenes.c"
+#include "../core/live/live_motion.c"
 #include "../core/live/live_cmd.c"
 #include "../core/live/project.c"

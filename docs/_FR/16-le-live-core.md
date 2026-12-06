@@ -15,6 +15,7 @@ web et dans les tests. Cette page explique comment il marche et comment l'utilis
 | `live_record.c` | REC (overdub) et CAPTURE |
 | `live_history.c` | annuler / rétablir, effacer, Creative Engine et Euclide sur une piste |
 | `live_scenes.c` | scènes, Morph, maintiens (overrides), stutter |
+| `live_motion.c` | les pistes de mouvement : une mesure de valeurs au 1/16 par piste, jouées en mesure comme source MOTION du moteur |
 | `live_cmd.c` | commandes venues de la file d'événements ; l'entrée MIDI (`ols_live_input`) |
 | `creative.c` | le Creative Engine : des fonctions pures sur un motif |
 | `project.c` | un live set entier en octets (flash, fichier), avec un CRC |
@@ -38,13 +39,26 @@ une **probabilité** (0–100 %, tirée une fois par tour) et un **ratchet** (2 
 
 L'horloge MIDI en entrée (24 impulsions par noire = 4 ticks chacune) est suivie en douceur entre deux impulsions,
 au tempo mesuré, et rattrapée si elle prend de l'avance. L'horloge MIDI en sortie envoie une impulsion tous les
-4 ticks, plus start et stop.
+4 ticks, plus start et stop ; transport arrêté, les impulsions continuent au tempo (sur le compteur libre), pour
+qu'une machine affiche le tempo avant START.
+
+**Pistes de mouvement** (`live_motion.c`) : chaque piste a quatre pistes de 16 valeurs (une par 1/16 de mesure, en
+boucle), chacune visant une destination de son moteur (`motion_dst`, va : `VA_DST_*`). À chaque pas que le transport
+atteint, la valeur part vers `motion_lane(dst, v)` du moteur : elle s'ajoute au son à cet endroit, 0,5 = rien, comme un
+emplacement de matrice à mi-profondeur (CUTOFF ±30 demi-tons), sans changer le son. Une piste visant 0 est le `motion`
+du moteur, la source MOTION du VA (la piste unique des projets version 2). `LIVE_MOTION_WRITE` (cible, b = la piste,
+id = sa destination, v) donne la valeur au pas en cours de la piste (une piste arrêtée, ou visant ailleurs, repart
+plate à cette valeur), entendue tout de suite ; `LIVE_MOTION_CLEAR` (b = 0 toutes, piste + 1 une seule) les arrête et
+rend leurs destinations. À l'arrêt, une piste garde sa dernière valeur. Les projets version 3 gardent les quatre
+pistes et leurs destinations.
 
 ## Annulation par piste, boucles calées
 
 - **Annuler / rétablir par piste** : l'historique de 8 pas est commun, mais chaque pas connaît sa piste. L'UNDO d'une
   piste prend son propre pas le plus récent et laisse les autres pistes tranquilles ; `OLS_TRACK_ALL` prend le pas le
   plus récent de n'importe quelle piste (`ols_live_undo_track`, `LIVE_UNDO` avec une cible).
+- **Mutes sur la mesure** : `LIVE_MUTE_TOGGLE` coupe tout de suite ; réactivée pendant la lecture, la piste revient
+  sur la mesure suivante (`unmute_bar` ; basculée à nouveau avant : elle reste coupée ; à l'arrêt : tout de suite).
 - **Boucles (stutter) par piste** : une boucle tourne sur une piste ou sur toutes (`ols_live_stutter_track`). Une
   nouvelle longueur pendant qu'une boucle tourne sur les mêmes pistes la redivise, comme une boucle DJ : même début,
   la tête de lecture continue dedans (au-delà de la nouvelle longueur : retour au début). Relâchée, elle s'arrête à la
@@ -146,8 +160,9 @@ identités (`rotate +3 −3`, deux `reverse`, `expand` + `contract`).
 
 `ols_project_save` écrit « OLSP » version 4 : tempo, swing, quantize (un bit pour les anciennes versions, pas relu), puis pour chaque piste l'état muet, le
 volume, le type de moteur (la phase de la boucle en mesures entières au-dessus), tous les paramètres et la boucle,
-puis les scènes, un octet par piste pour les motion lanes (0 ici ; les sets des firmwares à thème les portent), et
-un CRC-32 à la fin. Les versions 1 à 3 se chargent.
+puis les scènes, puis les pistes de mouvement (par piste : un bit par piste de mouvement, puis pour chacune active
+sa destination et ses 16 pas), et un CRC-32 à la fin. Les versions 1 à 3 se chargent toujours (3 sans la phase, 2
+avec une seule piste de mouvement, 1 sans elles).
 `ols_project_load` vérifie tout avant de changer quoi que ce soit. Un set fait avec moins de paramètres (les 40 de
 la 0.1) charge ce qui correspond. Sur le FM-1, un set occupe deux objets en flash. Sur l'ordinateur, c'est le
 fichier `openvalive.set`.

@@ -8,6 +8,80 @@
 static int16_t delay_ram[48000];
 static ols_synth_t s;
 
+/* One second of a held C3 with this drive and mode (from 0.1 s): its peak, and a checksum of the samples. */
+static float drive_run(int preset, float drive, float mode, double *sum)
+{
+    static float l[256], r[256];
+    float peak = 0.0f;
+    *sum = 0.0;
+    ols_synth_init(&s, 44100.0f, delay_ram, 48000);
+    ols_synth_load_preset(&s, (va_preset_t)preset);
+    ols_synth_set_param(&s, VA_P_DRIVE, drive);
+    ols_synth_set_param(&s, VA_P_DRIVE_MODE, mode);
+    ols_synth_note_on(&s, 48, 110);
+    for (int done = 0; done < 44100; done += 256) {
+        ols_synth_render_f32(&s, l, r, 256);
+        for (int i = 0; i < 256 && done >= 4096; i++) {      /* after the first notes of the glides */
+            float a = fabsf(l[i]);
+            peak = (a > peak || !(a == a)) ? a : peak;
+            *sum += (double)l[i] * (double)(i + 1);
+        }
+    }
+    return peak;
+}
+
+/* DELAY SYNC: the DELAY TIME knob picks a note length at the tempo (1/8 at 120 BPM = 0.25 s), follows the tempo, a
+ * length the buffer cannot hold falls back to the longest that fits; off: the free time again */
+static int delay_sync_test(void)
+{
+    static engine_va_t e;
+    int bad = 0;
+    engine_va_init(&e, delay_ram, 48000);
+    engine_va_delay_sync = 1;
+    engine_va_set_param(&e, VA_P_DELAY_TIME, 5.5f / (float)VA_DELAY_SYNCS);   /* "1/8" */
+    engine_va_clock(&e, 120.0f, 0.0f);
+    bad += fabsf(e.delay.time_target - 0.25f * 44100.0f) > 2.0f;
+    engine_va_clock(&e, 100.0f, 0.0f);
+    bad += fabsf(e.delay.time_target - 0.3f * 44100.0f) > 2.0f;
+    engine_va_set_param(&e, VA_P_DELAY_TIME, 1.0f);                         /* "1/2" = 1.2 s: too long, 1/4D = 0.9 */
+    bad += fabsf(e.delay.time_target - 0.9f * 44100.0f) > 2.0f;
+    engine_va_delay_sync = 0;
+    engine_va_clock(&e, 100.0f, 0.0f);
+    bad += e.delay_bpm != 0.0f;
+    if (bad) {
+        printf("delay sync: %.0f samples (bpm %.1f)\n", (double)e.delay.time_target, (double)e.delay_bpm);
+    }
+    return bad;
+}
+
+/* The DIST modes: with Drive at 0 they change nothing (old sounds identical); with Drive up, HARD and FOLD differ
+ * from TUBE, and every one stays in range. */
+static int drive_modes_test(void)
+{
+    double tube0, hard0, fold0, tube, hard, fold;
+    int bad = 0;
+    const int init = VA_PRESET_INIT;           /* no drive of its own */
+    drive_run(init, 0.0f, 0.0f, &tube0);
+    drive_run(init, 0.0f, 0.5f, &hard0);
+    drive_run(init, 0.0f, 1.0f, &fold0);
+    float pt = drive_run(0, 0.8f, 0.0f, &tube);
+    float ph = drive_run(0, 0.8f, 0.5f, &hard);
+    float pf = drive_run(0, 0.8f, 1.0f, &fold);
+    if (tube0 != hard0 || tube0 != fold0) {
+        printf("drive modes: Drive 0 is not the same in every mode\n");
+        bad++;
+    }
+    if (tube == hard || tube == fold || hard == fold) {
+        printf("drive modes: HARD / FOLD sound like TUBE\n");
+        bad++;
+    }
+    if (!(pt > 0.01f && pt < 4.0f && ph > 0.01f && ph < 4.0f && pf > 0.01f && pf < 4.0f)) {
+        printf("drive modes: peaks %.3f %.3f %.3f\n", pt, ph, pf);
+        bad++;
+    }
+    return bad;
+}
+
 int main(void)
 {
     static float l[256], r[256];
@@ -40,6 +114,8 @@ int main(void)
             bad++;
         }
     }
-    printf("sounds: %d synth sounds play and end, %d failed\n", VA_PRESET_COUNT, bad);
+    bad += drive_modes_test();
+    bad += delay_sync_test();
+    printf("sounds: %d synth sounds play and end, DIST TUBE / HARD / FOLD, DELAY SYNC, %d failed\n", VA_PRESET_COUNT, bad);
     return bad != 0;
 }

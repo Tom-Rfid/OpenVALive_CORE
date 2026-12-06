@@ -26,7 +26,10 @@ static void on_signal(int sig)
 
 static int preset_from_name(const char *name)
 {
-    for (int i = 0; i < OLS_SOUND_COUNT; i++) {
+    for (int i = 0; i < OLS_SOUND_FIRST_USER; i++) {
+        if (!ols_sound_exists(i)) {
+            continue;
+        }
         const char *p = ols_sound_name(i);
         int j = 0;
         while (p[j] && name[j] && (p[j] | 0x20) == (name[j] | 0x20)) {

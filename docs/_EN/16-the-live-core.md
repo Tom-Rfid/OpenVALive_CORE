@@ -15,6 +15,7 @@ and in the tests. This page explains how it works and how to use it in your own 
 | `live_record.c` | REC (overdub) and CAPTURE |
 | `live_history.c` | undo / redo, clear, Creative Engine and Euclid on a track |
 | `live_scenes.c` | scenes, Morph, hold overrides, stutter |
+| `live_motion.c` | the motion lanes: a bar of 1/16 values per track, played in time as the engine's MOTION source |
 | `live_cmd.c` | commands from the event queue; the MIDI front door (`ols_live_input`) |
 | `creative.c` | the Creative Engine: pure functions on a pattern |
 | `project.c` | a whole live set as bytes (flash, file), with a CRC |
@@ -37,13 +38,25 @@ Swing moves the off-beat 16ths later, by up to two thirds of a step. Each note c
 (0–100 %, rolled once per pass) and a **ratchet** (2–4 quick hits inside its length).
 
 MIDI clock in (24 pulses per quarter = 4 ticks each) plays smoothly between pulses at the measured tempo, and
-catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus start and stop.
+catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus start and stop; with the transport
+stopped the pulses go on at the tempo (on the free-running counter), so a machine shows the tempo before START.
+
+**Motion lanes** (`live_motion.c`): each track has four lanes of 16 values (one per 1/16 of a bar, round and round),
+each aimed at a destination of its engine (`motion_dst`, va: `VA_DST_*`). At each step the transport reaches, a lane's
+value goes to the engine's `motion_lane(dst, v)`: it rides on the sound there, 0.5 = none, as a matrix slot at half
+depth would (CUTOFF ±30 semitones), without changing the sound. A lane aimed at 0 is the engine's `motion`, the VA's
+MOTION source (the one lane of projects version 2). `LIVE_MOTION_WRITE` (target, b = the lane, id = its destination,
+v) gives the lane's step playing now the value (a lane off, or aimed elsewhere, starts flat at it), heard at once;
+`LIVE_MOTION_CLEAR` (b = 0 all, lane + 1 one) switches lanes off and gives their destinations back. Stopped, a lane
+keeps its last value. Projects version 3 keep the four lanes and their destinations.
 
 ## Undo per track, loops on the grid
 
 - **Undo / redo per track**: the 8-step history is shared, but each step knows its track. A track's UNDO takes its own
   newest step and leaves the other tracks alone; `OLS_TRACK_ALL` takes the newest step of any track
   (`ols_live_undo_track`, `LIVE_UNDO` with a target).
+- **Mutes on the bar**: `LIVE_MUTE_TOGGLE` mutes at once; unmuted while playing, the track comes back on the next bar
+  (`unmute_bar`; toggled again before it: it stays out; stopped: at once).
 - **Loops (stutter) per track**: a loop runs on one track or on all (`ols_live_stutter_track`). A new length while
   one runs on the same tracks divides it again, as a DJ loop does: the same start, the playhead going on in it (past
   the new length: back to its start). Let go, it stops on the next 1/16 (no note cut in its middle) and the music is
@@ -135,8 +148,9 @@ All of them are pure functions (`creative.h`) and are tested for order, range an
 ## Live sets (projects)
 
 `ols_project_save` writes "OLSP" version 4: tempo, swing, quantize (a bit for older readers, not read back), then per track the mute, gain, engine kind
-(the loop's phase in whole bars above it), every parameter and the loop, then the scenes, a byte a track for the
-motion lanes (0 here; the themed firmwares' sets carry them), and a CRC-32 at the end. Versions 1 to 3 load. `ols_project_load` checks everything
+(the loop's phase in whole bars above it), every parameter and the loop, then the scenes, then the motion lanes (per
+track: a bit a lane, then each lane on: its destination and its 16 steps), and a CRC-32 at the end. Versions 1 to 3
+still load (3 without the phase, 2 with one lane, 1 without the lanes). `ols_project_load` checks everything
 before it changes anything. A set made with fewer parameters (0.1's 40) loads what fits. On the FM-1 a set takes
 two flash objects. On the desktop it is the file `openvalive.set`.
 

@@ -30,6 +30,7 @@ OpenVALive before loads defaults instead of misreading your data.
 
 | You want to... | Change | Keep untouched if possible |
 |---|---|---|
+| the sounds: which ones, their order, the families, the sounds at start | `sounds.conf` (section 3b) | the sound numbers (`bank.h`) |
 | a new sound engine | add `core/engines/<name>/` ([07](07-writing-an-engine.md)) | `core/dsp/` APIs |
 | a different UI on the FM-1 | `app/src/ui_*.c` | `app_audio.c` (the real-time rules) |
 | other knobs / MIDI CCs | `KNOB_PARAM` in `app_state.c`, `midi_in_map_cc` in `app.c` | — |
@@ -37,6 +38,69 @@ OpenVALive before loads defaults instead of misreading your data.
 | better DSP | `core/dsp/*` + a test in `tests/` | function names and signatures |
 
 The more your changes live in **new files**, the easier it is to pull upstream fixes (`git pull upstream main`).
+
+## 3b. The sounds: `sounds.conf`
+
+`sounds.conf` (at the top of this repository) lists every sound by its name as the screen shows it, family by family:
+
+```
+[PERC]
+PLUCK
+~METAL        # built, hidden at start (the SOUNDS screen offers it again)
+-CLICK        # not built: left out of the firmware (~190 bytes of flash each)
+
+[START]
+T1 = ACID 303
+A = LEAD      # a synth sound
+PADS = DRUMS 808
+```
+
+- **The order**: inside a family, the lines are PRESET's order; the families' order is OCT- / OCT+'s (F1 first).
+  The nine families (ACID BASS DRUMS PERC LEAD KEYS SOFT FX DARK) keep their names; their order and their sounds are
+  free, each keeps at least one sound.
+- **Every sound** is in one family (with `-` if you don't want it). A drum kit with `-` is not offered (its code stays:
+  the drum engine is one).
+- **[START]**: the sounds at power-on (T1–T4, A, the SMK-37's pads), before any settings are saved; a setting or a line
+  that holds a sound left out takes its line's sound here.
+- After a change: `python3 tools/sounds_conf.py`. It stops on a mistake (a name it does not know, a sound twice or in
+  no family, a family missing or with nothing built, a start sound left out) and writes `app/src/sound_conf.h` and
+  `core/engines/va/va_built.h`; `tests/run_tests.sh` fails while they do not match the file.
+- **A keyboard's own file**: copy `sounds.conf` into the keyboard's repository (`targets/<board>/sounds.conf`), write
+  its headers there with `python3 va/tools/sounds_conf.py targets/<board>/sounds.conf --app
+  targets/<board>/sound_conf.h --va targets/<board>/va_built.h`, and build with `APP_SOUND_CONF` and `OLS_VA_BUILT`
+  naming them (`-DAPP_SOUND_CONF='"…/sound_conf.h"' -DOLS_VA_BUILT='"…/va_built.h"'`).
+- **Sound numbers are fixed for good** (`core/engines/bank.h`): synth sounds 0–191, drum kits from 192, USER 1–8 from
+  208. A new synth sound takes the next free number at the end of `va_preset_t`; the settings, the live sets and the
+  USER sounds' origins never move. To add one: its table in `engine_va_presets.c`, its name, a line in `sounds.conf`,
+  then `python3 tools/level_sounds.py` to set its level.
+
+## 3c. Themes: `profiles/` (electro, kids...)
+
+A **theme** is a firmware built for one use: the same engine, Live Core, screens and controls, with its own sounds,
+boot picture and settings at start. Electro (the acid / techno sounds of the root `sounds.conf`) is the default; each
+other theme is a folder under `profiles/`:
+
+| File | What it is |
+|---|---|
+| `profile.h` | its name, the paths of its headers, MAX VOLUME and SCALE LOCK at start (`OLS_PROFILE_MAX_VOL`, `OLS_PROFILE_SCALE`) |
+| `sounds.conf` | its sounds, as the root one, but its **own families** (1 to 9, up to 10 letters each) and only the sounds it names are built |
+| `sound_conf.h`, `va_built.h` | written by `python3 tools/sounds_conf.py --profile <name>` (the tests check they match) |
+| `splash.png`, `splash_data.h` | its boot picture (240 × 240) and the header `tools/make_splash_picture.py` makes from it (a palette and runs, about 14 KB); the firmware writes "KIDS  V_x.y.z" under it |
+| `draw_splash.py` | (kids) draws `splash.png` from the fonts, as validated |
+
+A theme is chosen when the firmware is built, with `OLS_PROFILE_<NAME>` (`profiles/select.h` maps it to its folder):
+on the FM-1, `sh scripts/profile.sh kids` then `build.py targets/fm1-kids`; on the SMK-37, `build.py --profile kids`.
+Each release has one firmware per theme. A theme's own synth sounds are added to the engine like any other (numbers
+0–191 are room for all themes) and left out of the others (`-` in the root `sounds.conf`).
+
+Settings keep the theme that saved them: installing another theme over them starts with that theme's sounds, hidden
+sounds, pad kit, MAX VOLUME and SCALE LOCK; the octaves, MIDI, drum keys, EQ, USER sounds and live sets are kept.
+
+**Kids** (`profiles/kids`): 8 families (MAGIC, ANIMALS, TOYS, BAND, SOFT, BASS, CARTOON, DRUMS), 54 sounds of which 20
+are its own (SPARKLE, WAND, BUBBLES, RAINBOW, MEOW, BIRD, FROG, BEE, DUCK, TOY PIANO, XYLO, BOING, ACCORDION, TUBA,
+BOUNCE BASS, FALL, SLIDE, HONK, ZIP, SPLASH: all made by the synth engine, no samples); MAX VOLUME 70 % and SCALE LOCK
+PENTA at start. A new theme: a folder with `profile.h` and `sounds.conf`, one `#elif` in `profiles/select.h`, its name in
+the device repositories' theme lists (tests and CI).
 
 ## 4. Rules that keep it working
 

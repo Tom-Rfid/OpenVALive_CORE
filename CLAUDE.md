@@ -77,7 +77,7 @@ This repository: **MIT**. **Never copy GPL code here** (not from Felucca, not fr
 ## Known pitfalls
 
 - The JieLi compiler (device repositories) has no C library and rejects `double`: the no-libc test here catches it.
-- Saved live sets store parameters by number: new parameters go at the end; `OLS_MAX_PARAMS` (61) bounds them and a
+- Saved live sets store parameters by number: new parameters go at the end; `OLS_MAX_PARAMS` (62: the DIST mode) bounds them and a
   full live set must fit two FM-1 flash objects (checked at compile time in `app/src/app_settings.c`).
 
 ## Docs style

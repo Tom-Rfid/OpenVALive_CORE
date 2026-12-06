@@ -61,8 +61,10 @@ static const struct {
 #define SCOPE_ALL 0u                /* ARG_SCOPE: 0 every track, 1..4 one track, 5 the selected one */
 #define SCOPE_SELECTED 5u
 
-#define MAP_MAGIC 0x4F4C4D32u       /* "OLM2" */
+#define MAP_MAGIC 0x4F4C4D33u       /* "OLM3": the DIST page */
+#define MAP_MAGIC_V2 0x4F4C4D32u    /* "OLM2": every slot, 7 pages (no DIST) */
 #define MAP_MAGIC_V1 0x4F4C4D31u    /* "OLM1": USER's knobs and the target's controls only */
+#define V2_PAGES 7u
 #define MAP_V1_SLOTS 10u
 typedef struct {
     uint32_t magic;
@@ -76,8 +78,15 @@ typedef struct {
     uint8_t target[MAP_V1_SLOTS];
     uint8_t arg[MAP_V1_SLOTS];
 } control_map_v1_t;
+typedef struct {
+    uint32_t magic;
+    uint8_t target[MAP_ALL_SLOTS];
+    uint8_t arg[MAP_ALL_SLOTS];
+    uint8_t order[V2_PAGES];
+    uint8_t page_off;
+} control_map_v2_t;
 static const uint8_t PAGE_ORDER_DEFAULT[PAGE_COUNT] = {
-    PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_EQ, PAGE_DRUM
+    PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_EQ, PAGE_DRUM, PAGE_DIST
 };
 
 static control_map_t cmap;
@@ -116,7 +125,7 @@ void app_update_mode(void);
 #define CONF_UPDATE_ROWS 0
 #endif
 enum { CONF_PLAY_MODE, CONF_DRUM_MAP, CONF_PERC, CONF_KEYS_SCREEN = CONF_PERC + APP_PERC_COUNT, CONF_HELP, CONF_QUANT, CONF_FORCE,
-       CONF_UPDATE, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
+       CONF_MAX_VOL, CONF_SCALE, CONF_CFORCE, CONF_DSYNC, CONF_REVERB, CONF_RSIZE, CONF_MOTION, CONF_UPDATE = CONF_MOTION + OLS_MOTION_LANES, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
        CONF_MENU = CONF_NEW_PAGE + TRACKS + 1, CONF_ROWS };
 /* the menu buttons: one pressed leaves a set-up screen (what it changed is kept) */
 #define MENU_BUTTONS ((1u << B_HOME) | (1u << B_GLO) | (1u << BTN_PAGES) | (1u << B_ARP) | (1u << BTN_PERFORM) \
@@ -187,13 +196,25 @@ static void conf_name(uint32_t c, char *t)
 {
     if (c >= CONF_PERC && c < CONF_PERC + APP_PERC_COUNT) {
         perc_row_name(c - CONF_PERC, t);
+    } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
+        copy_text(t, "MOTION K1", 16);
+        t[8] = (char)('1' + (c - CONF_MOTION));
+    } else if (c == CONF_CFORCE) {
+        copy_text(t, "CREATIVE FORCE", 16);
+    } else if (c == CONF_DSYNC) {
+        copy_text(t, "DELAY TIME", 16);
+    } else if (c == CONF_REVERB) {
+        copy_text(t, "REVERB", 16);
+    } else if (c == CONF_RSIZE) {
+        copy_text(t, "REVERB SIZE", 16);
     } else if (c >= CONF_NEW_PAGE && c < CONF_MENU) {
         copy_text(t, NEW_PAGE_LINE[c - CONF_NEW_PAGE], 16);
     } else {
         copy_text(t, c == CONF_PLAY_MODE ? "PLAY MODE" : (c == CONF_DRUM_MAP ? "DRUM KEYS"
                      : (c == CONF_KEYS_SCREEN ? "KEYS ON SCREEN" : (c == CONF_HELP ? "HELP AT START"
                      : (c == CONF_QUANT ? "QUANTIZE" : (c == CONF_FORCE ? "QUANT FORCE"
-                     : (CONF_UPDATE_ROWS && c == CONF_UPDATE ? "M-FLASHER MODE" : "MENU")))))), 16);
+                     : (c == CONF_MAX_VOL ? "MAX VOLUME" : (c == CONF_SCALE ? "SCALE LOCK"
+                     : (CONF_UPDATE_ROWS && c == CONF_UPDATE ? "M-FLASHER MODE" : "MENU")))))))), 16);
     }
 }
 
@@ -220,6 +241,35 @@ static const char *conf_text(uint32_t c)
     }
     if (c == CONF_QUANT) {
         return QUANT_TEXT[mirror.quantize % 3u];
+    }
+    if (c == CONF_SCALE) {
+        return SCALE_TEXT[set.scale % SCALES];
+    }
+    if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
+        return VA_MOD_DST_NAMES[motion_dst_of(c - CONF_MOTION)];   /* where that knob's lane acts */
+    }
+    if (c == CONF_DSYNC) {
+        return (set.clock & DELAY_FREE_BIT) ? "FREE" : "SYNC";   /* SYNC: note lengths at the tempo */
+    }
+    if (c == CONF_REVERB) {
+        static const char *const REV_TEXT[REVERB_LEVELS + 1u] = { "OFF", "15%", "30%", "45%", "55%", "70%", "85%",
+                                                                   "100%" };
+        return REV_TEXT[(uint32_t)set.clock >> REVERB_SHIFT];
+    }
+    if (c == CONF_RSIZE) {
+        return (set.clock & REVERB_HALL_BIT) ? "HALL" : "ROOM";
+    }
+    if (c == CONF_CFORCE) {
+        return force_text() + 6;                /* "50%" / "VEL" (the creative gestures' strength) */
+    }
+    if (c == CONF_MAX_VOL) {
+        static char vol[8];
+        if (!set.max_vol) {
+            return "100 %";
+        }
+        int_text(set.max_vol, vol);
+        text_cat(vol, " %");
+        return vol;
     }
     if (c == CONF_FORCE) {
         static char force[8];
@@ -258,6 +308,31 @@ static void conf_turn(uint32_t c, int32_t turn)
         mapui.drawn = 0;
         return;
 #endif
+    } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {   /* PITCH .. DELAY, round */
+        uint32_t k = c - CONF_MOTION;
+        int32_t d = (int32_t)motion_dst_of(k) + step;
+        d = d < 1 ? VA_DST_COUNT - 1 : (d >= VA_DST_COUNT ? 1 : d);
+        motion_dst_set(k, (uint8_t)d);
+    } else if (c == CONF_DSYNC) {
+        set.clock ^= DELAY_FREE_BIT;
+        engine_va_delay_sync = !(set.clock & DELAY_FREE_BIT);
+    } else if (c == CONF_REVERB) {              /* OFF, then 7 levels */
+        int32_t lv = (int32_t)((uint32_t)set.clock >> REVERB_SHIFT) + step;
+        lv = lv < 0 ? 0 : (lv > (int32_t)REVERB_LEVELS ? (int32_t)REVERB_LEVELS : lv);
+        set.clock = (uint8_t)((set.clock & ((1u << REVERB_SHIFT) - 1u)) | ((uint32_t)lv << REVERB_SHIFT));
+    } else if (c == CONF_RSIZE) {
+        set.clock ^= REVERB_HALL_BIT;
+    } else if (c == CONF_CFORCE) {
+        force_turn(turn);
+        mapui.drawn = 0;
+        return;                                 /* (not a setting: until power-off) */
+    } else if (c == CONF_SCALE) {           /* OFF, MAJOR, MINOR, PENTA, PENTA MIN, BLUES (from C) */
+        set.scale = (uint8_t)clamp((int32_t)set.scale + step, SCALE_OFF, SCALES - 1);
+    } else if (c == CONF_MAX_VOL) {         /* 20..100 % by 5 (100 % kept as 0: no ceiling) */
+        int32_t pct = set.max_vol ? (int32_t)set.max_vol : 100;
+        pct = clamp(pct + (int32_t)MAX_VOL_STEP * step, (int32_t)MAX_VOL_MIN, 100);
+        set.max_vol = (uint8_t)(pct >= 100 ? 0 : pct);
+        set_master_cap(set.max_vol);
     } else if (c == CONF_QUANT || c == CONF_FORCE) {
         if (c == CONF_QUANT) {
             mirror.quantize = (uint8_t)clamp((int32_t)mirror.quantize + step, OLS_QUANT_OFF, OLS_QUANT_AUTO);
@@ -288,6 +363,24 @@ static void conf_default(uint32_t c)
         set.keys_screen = APP_KEYS_SCREEN;
     } else if (c == CONF_HELP) {
         set.no_help = 0;                        /* ON */
+    } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
+        motion_dst_set(c - CONF_MOTION, 0);     /* its default */
+    } else if (c == CONF_DSYNC) {
+        set.clock &= (uint8_t)~DELAY_FREE_BIT;
+        engine_va_delay_sync = 1;
+    } else if (c == CONF_REVERB) {
+        set.clock &= (uint8_t)((1u << REVERB_SHIFT) - 1u);   /* OFF */
+    } else if (c == CONF_RSIZE) {
+        set.clock &= (uint8_t)~REVERB_HALL_BIT;
+    } else if (c == CONF_CFORCE) {
+        ui.force = FORCE_DEFAULT;
+        mapui.drawn = 0;
+        return;
+    } else if (c == CONF_SCALE) {
+        set.scale = OLS_PROFILE_SCALE;          /* the theme's: off on electro, PENTA on kids */
+    } else if (c == CONF_MAX_VOL) {
+        set.max_vol = OLS_PROFILE_MAX_VOL;      /* the theme's: none on electro, 70 % on kids */
+        set_master_cap(set.max_vol);
     } else if (c == CONF_QUANT || c == CONF_FORCE) {
         mirror.quantize = OLS_QUANT_AUTO;
         mirror.quant_force = OLS_QUANT_FORCE;
@@ -342,7 +435,7 @@ static uint32_t page_after(uint32_t p)
     }
     for (uint32_t i = 1; i <= PAGE_COUNT; i++) {
         uint32_t q = cmap.order[(at + i) % PAGE_COUNT];
-        if (!((cmap.page_off >> q) & 1u) && (q != PAGE_DRUM || drum_line())) {
+        if (!((cmap.page_off >> q) & 1u) && (q != PAGE_DRUM || drum_line()) && (q != PAGE_DIST || dist_line())) {
             return q;
         }
     }
@@ -402,10 +495,35 @@ static int map_migrate_v1(void)
     return 1;
 }
 
+/* OLM2: everything as it was, DIST added at the end of the pages' order (and shown): FX goes through the other pages
+ * as before */
+static int map_migrate_v2(void)
+{
+    static control_map_v2_t old;
+    int size = plat_store_load(OBJ_MAP, &old, sizeof old);
+    if (size != (int)sizeof old || old.magic != MAP_MAGIC_V2) {
+        return 0;
+    }
+    cmap.magic = MAP_MAGIC;
+    for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {
+        cmap.target[s] = old.target[s];
+        cmap.arg[s] = old.arg[s];
+    }
+    for (uint32_t i = 0; i < V2_PAGES; i++) {
+        cmap.order[i] = old.order[i];
+    }
+    cmap.order[V2_PAGES] = PAGE_DIST;
+    cmap.page_off = (uint8_t)(old.page_off & ~(1u << PAGE_DIST));
+    if (!map_valid((int)sizeof cmap)) {
+        map_defaults();                         /* a broken OLM2: the defaults rather than a guess */
+    }
+    return 1;
+}
+
 static void map_load(void)
 {
     int size = plat_store_load(OBJ_MAP, &cmap, sizeof cmap);
-    if (!map_valid(size) && !map_migrate_v1()) {
+    if (!map_valid(size) && !map_migrate_v2() && !map_migrate_v1()) {
         map_defaults();
     }
     for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {

@@ -25,8 +25,8 @@
  *
  * Hold a layer button and play the white keys (the 16 white keys, F3 to G5). On a track, ARP / SEQ / GLO + key only
  * names the gesture ("LET GO .."): the button let go first takes it (mint), the key first gives it up (orange).
- *   ARP  creative    MUTATE HUMANIZE FILL SIMPLIFY ROT< ROT> REVERSE TRANSP- TRANSP+ EXPAND
- *                    CONTRACT CHANCE RATCHET OCT- OCT+   (the harder you hit, the stronger)
+ *   ARP  creative    MUTATE HUMANIZE FILL SIMPLIFY TRANSP- TRANSP+ EXPAND CONTRACT CHANCE RATCHET OCT- OCT+
+ *                    (the harder you hit, the stronger)
  *   GLO  scenes      keys 1-8 recall scene 1-8 (playing: on the next bar, cut or cross-fade: SETUP page),
  *                    keys 9-16 store scene 1-8
  *   SEQ  perform     LOOP 1 BAR 1/2 1/4 1/8 1/16 (1/32), SLICER, DELAY THROW (the time effects), FILTER SHUT, FILTER
@@ -34,10 +34,14 @@
  *                    BREAK (drums out), SOLO, DRUMS ONLY, ALL OUT, ALL FX OFF. Taken: on, latched (again: off);
  *                    on A: hold the key = while held, tap = latched. SEQ tapped: the loop lets go (A: every loop).
  *                    Tracks taken out come back on the next bar, on the one.
- *   SEL  tracks      MUTE 1 2 3 4 (at once), (free), A VOL (the levels brought together over the longest loop), then
- *                    valid on release (SEL let go first): CLOCK IN, CLOCK OUT, EUCLID 3..8 hits, CONTROLLER;
- *                    black keys: 1st MUTE ALL 4 (A plays on), 3rd LOOP EDIT (at once), 4th CLEAR TRACK (A: every
- *                    track; valid on release)
+ *   SEL  tracks      MUTE 1 2 3 4, MUTE OTHERS (the selected track alone; again: the mutes back) (at once), A VOL
+ *                    (the levels brought together over the longest loop), then valid on release (SEL let go first):
+ *                    ROTATE < >, REVERSE, (free), EUCLID 3..8 hits; black keys: 1st MUTE ALL 4 (A plays on), 3rd LOOP
+ *                    EDIT (at once), 4th CLEAR TRACK (A: every track; valid on release)
+ *   FX   pages       keys 1-7 go to SOUND MOOD LIVE SETUP USER EQ (DRUM EQ on drums) DIST at once; black keys, valid
+ *                    on release: 1st the wheel BEND / PAN (SMK-37), 3rd FX RESET (the line as made)
+ *   HOME             1-3 PANIC RESTART STOP, 7 OPTIONS, 8 SOUNDS, 4th black LOOP EDIT, then the quick settings on
+ *                    the right: CLOCK IN, CLOCK OUT, FULL MIDI, DRUMS ORIGINAL, DRUMS GM (all valid on release)
  *
  * Hold SEL and turn PRESET: MIDI IN channel (ALL, 1..16, CLOCK only: follow a drum machine
  * without playing its notes). Key pressure (aftertouch) opens the filter and deepens the vibrato.
@@ -67,9 +71,17 @@ static const uint8_t BLACK_KEY[BLACK_KEYS] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 2
 #define KEY_SAVE_ALL 13u                        /* SAVE + the sixth black key (between LOAD 8 and SAVE 1): SAVE ALL */
 #define KEY_AVOL 9u                             /* SEL + the 6th white key (D4): A VOL, the levels brought together */
 #define KEY_SEL_CLEAR 8u                        /* SEL + the 4th black key (C#4): CLEAR (its role's w: 5) */
+#define KEY_SEL_UNMUTE 3u                       /* SEL + the 2nd black key (G#3): UNMUTE ON BAR / LOOP, at once */
 #define KEY_SEL_LEDIT 5u                        /* SEL + the 3rd black key (A#3): LOOP EDIT, at once (as HOME + C#4) */
-#define FX_DRUMS_ORIGINAL 5                     /* FX + the 6th / 7th white keys (D4 / E4): the drum keys ORIGINAL / GM */
-#define FX_DRUMS_GM 6
+#define FX_PAGE_KEYS 7                          /* FX + white keys 1-7: the knob pages at once */
+#define FX_RESET 0                              /* FX + the 3rd black key: FX RESET (its role's w), the 1st: the wheel */
+#define FX_WHEEL 13
+/* HOME + the five white keys on the right: the quick settings (valid on release) */
+#define HOME_CLOCK_IN 11
+#define HOME_CLOCK_OUT 12
+#define HOME_FULL_MIDI 13
+#define HOME_DRUMS_ORIGINAL 14                  /* the drum keys: ORIGINAL / GM */
+#define HOME_DRUMS_GM 15
 
 /* the Creative Engine on the white keys (ARP held): operation and argument */
 static const struct {
@@ -79,13 +91,18 @@ static const struct {
 } CREATIVE_KEY[WHITE_KEYS] = {
     { CREATIVE_MUTATE, 0, "MUTATE" },       { CREATIVE_HUMANIZE, 0, "HUMANIZE" },
     { CREATIVE_FILL, 0, "FILL" },           { CREATIVE_SIMPLIFY, 0, "SIMPLIFY" },
+    { CREATIVE_TRANSPOSE, -1, "TRANSP -1" }, { CREATIVE_TRANSPOSE, 1, "TRANSP +1" },
+    { CREATIVE_EXPAND, 0, "EXPAND" },       { CREATIVE_CONTRACT, 0, "CONTRACT" },
+    { CREATIVE_CHANCE, 0, "CHANCE" },       { CREATIVE_RATCHET, 0, "RATCHET" },
+    { CREATIVE_TRANSPOSE, -12, "OCTAVE -" }, { CREATIVE_TRANSPOSE, 12, "OCTAVE +" },
+    /* the edits on SEL (white keys 7-9), not on ARP's keys */
     { CREATIVE_ROTATE, -1, "ROTATE <" },    { CREATIVE_ROTATE, 1, "ROTATE >" },
-    { CREATIVE_REVERSE, 0, "REVERSE" },     { CREATIVE_TRANSPOSE, -1, "TRANSP -1" },
-    { CREATIVE_TRANSPOSE, 1, "TRANSP +1" }, { CREATIVE_EXPAND, 0, "EXPAND" },
-    { CREATIVE_CONTRACT, 0, "CONTRACT" },   { CREATIVE_CHANCE, 0, "CHANCE" },
-    { CREATIVE_RATCHET, 0, "RATCHET" },     { CREATIVE_TRANSPOSE, -12, "OCTAVE -" },
-    { CREATIVE_TRANSPOSE, 12, "OCTAVE +" }, { CREATIVE_COUNT, 0, "" },
+    { CREATIVE_REVERSE, 0, "REVERSE" },     { CREATIVE_COUNT, 0, "" },
 };
+#define ARP_KEYS 12                             /* ARP's white keys 1-12; ROTATE < > and REVERSE (12-14): SEL's 7-9 */
+#define SEL_EDIT_FIRST 6                        /* SEL + white key 7 / 8 / 9: ROTATE <, ROTATE >, REVERSE */
+#define SEL_EDIT_CREATIVE 12
+#define SEL_EUCLID_FIRST 10                     /* SEL + white keys 11-16: EUCLID 3..8 */
 
 /* The perform effects (FX held + white key). */
 enum { FX_LOOP, FX_ROLE, FX_MUTE, FX_ALL_OFF, FX_SLICE };
@@ -145,7 +162,8 @@ static const char *const QUANT_TEXT[3] = { "OFF", "1/16", "AUTO" };
  * to the grid): OPTION CONTROL's, kept with the settings, not changed while playing */
 static void quant_send(void)
 {
-    set.quant = (uint8_t)(QUANT_SET | (mirror.quantize & 3u) | ((mirror.quant_force / 10u) << 2));
+    set.quant = (uint8_t)(QUANT_SET | (set.quant & UNMUTE_LOOP_BIT) | (mirror.quantize & 3u)
+                          | ((mirror.quant_force / 10u) << 2));
     send_live(LIVE_QUANTIZE, mirror.quantize, mirror.quant_force, 0.0f, 0);
 }
 
@@ -240,15 +258,19 @@ static const char *armed_name(uint8_t role, int w)
         return PERFORM_KEY[w].name;
     }
     if (role == KEY_ARMED_HOME) {
+        static const char *const QUICK[5] = { "CLOCK IN", "CLOCK OUT", "FULL MIDI", "DRUMS ORIGINAL", "DRUMS GM" };
+        if (w >= HOME_CLOCK_IN && w <= HOME_DRUMS_GM) {
+            return QUICK[w - HOME_CLOCK_IN];
+        }
         return w == 0 ? "PANIC" : (w == 1 ? "RESTART" : (w == 2 ? "STOP ALL" : (w == HOME_SOUNDS ? "SOUNDS"
                : (w == HOME_LOOP_EDIT ? "LOOP EDIT" : "OPTIONS"))));
     }
-    if (role == KEY_ARMED_FX && w == 13) {
+    if (role == KEY_ARMED_FX && w == FX_WHEEL) {
         return set.wheel_pan ? "WHEEL BEND" : "WHEEL PAN";   /* what letting go switches the wheel to */
     }
     if (role == KEY_ARMED_SEL) {                /* the tracks layer's set-up keys */
-        static const char *const SEL_NAME[11] = { "CLEAR TRACK", "", "CLOCK IN", "CLOCK OUT", "EUCLID 3", "EUCLID 4",
-                                                  "EUCLID 5", "EUCLID 6", "EUCLID 7", "EUCLID 8", "FULL MIDI" };
+        static const char *const SEL_NAME[11] = { "CLEAR TRACK", "ROTATE <", "ROTATE >", "REVERSE", "", "EUCLID 3",
+                                                  "EUCLID 4", "EUCLID 5", "EUCLID 6", "EUCLID 7", "EUCLID 8" };
         return w >= 5 && w <= 15 ? SEL_NAME[w - 5] : (w == SEL_AVOL ? "A VOL" : "");
     }
     if (role == KEY_ARMED_REC) {                /* REC + the leftmost white key: the track's loop reset (cleared) */
@@ -265,7 +287,12 @@ static const char *armed_name(uint8_t role, int w)
         return t;
     }
     if (role == KEY_ARMED_FX) {
-        return w == FX_DRUMS_ORIGINAL ? "DRUMS ORIGINAL" : (w == FX_DRUMS_GM ? "DRUMS GM" : (ui.on_a ? "A RESET" : "TRACK RESET"));
+        copy_text(t, ui.on_a ? "FX RESET A" : "FX RESET T1", sizeof t);   /* the line as made: its effects off,
+                                                 * unmuted, octave 0, level at unity */
+        if (!ui.on_a) {
+            t[10] = (char)('1' + mirror.track);
+        }
+        return t;
     }
     copy_text(t, w >= 8 ? "SAVE " : "LOAD ", sizeof t);       /* GLO: LOAD 1-8 on the left, SAVE 1-8 on the right */
     int_text(w % 8 + 1, t + 5);
@@ -292,11 +319,165 @@ static void say_undo(const char *what)
     app_say(what, t);
 }
 
+/* The strength of a creative gesture (0..127): the FORCE set with ARP held + K1, or the key's velocity (FORCE VEL) */
+static uint32_t creative_strength(uint32_t k)
+{
+    if (ui.force == FORCE_VEL) {
+        return touch_vel(k);
+    }
+    return ((uint32_t)ui.force * 127u + 50u) / 100u;
+}
+
+/* "FORCE 50%" / "FORCE VEL" */
+static const char *force_text(void)
+{
+    static char t[12];
+    if (ui.force == FORCE_VEL) {
+        return "FORCE VEL";
+    }
+    copy_text(t, "FORCE ", sizeof t);
+    char p[6];
+    int_text(ui.force, p);
+    text_cat(t, p);
+    text_cat(t, "%");
+    return t;
+}
+
+/* CREATIVE FORCE (OPTION CONTROL): the FORCE of the creative gestures, VEL then 0 % .. 100 % by 10 % (each detent
+ * one step). Kept until power-off. 0 % undoes CHANCE and RATCHET (every note plays, one hit each). */
+static void force_turn(int32_t turn)
+{
+    int32_t f = ui.force == FORCE_VEL ? -10 : (int32_t)ui.force;
+    f = clamp(f + (turn > 0 ? 10 : -10), -10, 100);
+    ui.force = f < 0 ? FORCE_VEL : (uint8_t)f;
+    app_say("CREATIVE", force_text());
+}
+
+/* ------------------------------------------------------------ the motion lanes (ARP or REC held + K1..K4)
+ *
+ * The loop playing, ARP (or REC) held and K1..K4 turned: the selected synth track's lane for that knob records. Each
+ * 1/16 step the playhead passes takes the knob's value, as long as the button is held, so the movement is drawn into
+ * the bar and plays again every bar (core/live/live_motion.c). Each knob has its destination, MOTION K1..K4 in OPTION
+ * CONTROL (CUTOFF, RESO, DELAY, PW at first): the lane rides on the sound there, 50 % = none, the sound itself does
+ * not change. ARP + the 1st black key clears the track's lanes. Held, ARP shows the four lanes on the knob bars. */
+static const uint8_t MOTION_DEFAULT[OLS_MOTION_LANES] = { VA_DST_CUTOFF, VA_DST_RESO, VA_DST_DELAY, VA_DST_PW };
+
+static uint8_t motion_dst_of(uint32_t k)
+{
+    uint8_t d = (uint8_t)((ui.motion_dst[k >> 1] >> ((k & 1u) * 4u)) & 15u);
+    return d == 0u || d >= VA_DST_COUNT ? MOTION_DEFAULT[k] : d;
+}
+
+static void motion_dst_set(uint32_t k, uint8_t d)
+{
+    uint8_t *p = &ui.motion_dst[k >> 1];
+    uint32_t sh = (k & 1u) * 4u;
+    *p = (uint8_t)((*p & ~(15u << sh)) | ((uint32_t)(d & 15u) << sh));
+}
+
+static uint8_t playing_step(void)
+{
+    return (uint8_t)((live.clock.tick / OLS_TICKS_PER_STEP) % OLS_MOTION_STEPS);
+}
+
+/* lane k's value now on track t (its step playing), 0.5 if it is off or aimed elsewhere */
+static float motion_now(uint8_t t, uint32_t k)
+{
+    const ols_track_t *tr = &live.track[t];
+    if (!((tr->motion_on >> k) & 1u) || tr->motion_dst[k] != motion_dst_of(k)) {
+        return 0.5f;
+    }
+    return (float)tr->motion[k][playing_step()] * (1.0f / 255.0f);
+}
+
+/* ARP or REC held, on a synth track: the knobs are the motion lanes */
+static int motion_held(void)
+{
+    return (button_held(ui.buttons, B_ARP) || (button_held(ui.buttons, B_REC) && !ui.punch)) && !ui.on_a;
+}
+
+/* "+20%": a lane's value as the change it makes */
+static void motion_value_text(float v, char *t)
+{
+    int32_t p = (int32_t)((v - 0.5f) * 200.0f + (v >= 0.5f ? 0.5f : -0.5f));
+    t[0] = 0;
+    if (p > 0) {
+        copy_text(t, "+", 2);
+    }
+    int_text(p, t + (p > 0 ? 1 : 0));
+    text_cat(t, "%");
+}
+
+static void motion_say(void)
+{
+    char t[8];
+    uint32_t k = (uint32_t)ui.motion_rec - 1u;
+    motion_value_text(ui.motion_val, t);
+    char h[20] = "MOTION ";
+    text_cat(h, VA_MOD_DST_NAMES[motion_dst_of(k)]);
+    app_say(h, t);
+}
+
+/* ARP or REC held + knob k */
+static void motion_turn(uint32_t k, int32_t turn)
+{
+    uint8_t t = mirror.track;
+    if (ui.on_a) {
+        app_say("MOTION", "ON THE TRACKS");    /* (A plays, it keeps no loop: nothing to record into) */
+        return;
+    }
+    if (track_api(t) != &ENGINE_VA_API) {
+        app_say("MOTION", "SYNTH TRACKS");
+        return;
+    }
+    if (!live.clock.running) {
+        app_say("MOTION", "PLAY TO RECORD");
+        return;
+    }
+    if (ui.motion_rec != k + 1u) {
+        ui.motion_rec = (uint8_t)(k + 1u);
+        ui.motion_val = motion_now(t, k);
+    }
+    ui.motion_val = fm_clampf(ui.motion_val + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+    ui.motion_sent_step = playing_step();
+    send_live(LIVE_MOTION_WRITE, (uint8_t)k, motion_dst_of(k), ui.motion_val, t);
+    motion_say();
+}
+
+/* every frame: recording, each new step the playhead reaches takes the value; the button let go (or stopped) ends it */
+static void motion_tick(uint32_t buttons)
+{
+    if (!ui.motion_rec) {
+        return;
+    }
+    if (!(button_held(buttons, B_ARP) || button_held(buttons, B_REC)) || !live.clock.running) {
+        ui.motion_rec = 0;
+        return;
+    }
+    uint8_t step = playing_step();
+    if (step != ui.motion_sent_step) {
+        ui.motion_sent_step = step;
+        uint32_t k = (uint32_t)ui.motion_rec - 1u;
+        send_live(LIVE_MOTION_WRITE, (uint8_t)k, motion_dst_of(k), ui.motion_val, mirror.track);
+    }
+}
+
+static void motion_clear(void)
+{
+    if (ui.on_a) {
+        return;
+    }
+    send_live(LIVE_MOTION_CLEAR, 0, 0, 0.0f, mirror.track);
+    ui.motion_rec = 0;
+    app_say("MOTION", "CLEAR");
+}
+
 static void arm_key(uint32_t k, int w, uint8_t role)
 {
     ui.key_role[k] = role;
     ui.key_fx[k] = (uint8_t)w;
-    ui.key_note[k] = (uint8_t)touch_vel(k);     /* (the strength of a creative gesture) */
+    ui.key_note[k] = (uint8_t)(role == KEY_ARMED_ARP ? creative_strength(k) : touch_vel(k));   /* (a creative
+                                                 * gesture's strength) */
     ui.arp_vel = ui.key_note[k];
     if (role == KEY_ARMED_ARP) {
         ui.arp_pend = 0;                        /* a new tap replaces the one chosen before */
@@ -317,7 +498,7 @@ static void creative_key(uint32_t k, int w, int armable)
         arm_key(k, w, KEY_ARMED_ARP);
         return;
     }
-    creative_gesture(w, touch_vel(k));
+    creative_gesture(w, creative_strength(k));
 }
 
 static void avol_key(void);
@@ -535,6 +716,34 @@ static int8_t *line_octave(void);
  * from its start, now; with a MIDI clock in, the clock keeps them), STOP ALL */
 static void home_key(int w)
 {
+    if (w == HOME_CLOCK_IN) {
+        mirror.clock_in = (uint8_t)!mirror.clock_in;
+        send_live(LIVE_EXTERNAL_CLOCK, mirror.clock_in, 0, 0.0f, 0);
+        set.clock = (uint8_t)(mirror.clock_in ? set.clock | CLOCK_IN_BIT : set.clock & ~CLOCK_IN_BIT);
+        mark_dirty();                           /* kept by SAVE, like the MIDI IN channel */
+        app_say("CLOCK IN", mirror.clock_in ? "MIDI" : "INTERNAL");
+        return;
+    }
+    if (w == HOME_CLOCK_OUT) {
+        mirror.clock_out = (uint8_t)!mirror.clock_out;
+        send_live(LIVE_SEND_CLOCK, mirror.clock_out, 0, 0.0f, 0);
+        set.clock = (uint8_t)(mirror.clock_out ? set.clock | CLOCK_OUT_BIT : set.clock & ~CLOCK_OUT_BIT);
+        mark_dirty();
+        app_say("CLOCK OUT", mirror.clock_out ? "ON (ALWAYS)" : "OFF");
+        return;
+    }
+    if (w == HOME_FULL_MIDI) {
+        set.controller = (uint8_t)!set.controller;
+        mark_dirty();
+        app_say("PLAY MODE", set.controller ? "FULL MIDI" : "LIVE");
+        return;
+    }
+    if (w == HOME_DRUMS_ORIGINAL || w == HOME_DRUMS_GM) {
+        set.drum_map = w == HOME_DRUMS_GM ? DRUM_MAP_GM : DRUM_MAP_ORIGINAL;
+        settings_keep();                        /* kept at once, past a power cycle (no SAVE needed) */
+        app_say("DRUM KEYS", w == HOME_DRUMS_GM ? "GM" : "ORIGINAL");
+        return;
+    }
     if (w == HOME_SOUNDS) {
         fav_open();                             /* SOUNDS: which sounds PRESET offers */
         return;
@@ -623,16 +832,15 @@ static void layer_released(uint8_t role)
             continue;
         } else if (role == KEY_ARMED_SEL && ui.key_fx[k] == SEL_AVOL) {
             avol_key();
+        } else if (role == KEY_ARMED_SEL && ui.key_fx[k] >= SEL_EDIT_FIRST && ui.key_fx[k] < SEL_EDIT_FIRST + 3) {
+            creative_gesture(SEL_EDIT_CREATIVE + ui.key_fx[k] - SEL_EDIT_FIRST, ui.key_note[k]);   /* ROTATE, REVERSE */
         } else if (role == KEY_ARMED_SEL) {
             track_key(ui.key_fx[k]);
-        } else if (ui.key_fx[k] == 0) {
+        } else if (ui.key_fx[k] == FX_RESET) {
             line_reset();
-        } else if (ui.key_fx[k] == 13) {
+        } else {
             set.wheel_pan = (uint8_t)!set.wheel_pan;   /* the pitch wheel: bend, or pan the selected track */
             settings_keep();
-        } else {
-            set.drum_map = ui.key_fx[k] == FX_DRUMS_GM ? DRUM_MAP_GM : DRUM_MAP_ORIGINAL;
-            settings_keep();                    /* kept at once, past a power cycle (no SAVE needed) */
         }
         say_taken();
         ui.given_up = 0;
@@ -824,6 +1032,90 @@ static void mute_all_key(void)
     app_say(any_playing ? "MUTE" : "UNMUTE", "ALL 4");
 }
 
+/* UNMUTE ON (SEL + the 2nd black key): a track unmuted while playing comes back on the next bar (BAR) or at its own
+ * loop's start (LOOP: its phrase from its "1"); kept with the settings */
+static void unmute_mode_key(void)
+{
+    set.quant = (uint8_t)((set.quant ^ UNMUTE_LOOP_BIT) | QUANT_SET | (mirror.quantize & 3u)
+                          | ((mirror.quant_force / 10u) << 2));
+    settings_keep();
+    send_live(LIVE_UNMUTE_LOOP, (set.quant & UNMUTE_LOOP_BIT) != 0u, 0, 0.0f, 0);
+    app_say("UNMUTE ON", (set.quant & UNMUTE_LOOP_BIT) ? "LOOP START" : "NEXT BAR");
+}
+
+/* MUTE OTHERS (SEL + white key 5): the selected track alone, the others muted; again: the mutes as they were */
+static uint8_t mo_saved, mo_track;              /* the mutes before, and the track + 1 it was for (0: none) */
+
+static int mute_others_on(void)
+{
+    if (ui.on_a || live.track[mirror.track].mute) {
+        return 0;
+    }
+    for (int t = 0; t < TRACKS; t++) {
+        if (t != mirror.track && !live.track[t].mute) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void mute_others_key(void)
+{
+    if (ui.on_a) {
+        app_say("MUTE OTHERS", "SELECT A TRACK");
+        return;
+    }
+    int back = mute_others_on();
+    uint8_t want = 0;
+    if (back) {
+        want = mo_track == mirror.track + 1u ? mo_saved : 0u;   /* (muted by hand: all back) */
+        mo_track = 0;
+    } else {
+        for (int t = 0; t < TRACKS; t++) {
+            mo_saved = (uint8_t)(t == 0 ? 0u : mo_saved);
+            mo_saved = (uint8_t)(mo_saved | (live.track[t].mute ? 1u << t : 0u));
+            want = (uint8_t)(want | (t != mirror.track ? 1u << t : 0u));
+        }
+        mo_track = (uint8_t)(mirror.track + 1u);
+    }
+    for (int t = 0; t < TRACKS; t++) {
+        if ((live.track[t].mute != 0) != (((want >> t) & 1u) != 0)) {
+            send_live(LIVE_MUTE_TOGGLE, (uint8_t)t, 0, 0.0f, 0);
+        }
+    }
+    char tr[12] = "T1 ALONE";
+    tr[1] = (char)('1' + mirror.track);
+    app_say("MUTE OTHERS", back ? "OFF" : tr);
+}
+
+/* FX + white keys 1-7: the knob pages, at once (EQ: DRUM EQ on a drum track; DIST: the synth lines and A) */
+static int drum_line(void);
+static int dist_line(void);
+static uint32_t fx_page_of(int w)
+{
+    static const uint8_t PAGE_OF_KEY[FX_PAGE_KEYS] = { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_EQ,
+                                                       PAGE_DIST };
+    return w == 5 && drum_line() ? (uint32_t)PAGE_DRUM : PAGE_OF_KEY[w];
+}
+
+static void fx_page_key(int w)
+{
+    uint32_t p = fx_page_of(w);
+    if (p == PAGE_DIST && !dist_line()) {
+        app_say("DIST", "SYNTH LINES");
+        ui.msg_style = MSG_NOT_TAKEN;
+        return;
+    }
+    set.page = (uint8_t)p;
+    mark_dirty();
+    ui.redraw = 1;
+    app_say(PAGE_NAME[p], "");
+    say_taken();
+    if (ann_on()) {
+        ann_say(PAGE_NAME[p], 0, ANN_NOW);
+    }
+}
+
 static void track_key(int w)
 {
     if (w < 4) {
@@ -832,7 +1124,7 @@ static void track_key(int w)
         t[0] = (char)('1' + w);
         app_say(live.track[w].mute ? "UNMUTE" : "MUTE", t);   /* state before the toggle */
     } else if (w == 4) {
-        /* free: MUTE ALL is on the first black key now */
+        mute_others_key();
     } else if (w == 5) {
         if (ui.on_a) {
             for (uint8_t t = 0; t < TRACKS; t++) {
@@ -843,26 +1135,12 @@ static void track_key(int w)
             send_live(LIVE_CLEAR, 0, 0, 0.0f, mirror.track);
             say_undo("CLEAR");
         }
-    } else if (w == 6) {
-        /* free: QUANTIZE is in OPTION CONTROL now (a setting, not a live gesture) */
-    } else if (w == 7) {
-        mirror.clock_in = (uint8_t)!mirror.clock_in;
-        send_live(LIVE_EXTERNAL_CLOCK, mirror.clock_in, 0, 0.0f, 0);
-        app_say("CLOCK IN", mirror.clock_in ? "MIDI" : "INTERNAL");
-    } else if (w == 8) {
-        mirror.clock_out = (uint8_t)!mirror.clock_out;
-        send_live(LIVE_SEND_CLOCK, mirror.clock_out, 0, 0.0f, 0);
-        app_say("CLOCK OUT", mirror.clock_out ? "ON" : "OFF");
-    } else if (w < 15 && ui.on_a) {
+    } else if (w >= SEL_EUCLID_FIRST && ui.on_a) {
         app_say("EUCLID", "SELECT A TRACK");
-    } else if (w < 15) {
-        uint8_t hits = (uint8_t)(w - 6);        /* 3 .. 8 hits over 16 steps */
+    } else if (w >= SEL_EUCLID_FIRST && w < 16) {
+        uint8_t hits = (uint8_t)(w - SEL_EUCLID_FIRST + 3);   /* 3 .. 8 hits over 16 steps */
         send_live(LIVE_EUCLID, hits, 16, 0.0f, mirror.track);
         say_int("EUCLID", hits, "/16");
-    } else {
-        set.controller = (uint8_t)!set.controller;
-        mark_dirty();
-        app_say("PLAY MODE", set.controller ? "FULL MIDI" : "LIVE");
     }
 }
 
@@ -919,10 +1197,32 @@ static uint32_t app_play_vel(uint32_t key_note, uint32_t velocity)
     return velocity < 1u ? 1u : velocity;
 }
 
-/* the note a key of the selected line plays (a target whose keys skip key_pressed uses it too: the SMK-37) */
+/* SCALE LOCK: each scale's notes from C, one bit a semitone (bit 0 C .. bit 11 B) */
+static const uint16_t SCALE_BITS[SCALES] = {
+    0xFFFu,                                     /* OFF: every key */
+    0xAB5u,                                     /* MAJOR: C D E F G A B */
+    0x5ADu,                                     /* MINOR: C D Eb F G Ab Bb */
+    0x295u,                                     /* PENTA: C D E G A (every key sounds right together) */
+    0x4A9u,                                     /* PENTA MIN: C Eb F G Bb */
+    0x4E9u,                                     /* BLUES: C Eb F F# G Bb */
+};
+static const char *const SCALE_TEXT[SCALES] = { "OFF", "MAJOR", "MINOR", "PENTA", "PENTA MIN", "BLUES" };
+
+/* a key's note on the scale: itself if it is in it, else the scale's note just below (C always is) */
+static uint32_t scale_note(uint32_t note)
+{
+    uint16_t bits = SCALE_BITS[set.scale % SCALES];
+    while (note > 0u && !((bits >> (note % 12u)) & 1u)) {
+        note--;
+    }
+    return note;
+}
+
+/* the note a key of the selected line plays (a target whose keys skip key_pressed uses it too: the SMK-37): a drum
+ * line its drum, a synth line the key's note, on the scale if SCALE LOCK is on */
 static uint8_t app_play_note(uint32_t note)
 {
-    return !ui.on_a && live.track[mirror.track].kind == OLS_KIND_DRUM ? drum_key_note(note) : (uint8_t)note;
+    return !ui.on_a && live.track[mirror.track].kind == OLS_KIND_DRUM ? drum_key_note(note) : (uint8_t)scale_note(note);
 }
 
 /* a user sound brings back the octave it was kept with (a factory sound keeps the line's) */
@@ -996,8 +1296,10 @@ static void key_pressed(uint32_t k, uint32_t buttons)
 
     if (button_held(buttons, B_ARP)) {
         ui.arp_used = 1;                        /* a gesture, not a tap: A's arpeggio stays */
-        if (w >= 0) {
+        if (w >= 0 && w < ARP_KEYS) {
             creative_key(k, w, button_held(held, B_ARP));
+        } else if (k == BLACK_KEY[0]) {
+            motion_clear();                     /* ARP + the 1st black key (F#3): the motion lane off */
         }
         return;
     }
@@ -1029,9 +1331,12 @@ static void key_pressed(uint32_t k, uint32_t buttons)
             }
         } else if (k == KEY_SEL_LEDIT) {
             home_key(HOME_LOOP_EDIT);           /* LOOP EDIT at once (a copy of HOME + the 4th black key) */
-        } else if (sw >= 5 && button_held(held, BTN_TRACKS)) {
-            arm_key(k, sw, KEY_ARMED_SEL);      /* CLEAR .. FULL MIDI: SEL let go first takes it (valid on release) */
-        } else if (sw >= 0) {
+        } else if (k == KEY_SEL_UNMUTE) {
+            unmute_mode_key();
+        } else if (sw >= 5 && sw != SEL_EDIT_FIRST + 3 && button_held(held, BTN_TRACKS)) {
+            arm_key(k, sw, KEY_ARMED_SEL);      /* CLEAR, ROTATE, REVERSE, EUCLID: SEL let go first takes it (valid on
+                                                 * release) */
+        } else if (sw >= 0 && sw <= 4) {        /* the mutes, MUTE OTHERS: at once */
             track_key(sw);
         } else if (k == KEY_MUTE_ALL) {
             mute_all_key();
@@ -1040,18 +1345,22 @@ static void key_pressed(uint32_t k, uint32_t buttons)
     }
     if (button_held(held, B_HOME)) {            /* HOME + white key 1 / 2 / 3 / 16, HOME let go first: PANIC / RESTART /
                                                  * STOP / the settings */
-        if ((w >= 0 && w < 3) || w == HOME_SOUNDS || w == HOME_OPTIONS) {
+        if ((w >= 0 && w < 3) || w == HOME_SOUNDS || w == HOME_OPTIONS || w >= HOME_CLOCK_IN) {
             arm_key(k, w, KEY_ARMED_HOME);
         } else if (k == BLACK_KEY[3]) {
             arm_key(k, HOME_LOOP_EDIT, KEY_ARMED_HOME);
         }
         return;
     }
-    if (button_held(held, BTN_PAGES)) {         /* FX + white key 1 / 15 / 16, FX let go first: the line's reset,
-                                                 * the drum keys original / GM */
+    if (button_held(held, BTN_PAGES)) {         /* FX + white keys 1-7: that knob page at once; the 1st black key,
+                                                 * FX let go first: the wheel BEND / PAN (SMK-37), the 3rd: FX RESET */
         ui.pages_used = 1;
-        if (w == 0 || w == FX_DRUMS_ORIGINAL || w == FX_DRUMS_GM || (APP_WHEEL && w == 13)) {
-            arm_key(k, w, KEY_ARMED_FX);
+        if (w >= 0 && w < FX_PAGE_KEYS) {
+            fx_page_key(w);
+        } else if (k == BLACK_KEY[2]) {
+            arm_key(k, FX_RESET, KEY_ARMED_FX);
+        } else if (APP_WHEEL && k == BLACK_KEY[0]) {
+            arm_key(k, FX_WHEEL, KEY_ARMED_FX);
         }
         return;
     }
@@ -1201,6 +1510,7 @@ static void button_pressed(uint32_t b, uint32_t buttons)
     if (button_held(buttons, BTN_TRACKS) && b == B_PLAY) {
         send_live(LIVE_TAP, 0, 0, 0.0f, 0);
         app_say("TAP", "TEMPO");
+        ui.msg_status = 1;                      /* (the BPM it finds: bright on the right) */
         return;
     }
     if (button_held(buttons, BTN_TRACKS) && b == B_REC) {
@@ -1305,6 +1615,7 @@ static void button_pressed(uint32_t b, uint32_t buttons)
         ui.arp_used = 0;
         ui.arp_pend = 0;
         app_say("CREATIVE", ui.on_a ? "HOLD + KEY, TAP: ARP" : "HOLD + KEY");
+        ui.msg_right = ui.on_a ? force_text() : "K: MOTION";   /* the knobs: the motion lanes (FORCE: OPTION CONTROL) */
         break;
     case B_GLO:
         app_say("SCENES", "HOLD + KEY");
@@ -1352,7 +1663,7 @@ static void save_layer_key(int w)
     if (from >= OLS_SOUND_FIRST_USER) {
         from = set.user_from[(from - OLS_SOUND_FIRST_USER) % OLS_USER_SOUNDS];
     }
-    set.user_from[u] = from < OLS_SOUND_COUNT ? from : USER_FROM_NONE;
+    set.user_from[u] = ols_sound_exists(from) ? from : USER_FROM_NONE;
     push_event(EV_PRESET, ui.on_a ? T_LIVE : line, (uint8_t)u, 1, 0, (float)set.octave[line]);   /* b = 1: keep as
                                                  * user sound u, with the octave */
     if (ui.on_a) {
@@ -1510,6 +1821,12 @@ static void edit_released(void)
 static int drum_line(void)
 {
     return !ui.on_a && live.track[mirror.track].kind == OLS_KIND_DRUM;
+}
+
+/* DIST only on a synth line (the VA) or A */
+static int dist_line(void)
+{
+    return ui.on_a || track_api(mirror.track) == &ENGINE_VA_API;
 }
 
 
@@ -1691,7 +2008,9 @@ static void scan_tempo_encoder(uint32_t buttons)
     mirror.bpm = fm_clampf(live.clock.bpm + (float)turn, 20.0f, 300.0f);   /* from the real tempo (tap tempo) */
     send_live(LIVE_TEMPO, 0, 0, mirror.bpm, 0);
     mark_dirty();
-    say_int("TEMPO", (int32_t)mirror.bpm, " BPM");
+    say_int("TEMPO", (int32_t)mirror.bpm, " BPM");   /* (spoken whole; shown: TEMPO, the BPM bright on the right) */
+    ui.msg[1][0] = 0;
+    ui.msg_status = 1;
 }
 
 static void midi_channel_turn(int32_t turn)
@@ -1717,15 +2036,7 @@ static int sound_family(int32_t sound)
     if (sound >= OLS_SOUND_FIRST_USER) {
         return FAMILIES;
     }
-    int pos = 0;
-    while (pos < OLS_SOUND_COUNT && SOUND_ORDER[pos] != sound) {
-        pos++;
-    }
-    int f = 0;
-    while (f + 1 < (int)sizeof FAMILY_AT && pos >= FAMILY_AT[f + 1]) {
-        f++;
-    }
-    return f + 1;
+    return sound >= 0 && SOUND_FAMILY[sound] ? SOUND_FAMILY[sound] : 1;
 }
 
 /* ---- the sounds PRESET offers: in its order, the hidden ones (SOUNDS screen) and the empty USER slots left out */
@@ -1735,17 +2046,20 @@ static int sound_hidden(int32_t sound)
     return sound >= 0 && sound < OLS_SOUND_TOTAL && ((set.hidden[sound >> 3] >> (sound & 7)) & 1u);
 }
 
-static int32_t sound_at(int32_t pos)            /* PRESET's order: SOUND_ORDER, then USER 1..8 */
+#define SOUND_POSITIONS ((int32_t)SOUND_ORDER_N + OLS_USER_SOUNDS)   /* PRESET's places: SOUND_ORDER, then USER 1..8 */
+
+static int32_t sound_at(int32_t pos)
 {
-    return pos < OLS_SOUND_COUNT ? SOUND_ORDER[pos] : pos;
+    return pos < (int32_t)SOUND_ORDER_N ? SOUND_ORDER[pos] : OLS_SOUND_FIRST_USER + (pos - (int32_t)SOUND_ORDER_N);
 }
 
+/* a sound's place in PRESET's order (0 for a sound not built) */
 static int32_t sound_pos(int32_t sound)
 {
-    if (sound >= OLS_SOUND_COUNT) {
-        return sound;
+    if (sound >= OLS_SOUND_FIRST_USER) {
+        return (int32_t)SOUND_ORDER_N + (sound - OLS_SOUND_FIRST_USER) % OLS_USER_SOUNDS;
     }
-    for (int32_t p = 0; p < OLS_SOUND_COUNT; p++) {
+    for (int32_t p = 0; p < (int32_t)SOUND_ORDER_N; p++) {
         if (SOUND_ORDER[p] == sound) {
             return p;
         }
@@ -1772,8 +2086,8 @@ static int32_t offered_step(int32_t sound, int32_t step, int for_a)
 {
     for (int shown = 1; shown >= 0; shown--) {
         int32_t pos = sound_pos(sound);
-        for (int32_t i = 0; i < OLS_SOUND_TOTAL; i++) {
-            pos = (pos + OLS_SOUND_TOTAL + step) % OLS_SOUND_TOTAL;
+        for (int32_t i = 0; i < SOUND_POSITIONS; i++) {
+            pos = (pos + SOUND_POSITIONS + step) % SOUND_POSITIONS;
             if (sound_offered(sound_at(pos), for_a, shown)) {
                 return sound_at(pos);
             }
@@ -1785,7 +2099,7 @@ static int32_t offered_step(int32_t sound, int32_t step, int for_a)
 /* the first sound offered of family f (or -1) */
 static int32_t family_first(int f, int for_a, int shown)
 {
-    for (int32_t pos = 0; pos < OLS_SOUND_TOTAL; pos++) {
+    for (int32_t pos = 0; pos < SOUND_POSITIONS; pos++) {
         int32_t s = sound_at(pos);
         if (sound_family(s) == f && sound_offered(s, for_a, shown)) {
             return s;
@@ -1829,7 +2143,7 @@ static const char *sound_name(int32_t sound)
     t[which][0] = 'U';
     t[which][1] = (char)('1' + u);
     t[which][2] = ' ';
-    copy_text(t[which] + 3, set.user_from[u] < OLS_SOUND_COUNT ? ols_sound_name(set.user_from[u]) : "-- NA --", 21);
+    copy_text(t[which] + 3, ols_sound_exists(set.user_from[u]) ? ols_sound_name(set.user_from[u]) : "-- NA --", 21);
     return t[which];
 }
 
@@ -2065,6 +2379,39 @@ static void drum_eq_knob(uint32_t k, int32_t turn)
     say_int(DRUM_EQ_NAME[k], (int32_t)(v * 100.0f + 0.5f), "%");
 }
 
+/* DIST page (a synth line or A, each its own): the drive's MODE (TUBE / HARD / FOLD), DRIVE, CRUSH, VOLUME */
+static const uint16_t DIST_ID[KNOB_COUNT] = { VA_P_DRIVE_MODE, VA_P_DRIVE, VA_P_CRUSH, VA_P_VOLUME };
+static const char *const DIST_NAME[KNOB_COUNT] = { "MODE", "DRIVE", "CRUSH", "VOLUME" };
+
+/* the DIST value of the selected line (A: its own sound) */
+static float dist_value(uint32_t k)
+{
+    return ui.on_a ? engine_va_get_param(&lv, DIST_ID[k]) : ui.shadow[mirror.track][DIST_ID[k]];
+}
+
+static void dist_knob(uint32_t k, int32_t turn)
+{
+    float v;
+    if (DIST_ID[k] == VA_P_DRIVE_MODE) {        /* one detent, the next mode (the middle of its range) */
+        int32_t mode = clamp((int32_t)(dist_value(k) * (float)VA_DRIVE_MODES) + (turn > 0 ? 1 : -1),
+                             0, VA_DRIVE_MODES - 1);
+        v = ((float)mode + 0.5f) / (float)VA_DRIVE_MODES;
+    } else {
+        v = fm_clampf(dist_value(k) + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+    }
+    if (ui.on_a) {
+        send_param(T_LIVE, DIST_ID[k], v);
+    } else {
+        ui.shadow[mirror.track][DIST_ID[k]] = v;
+        send_param(mirror.track, DIST_ID[k], v);
+    }
+    if (DIST_ID[k] == VA_P_DRIVE_MODE) {
+        app_say("DIST MODE", VA_DRIVE_MODE_NAMES[(int32_t)(v * (float)VA_DRIVE_MODES)]);
+    } else {
+        say_int(DIST_NAME[k], (int32_t)(v * 100.0f + 0.5f), "%");
+    }
+}
+
 /* MACRO page: ENERGY, SPACE, TENSION, DENSITY on every track at once. */
 static void macro_knob(uint32_t k, int32_t turn)
 {
@@ -2079,6 +2426,13 @@ static void scan_knobs(void)
     for (uint32_t k = 0; k < KNOB_COUNT; k++) {
         int32_t turn = detents((int)(EN_K1 + k));
         if (turn == 0) {
+            continue;
+        }
+        if (button_held(ui.buttons, B_ARP) || (button_held(ui.buttons, B_REC) && !ui.punch)) {
+            motion_turn(k, turn);               /* ARP or REC held + K1..K4: that knob's motion lane records */
+            mark_dirty();
+            ui.arp_used |= button_held(ui.buttons, B_ARP);   /* (A's arpeggio stays as it is) */
+            ui.rec_used |= button_held(ui.buttons, B_REC);   /* (REC let go: no record toggle) */
             continue;
         }
         if (ui.turned_at == 0 || plat_ms() - ui.turned_at > 400u) {
@@ -2111,6 +2465,8 @@ static void scan_knobs(void)
             macro_knob(k, turn);
         } else if (set.page == PAGE_DRUM) {
             drum_eq_knob(k, turn);
+        } else if (set.page == PAGE_DIST) {
+            dist_knob(k, turn);
         } else {
             live_knob(k, turn);
         }
@@ -2165,19 +2521,20 @@ static uint32_t keys_armable(uint32_t buttons)
         return white_mask(OLS_USER_SOUNDS, 2 * OLS_USER_SOUNDS) | (1u << KEY_SAVE_ALL);
     }
     if (button_held(buttons, B_ARP)) {
-        return ui.on_a ? 0u : white_mask(0, 15);
+        return ui.on_a ? 0u : white_mask(0, ARP_KEYS);
     }
     if (button_held(buttons, BTN_PERFORM)) {
         return ui.on_a ? 0u : white_mask(0, 5);   /* the loops (the effects act at once) */
     }
     if (button_held(buttons, BTN_TRACKS)) {
-        return white_mask(6, 16) | 1u << KEY_AVOL | 1u << KEY_SEL_CLEAR;
+        return white_mask(SEL_EDIT_FIRST, SEL_EDIT_FIRST + 3) | white_mask(SEL_EUCLID_FIRST, 16) | 1u << KEY_AVOL
+               | 1u << KEY_SEL_CLEAR;
     }
     if (button_held(buttons, B_HOME)) {
-        return white_mask(0, 3) | HOME_SETUP_KEYS;
+        return white_mask(0, 3) | HOME_SETUP_KEYS | white_mask(HOME_CLOCK_IN, 16);
     }
     if (button_held(buttons, BTN_PAGES)) {
-        return white_mask(0, 1) | white_mask(FX_DRUMS_ORIGINAL, FX_DRUMS_GM + 1) | (APP_WHEEL ? white_mask(13, 14) : 0u);
+        return 1u << BLACK_KEY[2] | (APP_WHEEL ? 1u << BLACK_KEY[0] : 0u);   /* (the pages: at once) */
     }
     return 0;
 }
@@ -2204,15 +2561,17 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         }
     } else if (button_held(buttons, BTN_TRACKS)) {
         int all_out = 1, fast = (plat_ms() / 125u) & 1u;
-        *dim = (white_mask(0, 16) & ~(1u << WHITE_KEY[4])) | (1u << KEY_MUTE_ALL) | (1u << KEY_AVOL)
+        *dim = (white_mask(0, 16) & ~(1u << WHITE_KEY[SEL_EDIT_FIRST + 3])) | (1u << KEY_MUTE_ALL) | (1u << KEY_AVOL)
                | (1u << KEY_SEL_CLEAR);
-        for (int t = 0; t < TRACKS; t++) {      /* a track playing: lit; muted: fast blink */
+        for (int t = 0; t < TRACKS; t++) {      /* a track playing: lit; muted: off; unmuted, waiting for the next
+                                                 * bar: fast blink */
             if (!live.track[t].mute) {
                 *lit |= 1u << WHITE_KEY[t];
                 all_out = 0;
-            } else {
+            } else if (live.track[t].unmute_bar) {
                 *lit |= (uint32_t)fast << WHITE_KEY[t];
                 *bl |= 1u << WHITE_KEY[t];
+                all_out = 0;
             }
         }
         if (all_out) {                          /* MUTE ALL: lit, fast blink while every track is out */
@@ -2227,15 +2586,11 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         if (!ui.on_a) {
             *lit |= 1u << KEY_SEL_LEDIT;        /* LOOP EDIT: acts at once (violet) */
         }
-        if (live.clock.external) {
-            *lit |= 1u << WHITE_KEY[7];
+        if (mute_others_on()) {
+            *lit |= 1u << WHITE_KEY[4];         /* MUTE OTHERS: the selected track plays alone */
         }
-        if (live.send_clock) {
-            *lit |= 1u << WHITE_KEY[8];
-        }
-        if (set.controller) {
-            *lit |= 1u << WHITE_KEY[15];
-        }
+        *dim |= 1u << KEY_SEL_UNMUTE;
+        *lit |= (set.quant & UNMUTE_LOOP_BIT) ? 1u << KEY_SEL_UNMUTE : 0u;   /* UNMUTE ON LOOP: lit */
     } else if (button_held(buttons, BTN_PERFORM)) {
         int blink = (plat_ms() / 125u) & 1u;
         *dim = white_mask(0, FX_KEYS);
@@ -2252,15 +2607,21 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         /* PANIC, RESTART, STOP and the three set-up screens (SOUNDS, LOOP EDIT, OPTIONS: blue on a screen keyboard)
          * offered (dim) */
         ui.keys_conf = HOME_SETUP_KEYS;
-        *dim = white_mask(0, 3) | ui.keys_conf;
+        *dim = white_mask(0, 3) | ui.keys_conf | white_mask(HOME_CLOCK_IN, 16);   /* (the quick settings: lit on) */
+        *lit |= (live.clock.external ? 1u << WHITE_KEY[HOME_CLOCK_IN] : 0u)
+                | (live.send_clock ? 1u << WHITE_KEY[HOME_CLOCK_OUT] : 0u)
+                | (set.controller ? 1u << WHITE_KEY[HOME_FULL_MIDI] : 0u)
+                | 1u << WHITE_KEY[set.drum_map == DRUM_MAP_GM ? HOME_DRUMS_GM : HOME_DRUMS_ORIGINAL];
     } else if (button_held(buttons, B_REC) && !ui.on_a) {   /* REC held: the leftmost white key RESETs the track */
         *dim = white_mask(0, 1);
     } else if (button_held(buttons, BTN_PAGES)) {
-        *dim = white_mask(0, 1) | white_mask(FX_DRUMS_ORIGINAL, FX_DRUMS_GM + 1) | (APP_WHEEL ? white_mask(13, 14) : 0u);
-                                                 /* the line's reset; the drum keys; the wheel */
-        *lit |= 1u << WHITE_KEY[set.drum_map == DRUM_MAP_GM ? FX_DRUMS_GM : FX_DRUMS_ORIGINAL];
+        *dim = white_mask(0, FX_PAGE_KEYS) | 1u << BLACK_KEY[2] | (APP_WHEEL ? 1u << BLACK_KEY[0] : 0u);
+                                                 /* the pages (the one shown: lit), FX RESET, the wheel */
+        for (int w = 0; w < FX_PAGE_KEYS; w++) {
+            *lit |= fx_page_of(w) == set.page ? 1u << WHITE_KEY[w] : 0u;
+        }
         if (APP_WHEEL && set.wheel_pan) {
-            *lit |= 1u << WHITE_KEY[13];        /* the wheel pans */
+            *lit |= 1u << BLACK_KEY[0];         /* the wheel pans */
         }
     } else if (button_held(buttons, B_SAVE)) {  /* SAVE + key 1-8 LOAD USER 1-8 (lit: one to load), 9-16 SAVE (lit:
                                                  * one there already), 6th black SAVE ALL (blinking: something to save) */
@@ -2275,7 +2636,12 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
             *bl |= 1u << KEY_SAVE_ALL;
         }
     } else if (button_held(buttons, B_ARP)) {
-        *dim = white_mask(0, 15);
+        *dim = white_mask(0, ARP_KEYS);
+        if (!ui.on_a) {                         /* MOTION CLEAR (the 1st black key): acts at once; lit (violet) while
+                                                 * the track's motion lane plays */
+            *dim |= 1u << BLACK_KEY[0];
+            *lit |= live.track[mirror.track].motion_on ? 1u << BLACK_KEY[0] : 0u;
+        }
     } else if (!ui.on_a && live.track[mirror.track].kind == OLS_KIND_DRUM) {
         /* a drum track: kicks (C) and open hats (A#) blink every half second, snares (D, E) and the closed hat
          * (F#) lit */
@@ -2427,8 +2793,9 @@ static void input(void)
     scan_track_encoder(buttons);
     scan_tempo_encoder(buttons);
     scan_preset_encoder(buttons);
-    if (set.page == PAGE_DRUM && !drum_line()) {   /* DRUM EQ shown on a synth line or A: back to SOUND */
-        set.page = PAGE_SOUND;
+    motion_tick(buttons);
+    if ((set.page == PAGE_DRUM && !drum_line()) || (set.page == PAGE_DIST && !dist_line())) {
+        set.page = PAGE_SOUND;                  /* DRUM EQ on a synth line or A, DIST on a drum line: back to SOUND */
         ui.redraw = 1;
     }
     scan_knobs();

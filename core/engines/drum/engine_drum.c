@@ -15,7 +15,7 @@ const char *const DR_PARAM_NAMES[DR_P_COUNT] = {
     "Reso", "Volume", "Bass", "Treble",
 };
 
-const char *const DR_KIT_NAMES[DR_KIT_COUNT] = { "808", "909", "TIGHT", "LOFI", "IRON" };
+const char *const DR_KIT_NAMES[DR_KIT_COUNT] = { "808", "909", "TIGHT", "LOFI", "IRON", "606", "PSY", "TOY", "PIGGY" };
 
 static const uint16_t DR_ROLES[OLS_ROLE_COUNT] = {
     [OLS_ROLE_CUTOFF] = DR_P_CUTOFF,
@@ -120,6 +120,84 @@ static void kit_iron(engine_drum_t *e)
     engine_drum_set_param(e, DR_P_CLAP_DECAY, 0.8f);
 }
 
+/* 606 style: a small dry kick (little body, a light click), a snappy short snare, thin bright ticking hats, less
+ * low end: the 303's old partner, it leaves the bass the room */
+static void kit_606(engine_drum_t *e)
+{
+    engine_drum_set_param(e, DR_P_KICK_PITCH, 0.5f);
+    engine_drum_set_param(e, DR_P_KICK_DECAY, 0.3f);
+    engine_drum_set_param(e, DR_P_KICK_CLICK, 0.45f);
+    engine_drum_set_param(e, DR_P_KICK_SWEEP, 0.4f);
+    engine_drum_set_param(e, DR_P_SNARE_TONE, 0.6f);
+    engine_drum_set_param(e, DR_P_SNARE_SNAP, 0.7f);
+    engine_drum_set_param(e, DR_P_SNARE_DECAY, 0.3f);
+    engine_drum_set_param(e, DR_P_HAT_TONE, 0.85f);
+    engine_drum_set_param(e, DR_P_HAT_DECAY, 0.25f);
+    engine_drum_set_param(e, DR_P_LEVEL_HAT, 0.5f);
+    engine_drum_set_param(e, DR_P_DRIVE, 0.05f);
+    engine_drum_set_param(e, DR_P_BASS, 0.42f);
+    engine_drum_set_param(e, DR_P_TREBLE, 0.6f);
+    engine_drum_set_param(e, DR_P_VOLUME, 0.669f);
+}
+
+/* psytrance: a short, punchy kick with a strong click and a fast sweep (the bass rolls between the kicks), a tight
+ * snare and clap, crisp hats for the off-beat, a touch of drive */
+static void kit_psy(engine_drum_t *e)
+{
+    engine_drum_set_param(e, DR_P_KICK_PITCH, 0.42f);
+    engine_drum_set_param(e, DR_P_KICK_DECAY, 0.3f);
+    engine_drum_set_param(e, DR_P_KICK_CLICK, 0.75f);
+    engine_drum_set_param(e, DR_P_KICK_SWEEP, 0.8f);
+    engine_drum_set_param(e, DR_P_SNARE_TONE, 0.55f);
+    engine_drum_set_param(e, DR_P_SNARE_SNAP, 0.8f);
+    engine_drum_set_param(e, DR_P_SNARE_DECAY, 0.3f);
+    engine_drum_set_param(e, DR_P_CLAP_DECAY, 0.4f);
+    engine_drum_set_param(e, DR_P_HAT_TONE, 0.72f);
+    engine_drum_set_param(e, DR_P_HAT_DECAY, 0.4f);
+    engine_drum_set_param(e, DR_P_DRIVE, 0.35f);
+    engine_drum_set_param(e, DR_P_BASS, 0.55f);
+    engine_drum_set_param(e, DR_P_VOLUME, 0.706f);
+}
+
+/* a toy kit: everything small and high, short, the clap and the hats bright, little low end */
+static void kit_toy(engine_drum_t *e)
+{
+    engine_drum_set_param(e, DR_P_TUNE, 0.75f);
+    engine_drum_set_param(e, DR_P_DECAY, 0.3f);
+    engine_drum_set_param(e, DR_P_KICK_PITCH, 0.7f);
+    engine_drum_set_param(e, DR_P_KICK_DECAY, 0.3f);
+    engine_drum_set_param(e, DR_P_KICK_SWEEP, 0.7f);
+    engine_drum_set_param(e, DR_P_SNARE_TONE, 0.8f);
+    engine_drum_set_param(e, DR_P_SNARE_SNAP, 0.5f);
+    engine_drum_set_param(e, DR_P_SNARE_DECAY, 0.25f);
+    engine_drum_set_param(e, DR_P_HAT_TONE, 0.9f);
+    engine_drum_set_param(e, DR_P_HAT_DECAY, 0.2f);
+    engine_drum_set_param(e, DR_P_CLAP_DECAY, 0.5f);
+    engine_drum_set_param(e, DR_P_LEVEL_PERC, 0.8f);
+    engine_drum_set_param(e, DR_P_DRIVE, 0.0f);
+    engine_drum_set_param(e, DR_P_BASS, 0.35f);
+    engine_drum_set_param(e, DR_P_TREBLE, 0.6f);
+    engine_drum_set_param(e, DR_P_VOLUME, 0.8f);
+}
+
+/* a cartoon kit: the kick's pitch falls a long way (boing), a hollow low snare (a plop in a puddle), the resonant
+ * filter squeaking, long toms */
+static void kit_piggy(engine_drum_t *e)
+{
+    engine_drum_set_param(e, DR_P_TUNE, 0.6f);
+    engine_drum_set_param(e, DR_P_KICK_PITCH, 0.6f);
+    engine_drum_set_param(e, DR_P_KICK_DECAY, 0.55f);
+    engine_drum_set_param(e, DR_P_KICK_SWEEP, 1.0f);
+    engine_drum_set_param(e, DR_P_SNARE_TONE, 0.3f);
+    engine_drum_set_param(e, DR_P_SNARE_SNAP, 0.2f);
+    engine_drum_set_param(e, DR_P_CUTOFF, 0.6f);
+    engine_drum_set_param(e, DR_P_RESO, 0.7f);
+    engine_drum_set_param(e, DR_P_TOM_DECAY, 0.7f);
+    engine_drum_set_param(e, DR_P_HAT_DECAY, 0.15f);
+    engine_drum_set_param(e, DR_P_CLAP_DECAY, 0.6f);
+    engine_drum_set_param(e, DR_P_VOLUME, 0.7f);
+}
+
 void engine_drum_load_kit(engine_drum_t *e, dr_kit_t kit)
 {
     for (int i = 0; i < DR_P_COUNT; i++) {
@@ -129,7 +207,11 @@ void engine_drum_load_kit(engine_drum_t *e, dr_kit_t kit)
     case DR_KIT_909:   kit_909(e); break;
     case DR_KIT_TIGHT: kit_tight(e); break;
     case DR_KIT_LOFI:  kit_lofi(e); break;
+    case DR_KIT_TOY:   kit_toy(e); break;
+    case DR_KIT_PIGGY: kit_piggy(e); break;
     case DR_KIT_IRON:  kit_iron(e); break;
+    case DR_KIT_606:   kit_606(e); break;
+    case DR_KIT_PSY:   kit_psy(e); break;
     case DR_KIT_808:
     default:
         break;

@@ -43,6 +43,9 @@
 #define OLS_HELD_NOTES 10          /* keys held while recording */
 #define OLS_OVERRIDES 8
 #define OLS_RENDER_CHUNK 64        /* render granularity inside a block, samples */
+#define OLS_MOTION_STEPS 16u       /* the motion lane: a bar of 1/16 steps, round and round */
+#define OLS_MOTION_NONE 0xFFu
+#define OLS_MOTION_LANES 4u        /* per track: ARP (or REC) held + K1..K4, each aimed at its destination */
 #define OLS_TRACK_CURRENT 0xFFu    /* "the selected track" in commands */
 #define OLS_TRACK_ALL 0xFEu        /* every track (overrides) */
 
@@ -68,7 +71,8 @@ typedef enum {
     LIVE_REDO,                 /* target: as LIVE_UNDO */
     LIVE_CLEAR,                /* empties the track (undoable) */
     LIVE_SELECT,               /* b = track */
-    LIVE_MUTE_TOGGLE,          /* b = track */
+    LIVE_MUTE_TOGGLE,          /* b = track: muted at once; unmuted while playing: back on the next bar (pressed again
+                                * before it: it stays out) */
     LIVE_CREATIVE,             /* b = ols_creative_op_t, v = amount, id = arg (int16) */
     LIVE_EUCLID,               /* b = hits, id = steps, uses the last note played */
     LIVE_LENGTH,               /* id = ticks */
@@ -98,10 +102,15 @@ typedef enum {
     LIVE_CAPTURE_ARM,          /* a LOOP REC take starts, on the bar line nearest the mark (LIVE_LOOP_MARK) */
     LIVE_SLICE,                /* b = 1 on / 0 off: the target track (or OLS_TRACK_ALL) opened and shut; id (on, !0):
                                 * the slice's length in ticks (24 = a 1/16; open the first half, shut the second) */
+    LIVE_MOTION_WRITE,         /* target = track, b = the lane, id = its destination, v = 0..1: the lane's step playing now
+                                * takes v (the lane on; a new destination starts the lane afresh) */
+    LIVE_MOTION_CLEAR,         /* target = track, b = 0: every lane off; b = lane + 1: that one */
     LIVE_QUIET,                /* b = 1: the selected track is taken again (LOOP REC armed, EDIT held): its old notes go
                                 * quiet, only the keys and the take's own notes sound; 0: they play again. A punch's end,
                                 * CAPTURE and STOP end it too */
     LIVE_LOOP_MARK,            /* EDIT pressed: its time kept (the take's start / end, GRAB's end are the bar line nearest) */
+    LIVE_UNMUTE_LOOP,          /* b = 1: a track unmuted while playing comes back at the start of its own loop (its "1");
+                                * 0: on the next bar */
     LIVE_CMD_COUNT
 } ols_live_cmd_t;
 
@@ -126,6 +135,7 @@ typedef struct {
     uint8_t kind;              /* which kind of engine (the host's numbering: bank.h), saved in projects */
     ols_pattern_t pat;
     uint8_t mute;
+    uint8_t unmute_bar;                         /* unmuted while playing: it comes back on the next bar, on the one */
     float gain;
     float pan, pan_now;        /* -1 left .. 0 centre .. 1 right (LIVE_PAN), and where the mix is (ramped) */
 
@@ -142,6 +152,14 @@ typedef struct {
     uint16_t stutter_from;                      /* pattern position where the stutter started */
     uint8_t stutter;                            /* 1: this track repeats the slice (L->stutter_len) */
     uint8_t last_note, last_vel;                /* last note played live (Euclid uses it) */
+
+    /* the motion lane: one value per 1/16 of a bar, played in time as the engine's MOTION modulation source
+     * (engine.h motion); recorded live (LIVE_MOTION_WRITE), saved in projects */
+    uint8_t motion[OLS_MOTION_LANES][OLS_MOTION_STEPS];
+    uint8_t motion_dst[OLS_MOTION_LANES];       /* where each lane acts (the engine's numbers, va: VA_DST_*); 0: the
+                                                 * sound's MOTION modulation source (the one lane of version 2) */
+    uint8_t motion_on;                          /* a bit per lane playing (something was recorded) */
+    uint8_t motion_step;                        /* the step last given to the engine, OLS_MOTION_NONE: none yet */
 } ols_track_t;
 
 typedef struct {
@@ -272,6 +290,7 @@ typedef struct {
     void (*midi_out)(void *ctx, uint8_t status, uint8_t d1, uint8_t d2);
     void *midi_out_ctx;
     uint8_t send_notes, send_clock;
+    uint8_t unmute_loop;                        /* 1: an unmute while playing waits for the track's loop start, not the bar */
 
     uint8_t input_track[128];  /* ols_live_input(): the track each MIDI note started on */
     uint32_t midi_late;        /* set by the host before feeding MIDI: how many samples ago it arrived */

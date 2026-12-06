@@ -48,9 +48,29 @@ static uint32_t scope_phase;                    /* decimation counter */
 
 /* ------------------------------------------------------------ names and defaults */
 
-/* a band ready to play: the acid (the first thing heard), bass, lead, drums (sound numbers of bank.h) */
-static const uint8_t DEFAULT_SOUND[TRACKS] = { VA_PRESET_ACID, VA_PRESET_BASS, VA_PRESET_LEAD,
-                                               OLS_SOUND_FIRST_DRUM + DR_KIT_808 };
+/* the sounds: which ones are built, PRESET's order and families, the sounds at start, the ones hidden at start
+ * (SOUND_ORDER, FAMILY_AT, FAMILY_NAME, SOUND_FAMILY, DEFAULT_SOUND, LIVE_DEFAULT_SOUND, PAD_KIT_DEFAULT,
+ * SOUND_HIDDEN_START): written from sounds.conf by tools/sounds_conf.py. A keyboard may bring its own (APP_SOUND_CONF) */
+#include "../../profiles/select.h"            /* the theme (electro by default): its sounds, its settings at start */
+#ifdef APP_SOUND_CONF
+#include APP_SOUND_CONF
+#else
+#include "sound_conf.h"
+#endif
+
+/* a factory sound this firmware has (sounds.conf: not left out), or a USER slot */
+static int sound_built(int32_t sound)
+{
+    if (sound >= OLS_SOUND_FIRST_USER) {
+        return sound < OLS_SOUND_TOTAL;
+    }
+    for (uint32_t p = 0; p < SOUND_ORDER_N; p++) {
+        if (SOUND_ORDER[p] == sound) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 /* synth voices per track: 11 at most in all, so four busy tracks stay inside the CPU */
 static const uint8_t VOICE_LIMIT[TRACKS] = { 4, 1, 2, 4 };
@@ -63,38 +83,7 @@ static const uint8_t VOICE_LIMIT[TRACKS] = { 4, 1, 2, 4 };
 #define T_LIVE 0xFDu                           /* event target: the live voice */
 #define T_PADS 0xFCu                           /* event target: the pads' drum kit (APP_CLIPS targets) */
 #define LIVE_VOICES 3u
-#define LIVE_DEFAULT_SOUND VA_PRESET_LEAD
 
-/* the order PRESET shows the factory sounds in (their numbers, kept in saves, do not change), nine families by
- * character, the most played first in each: acid, basses, drums, short percussive tones, leads, keys and chords, soft
- * and enveloping ones, effects and transitions, the dark and harsh ones last; the USER sounds follow. */
-static const uint8_t SOUND_ORDER[OLS_SOUND_COUNT] = {
-    VA_PRESET_ACID, VA_PRESET_SQUELCH, VA_PRESET_ACID_SQUARE, VA_PRESET_ACID_DEEP, VA_PRESET_ACID_SCREAM,
-    VA_PRESET_TALK,
-    VA_PRESET_BASS, VA_PRESET_SUB, VA_PRESET_REESE, VA_PRESET_PSY_BASS, VA_PRESET_DEEP_SUB, VA_PRESET_BOOM,
-    VA_PRESET_RUBBER, VA_PRESET_WOBBLE,
-    OLS_SOUND_FIRST_DRUM + DR_KIT_808, OLS_SOUND_FIRST_DRUM + DR_KIT_909, OLS_SOUND_FIRST_DRUM + DR_KIT_TIGHT,
-    OLS_SOUND_FIRST_DRUM + DR_KIT_LOFI, OLS_SOUND_FIRST_DRUM + DR_KIT_IRON,
-    VA_PRESET_PLUCK, VA_PRESET_BLEEP, VA_PRESET_CLICK, VA_PRESET_METAL, VA_PRESET_PLATE, VA_PRESET_BLIP,
-    VA_PRESET_DROPS,
-    VA_PRESET_LEAD, VA_PRESET_GOA_LEAD, VA_PRESET_HOOVER, VA_PRESET_ARP, VA_PRESET_SAX, VA_PRESET_BRASS,
-    VA_PRESET_BAGPIPE, VA_PRESET_INIT,
-    VA_PRESET_STAB, VA_PRESET_DEEP_STAB, VA_PRESET_DUB_CHORD, VA_PRESET_POLY, VA_PRESET_ORGAN, VA_PRESET_VKEYS,
-    VA_PRESET_LUTE,
-    VA_PRESET_PAD, VA_PRESET_STRINGS, VA_PRESET_DEEP_PAD, VA_PRESET_STRINGS70, VA_PRESET_CHOIR, VA_PRESET_SWEEP,
-    VA_PRESET_FLUTE, VA_PRESET_WHALE,
-    VA_PRESET_RISER, VA_PRESET_DOWNLIFTER, VA_PRESET_NOISE, VA_PRESET_ZAP, VA_PRESET_LASER, VA_PRESET_DUB_SIREN,
-    VA_PRESET_SHAKER, VA_PRESET_RAIN, VA_PRESET_THUNDER,
-    VA_PRESET_DRONE, VA_PRESET_RUMBLE, VA_PRESET_WIND, VA_PRESET_HOLD, VA_PRESET_CREAK, VA_PRESET_GRUNGE,
-    VA_PRESET_SCREECH,
-};
-/* the families, by their first place in SOUND_ORDER: F1 acid, F2 bass, F3 drums, F4 perc (short tones: plucks, bleeps,
- * metal, drops), F5 lead (and INIT), F6 keys (stabs, chords, organ, keys), F7 soft (pads, strings, choir), F8 FX
- * (transitions, zaps, weather), F9 dark (drones, rumbles, creaks, the harsh ones); the USER sounds last ("US"). 9 sounds
- * a family at most. OCT- / OCT+ while a sound is chosen jump between them. */
-static const uint8_t FAMILY_AT[] = { 0, 6, 14, 19, 26, 34, 41, 49, 58 };
-#define FAMILIES 10                             /* 9 factory families, then USER */
-typedef char sound_order_complete[(OLS_SOUND_COUNT == 65) ? 1 : -1];   /* a sound added: put it in SOUND_ORDER */
 
 static engine_va_t lv PLAT_POOL;               /* the live voice: a VA engine without delay (the RAM goes to the loops);
                                                 * it renders into the Live Core's chunk buffers, free once it has rendered */
@@ -122,7 +111,7 @@ static struct {
 /* A plays synth sounds: the factory ones and the user sounds (a user sound that holds drums is skipped when chosen) */
 static int live_sound_ok(uint32_t sound)
 {
-    return sound < OLS_SOUND_FIRST_DRUM || (sound >= OLS_SOUND_FIRST_USER && sound < OLS_SOUND_TOTAL);
+    return sound < VA_PRESET_COUNT || (sound >= OLS_SOUND_FIRST_USER && sound < OLS_SOUND_TOTAL);
 }
 
 /* colours: the logo's, for what is selected (violet: a track, mint: A) and the pages */
@@ -147,9 +136,10 @@ enum { MSG_PLAIN, MSG_ARMED, MSG_TAKEN, MSG_NOT_TAKEN, MSG_PRESS, MSG_WARN };   
 /* ------------------------------------------------------------ knob pages */
 
 /* SEL cycles the pages of the four encoders K1..K4. */
-enum { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DRUM, PAGE_EQ, PAGE_COUNT };   /* DRUM EQ: drum
-                                                 * lines only; EQ: the master tone (numbers kept: new ones last) */
-static const char *const PAGE_NAME[PAGE_COUNT] = { "SOUND", "MOOD", "LIVE", "SETUP", "USER", "DRUM EQ", "EQ" };
+enum { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DRUM, PAGE_EQ, PAGE_DIST, PAGE_COUNT };   /* DRUM
+                                                 * EQ: drum lines only; EQ: the master tone; DIST: the distortion of
+                                                 * a synth line or A (numbers kept: new ones last) */
+static const char *const PAGE_NAME[PAGE_COUNT] = { "SOUND", "MOOD", "LIVE", "SETUP", "USER", "DRUM EQ", "EQ", "DIST" };
 
 /* MAP CONTROL and OPTION CONTROL (src/control_map.c, after the UI it serves): the mapped pages, the menus */
 static int map_is_open(void);
@@ -215,7 +205,11 @@ static const uint8_t XFADE_BARS[4] = { 0, 1, 2, 4 };      /* a scene change: a c
 
 /* ------------------------------------------------------------ settings */
 
-#define SET_MAGIC 0x4F4C5346u                   /* "OLSF": settings format; any other value loads defaults */
+#define SET_MAGIC 0x4F4C5349u                   /* "OLSI": settings format; any other value loads defaults */
+#define SET_MAGIC_VH 0x4F4C5348u                /* "OLSH" (dev-sons): 74 synth sounds, 7 kits, `hidden` 12 bytes, the
+                                                 * sounds numbered in a row (the drum kits from 74, USER from 81) */
+#define SET_MAGIC_VG 0x4F4C5347u                /* "OLSG" (dev-tribal): 61 synth sounds, 5 kits, `hidden` 10 bytes */
+#define SET_MAGIC_VF 0x4F4C5346u                /* "OLSF" (0.1.x): 60 synth sounds, 5 kits, `hidden` 10 bytes */
 #define SET_MAGIC_VE 0x4F4C5345u                /* "OLSE": 60 sounds (the drum kits and USER 5 lower) */
 #define SET_MAGIC_VD 0x4F4C5344u                /* "OLSD": the same without the USER sounds' origins */
 #define SET_MAGIC_VC 0x4F4C5343u                /* "OLSC": 48 sounds (the drum kits and USER 12 lower) */
@@ -260,10 +254,72 @@ typedef struct {
     uint8_t quant;                              /* QUANTIZE and QUANT FORCE (OPTION CONTROL): QUANT_SET | the mode
                                                  * (OLS_QUANT_*) | the force / 10 << 2; in what was padding, so 0 in
                                                  * settings saved before it: AUTO at 60 % */
+    uint8_t clock;                              /* CLOCK IN (CLOCK_IN_BIT) and CLOCK OUT (CLOCK_OUT_BIT), SEL + white
+                                                 * keys 7 / 8; in what was padding, so 0 (both off) before it */
+    uint8_t max_vol;                            /* MAX VOLUME (OPTION CONTROL): the MASTER's ceiling, 20..95 % by 5;
+                                                 * 0: none (100 %), as in settings saved before it */
+    uint8_t scale;                              /* SCALE LOCK (OPTION CONTROL): SCALE_*, the keys snapped to it (0 off) */
+    uint8_t theme;                              /* the theme that saved them (OLS_PROFILE_ID; 0 electro, as before themes):
+                                                 * another theme's settings start with this theme's sounds and limits */
 } settings_t;
 #define QUANT_SET 0x80u
-typedef char settings_size_kept[(sizeof(settings_t) == 60u) ? 1 : -1];   /* (a field more: a new format) */
+#define UNMUTE_LOOP_BIT 0x40u                   /* (in set.quant, with QUANT_SET) UNMUTE ON LOOP: SEL + the 2nd black key */
+/* SCALE LOCK: the keys of a synth line play the scale's note at or below them (root C) */
+enum { SCALE_OFF, SCALE_MAJOR, SCALE_MINOR, SCALE_PENTA, SCALE_PENTA_MIN, SCALE_BLUES, SCALES };
+#define MAX_VOL_MIN 20u                         /* MAX VOLUME's lowest ceiling, % (never silent by mistake) */
+#define MAX_VOL_STEP 5u
+#define FORCE_VEL 0xFFu                         /* ui.force: each gesture as hard as its key is hit */
+#define FORCE_DEFAULT 50u
+#define CLOCK_IN_BIT 1u
+#define CLOCK_OUT_BIT 2u
+#define DELAY_FREE_BIT 16u                      /* (in set.clock) DELAY TIME free in seconds; clear: SYNC, note lengths */
+#define REVERB_HALL_BIT 8u                      /* (in set.clock) REVERB SIZE: HALL; clear: ROOM */
+#define REVERB_SHIFT 5u                         /* (in set.clock, bits 5..7) REVERB: 0 off .. 7 (100 %) */
+#define REVERB_LEVELS 7u
+typedef char settings_size_kept[(sizeof(settings_t) == 80u) ? 1 : -1];   /* (a field more: a new format) */
 #define USER_FROM_NONE 0xFFu
+
+/* OLSH's settings (dev-sons): as now with `hidden` for 96 sounds (12 bytes: 81 factory sounds + USER), no spare */
+typedef struct {
+    uint32_t magic;
+    int8_t octave[TRACKS + 1];
+    uint8_t page;
+    uint8_t preset[TRACKS];
+    uint8_t controller, midi_ch, live_sound, arp_mode, drum_map, drum_ds, drum_gs, keys_screen, wheel_pan;
+    uint8_t hidden[12];
+    uint8_t perc[PERC_KEYS];
+    uint8_t eq[EQ_BANDS];
+    uint8_t new_page[TRACKS + 1];
+    uint8_t pad_kit;
+    uint8_t user_from[OLS_USER_SOUNDS];
+    uint8_t no_help;
+    uint8_t quant, clock;
+} settings_vh_t;
+typedef char settings_vh_size[(sizeof(settings_vh_t) == 64u) ? 1 : -1];
+#define VA_SOUNDS_VH 74u                        /* OLSH's synth sounds */
+#define KITS_VH 7u                              /* OLSH's drum kits (606 and PSY came with it) */
+
+/* OLSF's and OLSG's settings: as now with `hidden` for at most 80 sounds (10 bytes: 65 or 66 factory sounds + USER);
+ * the last two bytes were padding (evo keeps the MIDI clock in the last, dev-quant QUANT in the one before) */
+typedef struct {
+    uint32_t magic;
+    int8_t octave[TRACKS + 1];
+    uint8_t page;
+    uint8_t preset[TRACKS];
+    uint8_t controller, midi_ch, live_sound, arp_mode, drum_map, drum_ds, drum_gs, keys_screen, wheel_pan;
+    uint8_t hidden[10];
+    uint8_t perc[PERC_KEYS];
+    uint8_t eq[EQ_BANDS];
+    uint8_t new_page[TRACKS + 1];
+    uint8_t pad_kit;
+    uint8_t user_from[OLS_USER_SOUNDS];
+    uint8_t no_help;
+    uint8_t quant, clock;
+} settings_vfg_t;
+typedef char settings_vfg_size[(sizeof(settings_vfg_t) == 60u) ? 1 : -1];
+#define VA_SOUNDS_VF 60u                        /* OLSF's synth sounds (TRIBAL came after) */
+#define VA_SOUNDS_VG 61u                        /* OLSG's (the 13 of dev-sons came after) */
+#define KITS_BEFORE_H 5u                        /* the drum kits of every format from OLS4 to OLSG (606, PSY: OLSH) */
 
 /* OLSE's settings: `hidden` for 60 sounds + USER (9 bytes); OLSD's: the same without `user_from` */
 typedef struct {
@@ -423,7 +479,9 @@ static uint32_t project_size;
 static uint8_t ui_started;                      /* app_ui_init ran once since boot (it runs again after a restore) */
 
 /* project buffer: the live set as bytes (UI side, for saving and loading) */
-static uint8_t project_buf[OLS_PROJECT_MAX + 2u] PLAT_POOL;   /* + the 2-byte size word */
+/* the room a set has in storage: two objects less the size word (a fuller set leaves its last motion lanes out) */
+#define PROJECT_ROOM (OLS_PROJECT_MAX < 2u * PLAT_STORE_MAX - 2u ? OLS_PROJECT_MAX : 2u * PLAT_STORE_MAX - 2u)
+static uint8_t project_buf[PROJECT_ROOM + 2u] PLAT_POOL;   /* + the 2-byte size word */
 
 /* ------------------------------------------------------------ UI */
 
@@ -450,6 +508,7 @@ static struct {
     uint8_t msg_inf;                            /* an infinity sign before the title (PERFORM: "∞ DIV / FILTER") */
     const char *msg_right;                      /* and at its right (SEL held: "A VOL"), 0 none */
     uint8_t msg_btn;                            /* MSG_ARMED: a push button drawn after the arrow (let it go) */
+    uint8_t msg_status;                         /* the title on the left only: MASTER, CPU, BPM (bright) stay on the right */
     uint32_t msg_until;
     uint8_t msg_style;                          /* MSG_*: how the header message shows */
     uint8_t punch;                              /* REC held + a note: a punch records (REC let go stops it) */
@@ -458,6 +517,14 @@ static struct {
     uint32_t keys_conf;                         /* the keys of the held layer that set things up (shown red / slow) */
     uint8_t arp_vel;                            /* the armed ARP key's strength (its %), shown before it is taken */
     uint8_t arp_pend, arp_pend_w, arp_pend_vel; /* ARP: the last key tapped stays chosen until ARP is let go */
+    uint8_t force;                              /* the creative gestures' strength: 0..100 %, or FORCE_VEL (the key's
+                                                 * velocity); ARP held + K1 sets it */
+    uint8_t motion_dst[2];                      /* MOTION K1..K4 (OPTION CONTROL): each knob's destination (VA_DST_*), a
+                                                 * nibble each, K1 low; 0 its default (CUTOFF RESO DELAY PW); until
+                                                 * power-off (the settings have no room left) */
+    uint8_t motion_rec;                         /* ARP held + K2 turned: the selected track's motion lane records */
+    uint8_t motion_sent_step;                   /* the lane's step last written (each new step takes the value) */
+    float motion_val;                           /* the value written, 0..1 (K2) */
     uint32_t fx_flash_until;                    /* a perform effect just taken: green on the bottom line until then */
     uint8_t seq_used;                           /* SEQ held for a key or OCT: its release is not a tap */
     uint32_t keys;                              /* keys held at the last scan */

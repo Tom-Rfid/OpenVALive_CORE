@@ -25,6 +25,7 @@ void va_mod_voice(engine_va_t *e, va_voice_t *v, float m[VA_DST_COUNT]);   /* pe
 void va_lfo_trigger(engine_va_t *e);             /* the first key of a phrase */
 
 /* engine_va_render.c */
+float va_drive_comp(int mode, float gain);       /* the level the drive gives back, so Drive does not get louder */
 void va_smooth_step(engine_va_t *e);
 void va_render_voice(engine_va_t *e, va_voice_t *v, float *mix, int n);
 

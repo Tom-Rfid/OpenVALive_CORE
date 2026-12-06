@@ -5,10 +5,9 @@
 #include "project.h"
 #include "live_internal.h"
 
-#define PROJECT_VERSION 4u                 /* 4: each loop's phase (whole bars, above the kind byte), the motion lanes
-                                            * after the scenes as in 3 (a mask a track; none here: read and left);
-                                            * 2 and 3 (motion lanes, the themed firmwares' previews) and 1 load */
-#define MOTION_STEPS_V3 16u                /* (a motion lane in a file: its destination, 16 steps) */
+#define PROJECT_VERSION 4u                 /* 4: each loop's phase (whole bars, above the kind byte); 3: four motion
+                                            * lanes a track, each with its destination; 2 (one lane, the sound's
+                                            * MOTION source) and 1 (none) still load */
 #define HEADER_SIZE 16u
 
 /* ---------------------------------------------------------------- CRC-32 */
@@ -147,8 +146,32 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
         }
     }
 
-    for (int t = 0; t < L->track_count; t++) {
-        put8(&w, 0);                            /* (version 3 and after: the motion lanes, none here) */
+    for (int t = 0; t < L->track_count; t++) {  /* (version 3) the motion lanes: a bit each, then each lane on: its
+                                                 * destination, its steps */
+        const ols_track_t *tr = &L->track[t];
+        uint32_t on = tr->motion_on;
+        /* a set this full (every pattern near full): the last lanes left out rather than no save at all; the room
+         * the tracks after this one need for their own masks and first lanes is kept */
+        uint32_t keep = (uint32_t)(L->track_count - 1 - t) * (2u + OLS_MOTION_STEPS) + 4u;
+        for (uint32_t k = OLS_MOTION_LANES; k-- > 1u && on;) {
+            uint32_t lanes = 0;
+            for (uint32_t j = 0; j < OLS_MOTION_LANES; j++) {
+                lanes += (on >> j) & 1u;
+            }
+            if (w.len + 1u + lanes * (1u + OLS_MOTION_STEPS) + keep <= w.max) {
+                break;
+            }
+            on &= ~(1u << k);
+        }
+        put8(&w, on);
+        for (uint32_t k = 0; k < OLS_MOTION_LANES; k++) {
+            if ((on >> k) & 1u) {
+                put8(&w, tr->motion_dst[k]);
+                for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+                    put8(&w, tr->motion[k][s]);
+                }
+            }
+        }
     }
 
     put32(&w, ols_crc32(buf, w.len));
@@ -297,15 +320,30 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
             scene->valid = 1;
         }
     }
-    for (uint32_t t = 0; version >= 2u && t < tracks; t++) {   /* the motion lanes (none here: read and left) */
-        uint32_t on = get8(&r);
-        for (uint32_t k = 0; k < 8u; k++) {
-            if (version == 2u ? (k == 0u && on) : ((on >> k) & 1u)) {
-                r.pos += (version >= 3u ? 1u : 0u) + MOTION_STEPS_V3;
-            }
-        }
-        if (on >= (version >= 3u ? 16u : 2u)) {
+
+    for (uint32_t t = 0; t < tracks; t++) {     /* the motion lanes (version 3; 2: one lane, the MOTION source; 1: none) */
+        ols_track_t *tr = (L != 0 && t < L->track_count) ? &L->track[t] : 0;
+        uint32_t on = version >= 2u ? get8(&r) : 0u;
+        if (on >= (version >= 3u ? 1u << OLS_MOTION_LANES : 2u)) {
             return 0;
+        }
+        if (tr != 0) {
+            tr->motion_on = (uint8_t)on;
+        }
+        for (uint32_t k = 0; k < OLS_MOTION_LANES; k++) {
+            if (!((on >> k) & 1u)) {
+                continue;
+            }
+            uint32_t dst = version >= 3u ? get8(&r) : 0u;
+            if (tr != 0) {
+                tr->motion_dst[k] = (uint8_t)dst;
+            }
+            for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+                uint32_t v = get8(&r);
+                if (tr != 0) {
+                    tr->motion[k][s] = (uint8_t)v;
+                }
+            }
         }
     }
     return !r.bad && r.pos == r.len;
@@ -325,6 +363,7 @@ OLS_COLD int ols_project_load(ols_live_t *L, const uint8_t *buf, uint32_t len)
         return 0;
     }
     parse(L, buf, len);
+    live_motion_resend(L);
     /* a loaded set starts with a clean history */
     L->undo_base = L->undo_top = 0;
     L->changes++;
