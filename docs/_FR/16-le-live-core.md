@@ -112,7 +112,8 @@ REC, CAPTURE, EFFACER, un changement de longueur, chaque geste du Creative Engin
 - Une **scène** garde chaque paramètre de chaque piste (sur 16 bits), les pistes muettes et le type de moteur de
   chaque piste.
 - **Morph** (0..1) entre deux scènes : les paramètres continus sont interpolés et les commutateurs (forme d'onde,
-  mode) basculent à mi-course. Les moteurs lissent chaque changement (5 ms), donc Morph ne claque jamais. Une
+  mode) basculent à mi-course ; les mutes restent comme le joueur les a laissés (le fondu d'un changement de scène,
+  XFADE, prend ceux de la nouvelle scène à mi-course). Les moteurs lissent chaque changement (5 ms), donc Morph ne claque jamais. Une
   piste qui a changé de type de moteur depuis la scène n'est pas touchée.
 - Les **maintiens** (overrides) sont désignés par un **rôle** (`OLS_ROLE_CUTOFF`, `_DRIVE`, `_DELAY_MIX`...).
   « Filtre fermé sur toutes les pistes » marche donc sur les synthés comme sur la batterie, et saute un moteur qui

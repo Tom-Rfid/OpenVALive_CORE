@@ -103,7 +103,8 @@ change, every Creative Engine gesture and Euclid.
 
 - A **scene** stores every parameter of every track (16-bit), the mutes and each track's engine kind.
 - **Morph** (0..1) between two scenes: continuous parameters are interpolated and switches (waveform, mode)
-  flip half-way. Engines smooth every parameter change (5 ms), so Morph never clicks. A track whose engine kind
+  flip half-way; the mutes stay as the player left them (a scene change's cross-fade, XFADE, takes the new scene's
+  mutes half-way). Engines smooth every parameter change (5 ms), so Morph never clicks. A track whose engine kind
   changed since the scene was stored is left alone.
 - **Overrides** are named by **role** (`OLS_ROLE_CUTOFF`, `_DRIVE`, `_DELAY_MIX`...). "Filter shut on every
   track" therefore works on synths and drums, and skips an engine without that role. Releasing an override

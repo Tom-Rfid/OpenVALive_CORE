@@ -2,6 +2,12 @@
 
 # Next (dev)
 
+## 6 December 2026 — Morph leaves the mutes alone
+
+- The Morph knob (and the mod wheel on MORPH) moved the sound between the two last scenes and brought back their
+  mutes: every track muted, a turn of MORPH and they played again. Now it moves the sound only; a scene recall and
+  XFADE's cross-fade still take the scene's mutes.
+
 # v0.4.0 — 4 December 2026 (with OpenVALive FM-1 and SMK-37 0.2.0)
 
 ## 6 December 2026 — the live set kept by itself, clearer layer names
