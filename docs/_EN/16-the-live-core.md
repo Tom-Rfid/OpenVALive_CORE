@@ -73,9 +73,11 @@ keeps its last value. Projects version 3 keep the four lanes and their destinati
      stay as played;
   2. each note goes FORCE % of the way to its own grid line (0 %: as played, 100 %: on the grid). A note a third of
      a step or more from it (a triplet, a push) stays where it is; a flam (two hits within 5 ticks, 26 ms at
-     120 BPM) moves as one.
+     120 BPM) moves as one, and so does a slide (hits each less than 9 ticks after the last: a glissando across
+     the keys keeps the rhythm it was played with). A hit never lands on or before the one before it, and a note
+     never lasts into the next one of its pitch (very short, close notes stay clean).
 
-  AUTO also finds rolls: three hits or more, each less than 3/4 of a 16th after the last; their grid is the 32nd or
+  AUTO also finds rolls: two hits or more (a fast double too), each less than 3/4 of a 16th after the last; their grid is the 32nd or
   the 16th triplet, whichever their pace is nearer. 1/16 keeps the 16th everywhere. The take's notes carry a mark
   (`chance`'s top bit) until it ends, so the notes already in the loop never move. The host keeps QUANTIZE and its
   force (OPTION CONTROL on the FM-1 and the SMK-37): a live set does not change them.
