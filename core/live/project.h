@@ -16,7 +16,7 @@
 
 #include "live.h"
 
-#define OLS_PROJECT_MAX (16u + OLS_TRACKS * (9u + 2u * OLS_MAX_PARAMS + 8u * OLS_PATTERN_NOTES) \
+#define OLS_PROJECT_MAX (16u + OLS_TRACKS * (8u + 2u * OLS_MAX_PARAMS + 8u * OLS_PATTERN_NOTES) \
                          + 1u + OLS_SCENES * (2u + OLS_TRACKS * 2u * OLS_MAX_PARAMS) \
                          + OLS_TRACKS * (1u + OLS_MOTION_LANES * (1u + OLS_MOTION_STEPS)) + 4u)
 /* the most a set needs with one motion lane a track (a fuller set leaves its last lanes out when saved with less room:

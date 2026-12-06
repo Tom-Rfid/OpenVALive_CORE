@@ -817,6 +817,17 @@ static void draw_track(int t)
 
     int32_t lo, hi;
     pitch_range(p, &lo, &hi);
+    if (capturing) {
+        note_colour = C_DIM;                    /* the old loop is quiet while the take runs */
+        for (uint32_t age = 0; age < live.cap_count; age++) {   /* (the take's notes in the range too) */
+            const ols_capture_note_t *c = &live.cap[(live.cap_write + OLS_CAPTURE_NOTES - 1u - age) % OLS_CAPTURE_NOTES];
+            if (c->track == t && c->on_grid && c->t + OLS_PPQN / 2u >= live.el_t0) {
+                lo = (int32_t)c->note < lo ? (int32_t)c->note : lo;
+                hi = (int32_t)c->note > hi ? (int32_t)c->note : hi;
+            }
+        }
+        hi = hi <= lo ? lo + 1 : hi;
+    }
     for (uint16_t i = 0; i < p->count; i++) {
         const ols_note_t *note = &p->n[i];
         int32_t x = STRIP_X + (int32_t)((uint32_t)note->tick * STRIP_W / length);
@@ -827,6 +838,23 @@ static void draw_track(int t)
             w = STRIP_X + STRIP_W - x;
         }
         cv_rect(x, y, w, 3, note_colour);
+    }
+    if (capturing) {                            /* the take's notes, as played, where the playhead was (bright) */
+        for (uint32_t age = 0; age < live.cap_count; age++) {
+            const ols_capture_note_t *c = &live.cap[(live.cap_write + OLS_CAPTURE_NOTES - 1u - age) % OLS_CAPTURE_NOTES];
+            if (c->track != t || !c->on_grid || c->t + OLS_PPQN / 2u < live.el_t0) {
+                continue;
+            }
+            uint32_t at = (c->t < live.el_t0 ? live.el_t0 : c->t) % length;
+            at = (at + length - tr->pat.phase % length) % length;   /* (from the loop's "1", as the playhead) */
+            uint32_t held = c->len ? c->len : (live.clock.tick > c->t ? live.clock.tick - c->t : 1u);
+            int32_t x = STRIP_X + (int32_t)(at * STRIP_W / length);
+            int32_t w = (int32_t)(held * STRIP_W / length);
+            int32_t y = y0 + TRACK_ROW_H - 5 - ((int32_t)c->note - lo) * (TRACK_ROW_H - 8) / (hi - lo);
+            w = w < 2 ? 2 : w;
+            w = x + w > STRIP_X + STRIP_W ? STRIP_X + STRIP_W - x : w;
+            cv_rect(x, y, w, 3, C_HI);
+        }
     }
     if (capturing && live.el_ref) {
         uint32_t bars = live.el_len / OLS_TICKS_PER_BAR, ref = live.el_ref / OLS_TICKS_PER_BAR;
