@@ -112,8 +112,9 @@ static int param_is_discrete(const ols_track_t *tr, uint16_t id)
     return kinds != 0 && kinds[id] == OLS_PARAM_DISCRETE;
 }
 
-/* The sound between scenes a and b: continuous parameters interpolated, switches half-way. */
-static void morph_between(ols_live_t *L, const ols_scene_t *a, const ols_scene_t *b, float amount)
+/* The sound between scenes a and b: continuous parameters interpolated, switches half-way. `mutes`: the scenes' mutes
+ * too, half-way (a scene change's cross-fade); the Morph knob leaves them as they are (a mute is the player's) */
+static void morph_between(ols_live_t *L, const ols_scene_t *a, const ols_scene_t *b, float amount, int mutes)
 {
     for (int t = 0; t < L->track_count; t++) {
         ols_track_t *tr = &L->track[t];
@@ -132,7 +133,9 @@ static void morph_between(ols_live_t *L, const ols_scene_t *a, const ols_scene_t
             set_if_changed(tr, id, value);
         }
     }
-    apply_mutes(L, amount < 0.5f ? a->mute_mask : b->mute_mask);
+    if (mutes) {
+        apply_mutes(L, amount < 0.5f ? a->mute_mask : b->mute_mask);
+    }
 }
 
 void ols_live_morph(ols_live_t *L, int scene_a, int scene_b, float amount)
@@ -149,7 +152,7 @@ void ols_live_morph(ols_live_t *L, int scene_a, int scene_b, float amount)
     L->morph_a = (uint8_t)scene_a;
     L->morph_b = (uint8_t)scene_b;
     L->morph = amount;
-    morph_between(L, a, b, amount);
+    morph_between(L, a, b, amount, 0);         /* (the Morph knob: the sound only, the mutes stay the player's) */
 }
 
 /* ---------------------------------------------------------------- transitions */
@@ -201,7 +204,7 @@ void live_xfade_step(ols_live_t *L, uint32_t now)
         ols_live_scene_recall(L, L->xfade_to);   /* lands exactly on the scene */
         return;
     }
-    morph_between(L, &L->xfade_from, &L->scene[L->xfade_to], (float)done / (float)L->xfade_len);
+    morph_between(L, &L->xfade_from, &L->scene[L->xfade_to], (float)done / (float)L->xfade_len, 1);
 }
 
 /* ---------------------------------------------------------------- overrides */

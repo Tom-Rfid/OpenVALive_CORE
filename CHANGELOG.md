@@ -2,6 +2,12 @@
 
 # Next (dev)
 
+## 6 December 2026 — Morph leaves the mutes alone
+
+- The Morph knob (and the mod wheel on MORPH) moved the sound between the two last scenes and brought back their
+  mutes: every track muted, a turn of MORPH and they played again. Now it moves the sound only; a scene recall and
+  XFADE's cross-fade still take the scene's mutes.
+
 ## 6 December 2026 — FX, SEL, ARP and HOME rearranged (branch motion)
 
 - **FX** + white keys 1–7: the knob pages at once (SOUND, MOOD, LIVE, SETUP, USER, EQ or DRUM EQ, DIST), named in

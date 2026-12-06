@@ -792,11 +792,16 @@ static void test_scenes_morph_override(void)
     ols_live_mute(&live, 3, 1);
     ols_live_scene_store(&live, 1);
 
+    for (int t = 0; t < OLS_TRACKS; t++) {
+        ols_live_mute(&live, t, 1);              /* every track out: Morph brings none back (the mutes are the player's) */
+    }
     ols_live_morph(&live, 0, 1, 0.25f);
     CHECK(fabsf(va[0].p[VA_P_CUTOFF] - 0.35f) < 0.001f, "morph 25%% interpolates (%.3f)", va[0].p[VA_P_CUTOFF]);
-    CHECK(va[0].p[VA_P_OSC1_WAVE] < 0.01f && !live.track[3].mute, "switches stay on A below half-way");
+    CHECK(va[0].p[VA_P_OSC1_WAVE] < 0.01f, "switches stay on A below half-way");
     ols_live_morph(&live, 0, 1, 0.75f);
-    CHECK(va[0].p[VA_P_OSC1_WAVE] > 0.99f && live.track[3].mute, "and flip to B past half-way");
+    CHECK(va[0].p[VA_P_OSC1_WAVE] > 0.99f, "and flip to B past half-way");
+    CHECK(live.track[0].mute && live.track[1].mute && live.track[2].mute && live.track[3].mute,
+          "Morph leaves the mutes as they are (every track still out)");
 
     ols_live_scene_recall(&live, 0);
     CHECK(fabsf(va[0].p[VA_P_CUTOFF] - 0.2f) < 0.001f && !live.track[3].mute, "recall scene A");
