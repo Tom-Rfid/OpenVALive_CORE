@@ -99,8 +99,12 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         break;
     case LIVE_RECORD_TOGGLE:
         L->recording = (uint8_t)!L->recording;
-        if (L->recording) {
+        if (!L->recording) {
+            live_take_end(L);                   /* its notes to the grid (QUANT) */
+        } else {
+            live_elastic_cancel(L);             /* (a LOOP REC take is given up) */
             ols_live_undo_push(L, L->current);  /* the whole take is one undo step */
+            live_take_begin(L);
             record_on_muted(L);
             if (!L->clock.running) {
                 ols_live_play(L);
@@ -110,14 +114,20 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         }
         break;
     case LIVE_CAPTURE:
-        if (b) {
-            ols_live_capture_take(L);
+        if (b == 2) {
+            ols_live_grab(L);
+        } else if (b) {
+            ols_live_capture_take(L);           /* (the take's track stays quiet until its end on the bar line) */
         } else {
+            L->quiet = 0;
             ols_live_capture(L);
         }
         break;
     case LIVE_CAPTURE_ARM:
         ols_live_capture_arm(L);
+        break;
+    case LIVE_LOOP_MARK:
+        L->el_mark = L->clock.tick;
         break;
     case LIVE_PAN: {
         int t = live_track_index(L, target);
@@ -142,12 +152,33 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
             ols_live_undo_push(L, L->current);  /* the punch is one undo step */
             record_on_muted(L);
             L->recording = 1;
+            live_take_begin(L);
             L->punch = 1;
             L->punch_start = L->clock.tick;
             L->rec_from = 0;
+            ols_track_t *tr = &L->track[L->current];       /* (the tick already played: its old notes go now, the
+                                                             * playhead passes it again only after a whole loop) */
+            uint32_t pos = live_track_pos(L, tr, L->clock.tick);
+            for (int i = (int)tr->pat.count - 1; i >= 0; i--) {
+                if (tr->pat.n[i].tick == pos) {
+                    pattern_remove(&tr->pat, i);
+                }
+            }
         } else if (!b && L->punch) {
+            live_take_end(L);
             L->recording = 0;
             L->punch = 0;
+        }
+        if (!b) {
+            L->quiet = 0;                       /* EDIT let go: the old notes play again (what the punch left) */
+        }
+        break;
+    case LIVE_QUIET:
+        if (b && L->current < L->track_count) {
+            L->quiet = (uint8_t)(L->current + 1);
+            live_sequencer_notes_off(L, &L->track[L->current]);    /* what the old loop holds stops now */
+        } else if (!b) {
+            L->quiet = 0;
         }
         break;
     case LIVE_UNDO:
@@ -164,7 +195,9 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         break;
     case LIVE_MUTE_TOGGLE: {
         int t = live_track_index(L, b);
-        if (t >= 0) {
+        if (t >= 0 && L->track[t].mute && L->clock.running) {
+            L->track[t].unmute_bar ^= 1u;       /* playing: it comes back on the next bar (again: it stays out) */
+        } else if (t >= 0) {
             ols_live_mute(L, t, !L->track[t].mute);
         }
         break;
@@ -209,7 +242,8 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         ols_live_override(L, target, id, v, b);
         break;
     case LIVE_QUANTIZE:
-        L->quantize = (uint8_t)(b != 0);
+        L->quantize = (uint8_t)(b <= OLS_QUANT_AUTO ? b : OLS_QUANT_AUTO);
+        L->quant_force = (uint8_t)(id <= 100u ? id : 100u);
         break;
     case LIVE_EXTERNAL_CLOCK:
         ols_live_stop(L);
@@ -217,6 +251,9 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
         break;
     case LIVE_SEND_CLOCK:
         L->send_clock = (uint8_t)(b != 0);
+        break;
+    case LIVE_UNMUTE_LOOP:
+        L->unmute_loop = (uint8_t)(b != 0);
         break;
     case LIVE_HOLD_MUTE:
         ols_live_hold_mute(L, (uint8_t)id, b);
@@ -231,6 +268,12 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
     }
     case LIVE_XFADE:
         L->xfade_bars = (uint8_t)(b > 8u ? 8u : b);
+        break;
+    case LIVE_MOTION_WRITE:
+        live_motion_write(L, live_track_index(L, target), b, (uint8_t)id, v);
+        break;
+    case LIVE_MOTION_CLEAR:
+        live_motion_clear(L, live_track_index(L, target), b);
         break;
     case LIVE_MACRO:
         ols_live_macro(L, target, b, v);

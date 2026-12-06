@@ -104,6 +104,9 @@ typedef enum {
     VA_P_MOD3_SRC, VA_P_MOD3_DST, VA_P_MOD3_AMT,
     VA_P_MOD4_SRC, VA_P_MOD4_DST, VA_P_MOD4_AMT,
 
+    /* added in 0.5 (at the end): how Drive distorts (DIST page) */
+    VA_P_DRIVE_MODE,      /* TUBE (soft, the drive of every older sound) / HARD clip / FOLD: VA_DRIVE_MODE_NAMES */
+
     VA_P_COUNT
 } va_param_t;
 
@@ -128,6 +131,9 @@ typedef enum {
 /* LFO lengths locked to the tempo, in beats (VA_P_LFO*_SYNC); 0 = FREE */
 #define VA_LFO_SYNCS 14
 enum { VA_TRIG_FREE, VA_TRIG_RETRIG, VA_TRIG_ONESHOT, VA_TRIG_COUNT };
+
+/* How Drive distorts the filtered voice (VA_P_DRIVE_MODE). With Drive at 0 none of them does anything. */
+enum { VA_DRIVE_TUBE, VA_DRIVE_HARD, VA_DRIVE_FOLD, VA_DRIVE_MODES };
 
 /* in the order they are played: the acid first, basses, leads and keys, pads, textures, INIT last */
 typedef enum {
@@ -191,6 +197,49 @@ typedef enum {
     VA_PRESET_FLUTE,
     VA_PRESET_BAGPIPE,
     VA_PRESET_DROPS,
+    VA_PRESET_TRIBAL,       /* a hand drum: a tom's pitch drop, a slap of noise */
+    /* added 1 Dec 2026 (dev-sons): inspired by the other FM-1 firmwares' colours, never copied */
+    VA_PRESET_PWM_PAD,      /* the Juno pad: two squares whose width breathes */
+    VA_PRESET_SYNTH_BASS,   /* synthwave bass, for octaves in eighths */
+    VA_PRESET_FAT_MONO,     /* a fat mono, Moog-like: two wide saws and a sub */
+    VA_PRESET_FOREST_BASS,  /* psy forest: higher and shorter than PSY BASS, a little FOLD */
+    VA_PRESET_AIRPORT_PAD,  /* ambient: a pad that floats, very long attack and release, a long dark echo */
+    VA_PRESET_BREATH,       /* a breath played in notes: noise and a saw in a moving band-pass */
+    VA_PRESET_OB_BRASS,     /* the American brass stab of the 80s */
+    VA_PRESET_HARP,         /* for arpeggios: a clean pluck that rings */
+    VA_PRESET_GLASS,        /* a bell, approached: a triangle and its +19 semitones */
+    VA_PRESET_DUNGEON,      /* dungeon synth: a dark organ and a low choir, a long echo */
+    VA_PRESET_MUSIC_BOX,    /* the toy, but musical: a high tine */
+    VA_PRESET_ACID_FOLD,    /* a new acid: ACID 303 into the FOLD distortion, wilder the harder you play */
+    VA_PRESET_LIVING_PAD,   /* a pad that moves by itself (2 bars), MOTION ready on the cutoff */
+    /* the kids theme's sounds (profiles/kids), built only where a sounds.conf names them */
+    VA_PRESET_SPARKLE,     /* magic glitter: two triangles two octaves apart, each note a little off, a long echo */
+    VA_PRESET_WAND,        /* a magic wand: the pitch and the filter rise together, an echo */
+    VA_PRESET_BUBBLES,     /* bubbles: a round blip that pops upward, each a different size */
+    VA_PRESET_RAINBOW,     /* a pad that opens slowly, a fifth inside, chorus and echo */
+    VA_PRESET_MEOW,        /* a cat: a voice-like band-pass that opens and closes, the pitch up then down */
+    VA_PRESET_BIRD,        /* a bird: a high chirp falling fast, a trill */
+    VA_PRESET_FROG,        /* a frog: a low nasal croak that stutters */
+    VA_PRESET_BEE,         /* a bee: a buzzing saw that glides, wobbling */
+    VA_PRESET_DUCK,        /* a duck: a short nasal quack */
+    VA_PRESET_TOY_PIANO,   /* a toy piano: a bright little hammer, short */
+    VA_PRESET_XYLO,        /* a xylophone: a wooden strike, very short */
+    VA_PRESET_BOING,       /* a spring: a jump of pitch and a wobble */
+    VA_PRESET_ACCORDION,   /* a musette accordion: two reeds a little apart, beating */
+    VA_PRESET_TUBA,        /* a tuba: round, low, a soft breath at the start */
+    VA_PRESET_BOUNCE_BASS, /* a bass that bounces: short, round, a little pitch kick */
+    VA_PRESET_FALL,        /* a cartoon fall: a whistle diving down as long as the key is held */
+    VA_PRESET_SLIDE,       /* a slide whistle: it glides from note to note, rising at the start */
+    VA_PRESET_HONK,        /* a horn: two squares a third apart, nasal, driven */
+    VA_PRESET_ZIP,         /* a zip: a fast rising rasp */
+    VA_PRESET_SPLASH,      /* a splash: a burst of water noise that settles */
+    /* added 4 Dec 2026 for kids: Christmas, crystal, an elf, hands that clap, a pig */
+    VA_PRESET_JINGLE,      /* sleigh bells: high metal and noise, shaken */
+    VA_PRESET_XMAS_BELLS,  /* Christmas bells: a bell's out-of-tune partial, a long ring */
+    VA_PRESET_ELF,         /* an elf: a squeaky little voice, a jump of pitch and a fast vibrato */
+    VA_PRESET_CRYSTAL,     /* crystal: two glassy triangles two octaves apart, a shimmering echo */
+    VA_PRESET_HANDCLAP,    /* hands that clap, in tune with the keys (higher keys: smaller hands) */
+    VA_PRESET_OINK,        /* a pig: a short snorting grunt */
     VA_PRESET_COUNT
 } va_preset_t;
 
@@ -240,6 +289,7 @@ typedef struct {
     float vel_filter;            /* semitones of cutoff at full velocity */
     int crush_hold;              /* bitcrusher: samples held (rate reduction) */
     int mono;
+    int drive_mode;              /* VA_DRIVE_TUBE / HARD / FOLD */
     /* modulation (engine_va_mod.c) */
     uint8_t mod_src[VA_MOD_SLOTS], mod_dst[VA_MOD_SLOTS];
     float mod_amt[VA_MOD_SLOTS];          /* -1..+1 */
@@ -257,7 +307,8 @@ typedef struct {
     float fenv_amount;
     float gain_osc1, gain_osc2, gain_sub, gain_noise;
     float drive_gain;
-    float drive_comp;            /* derived from drive_gain each block */
+    float drive_comp;            /* derived from drive_gain (and the mode) each block */
+    int drive_comp_mode;         /* the mode drive_comp was computed for */
     float volume;
     float delay_mix;
     float chorus_mix;
@@ -287,8 +338,11 @@ typedef struct {
     float lfo_origin[2];         /* beats when the LFO was last started by a key (tempo-locked + RETRIG/ONE) */
     uint8_t lfo_done[2];         /* ONE: the cycle is over, the value holds */
     float bpm, beats;            /* the clock (engine.h clock): tempo, and beats at its last call */
+    float delay_bpm;             /* the tempo the delay time was locked to (DELAY SYNC): 0 = free */
     uint32_t since_clock;        /* samples rendered since */
     float motion;                /* the motion lane, 0..1 */
+    float motion_dst[VA_DST_COUNT];   /* the motion lanes aimed at a destination: -0.5..+0.5 (0 none) */
+    uint8_t motion_voice, motion_engine;   /* one of them acts per voice / on the engine (LFO rates, delay) */
     uint32_t mod_rng;            /* the RANDOM source's own generator (the noise oscillator keeps rng) */
     float mod_engine_now[VA_DST_COUNT];   /* this period's engine-wide modulation */
     float phaser_lfo_now;        /* 0..1 for the current control period */
@@ -337,6 +391,7 @@ void  engine_va_role_offset(void *ctx, uint16_t role, float offset);
 void  engine_va_render(void *ctx, float *out_l, float *out_r, int n);
 void  engine_va_clock(void *ctx, float bpm, float beats);
 void  engine_va_motion(void *ctx, float value01);
+void  engine_va_motion_lane(void *ctx, uint8_t dst, float value01);
 
 extern const ols_engine_api_t ENGINE_VA_API;
 extern const char *const VA_PARAM_NAMES[VA_P_COUNT];
@@ -345,6 +400,14 @@ extern const char *const VA_PRESET_NAMES[VA_PRESET_COUNT];
 extern const char *const VA_MOD_SRC_NAMES[VA_SRC_COUNT];
 extern const char *const VA_MOD_DST_NAMES[VA_DST_COUNT];
 extern const char *const VA_LFO_SYNC_NAMES[VA_LFO_SYNCS];
+
+/* DELAY TIME locked to the tempo (every VA engine; the host's DELAY SYNC setting): the knob picks a note length
+ * (VA_DELAY_SYNC_NAMES, as a named choice: index = value x VA_DELAY_SYNCS); one the delay's buffer cannot hold falls
+ * back to the longest that fits */
+#define VA_DELAY_SYNCS 11
+extern const char *const VA_DELAY_SYNC_NAMES[VA_DELAY_SYNCS];
+extern uint8_t engine_va_delay_sync;
 extern const char *const VA_LFO_TRIG_NAMES[VA_TRIG_COUNT];
+extern const char *const VA_DRIVE_MODE_NAMES[VA_DRIVE_MODES];
 
 #endif /* ENGINE_VA_H */

@@ -9,6 +9,10 @@ goes no louder than its peak allows (--headroom, 3 dB under full scale by defaul
 pushed past it only gets harsher) and moves at most 12 dB in a run. VOLUME is squared inside the engine
 (gain = 2 v^2), so a change of d dB multiplies v by 10^(d/40). The output's tanh bends loud sounds: hence the rounds.
 For a new sound: add it, run this, listen.
+
+Since 1 Dec 2026 (dev-sons) the levels are set by class: tools/levels/level_all.py (six classes, each its own
+measure; docs/_EN/23-sound-levels.md). This script stays as the original method (the classes' "percussive" measure
+is this one), to compare.
 """
 import argparse, math, os, re, subprocess, sys
 
@@ -48,7 +52,7 @@ def tables(src):
 
 def volume_of(src, table):
     body = re.search(r'static const va_change_t %s\[\] = \{(.*?)\n\};' % table, src, re.S).group(1)
-    m = re.search(r'\{VA_P_VOLUME,\s*([0-9.]+)f\}', body)
+    m = re.search(r'\{VA_P_VOLUME,\s*Q\(([0-9.]+)f\)\}', body)
     return float(m.group(1)) if m else None
 
 
@@ -57,10 +61,10 @@ def set_volume(src, table, v):
     body = m.group(2)
     text = ('%.3f' % v).rstrip('0')
     text = (text + '0' if text.endswith('.') else text) + 'f'
-    if re.search(r'\{VA_P_VOLUME,\s*[0-9.]+f\}', body):
-        body = re.sub(r'\{VA_P_VOLUME,\s*[0-9.]+f\}', '{VA_P_VOLUME, %s}' % text, body)
+    if re.search(r'\{VA_P_VOLUME,\s*Q\([0-9.]+f\)\}', body):
+        body = re.sub(r'\{VA_P_VOLUME,\s*Q\([0-9.]+f\)\}', '{VA_P_VOLUME, Q(%s)}' % text, body)
     else:
-        body = body.rstrip() + ('' if body.rstrip().endswith(',') else ',') + '\n    {VA_P_VOLUME, %s},' % text
+        body = body.rstrip() + ('' if body.rstrip().endswith(',') else ',') + '\n    {VA_P_VOLUME, Q(%s)},' % text
     return src[:m.start(2)] + body + src[m.end(2):]
 
 

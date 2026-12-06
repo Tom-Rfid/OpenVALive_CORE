@@ -21,8 +21,11 @@ const char *const VA_PARAM_NAMES[VA_P_COUNT] = {
     "PhsRate", "PhsDpth", "PhsMix", "Crush", "VelFilt",
     "L1Sync", "L1Trig", "L2Sync", "L2Trig",
     "M1Src", "M1Dst", "M1Amt", "M2Src", "M2Dst", "M2Amt",
-    "M3Src", "M3Dst", "M3Amt", "M4Src", "M4Dst", "M4Amt"
+    "M3Src", "M3Dst", "M3Amt", "M4Src", "M4Dst", "M4Amt",
+    "DrvMode"
 };
+
+const char *const VA_DRIVE_MODE_NAMES[VA_DRIVE_MODES] = { "TUBE", "HARD", "FOLD" };
 
 /* Waveforms, modes and switches jump; everything else is interpolated. */
 const uint8_t VA_PARAM_KINDS[VA_P_COUNT] = {
@@ -40,6 +43,7 @@ const uint8_t VA_PARAM_KINDS[VA_P_COUNT] = {
     [VA_P_MOD2_SRC] = OLS_PARAM_DISCRETE, [VA_P_MOD2_DST] = OLS_PARAM_DISCRETE,
     [VA_P_MOD3_SRC] = OLS_PARAM_DISCRETE, [VA_P_MOD3_DST] = OLS_PARAM_DISCRETE,
     [VA_P_MOD4_SRC] = OLS_PARAM_DISCRETE, [VA_P_MOD4_DST] = OLS_PARAM_DISCRETE,
+    [VA_P_DRIVE_MODE] = OLS_PARAM_DISCRETE,
 };
 
 /* ---------------------------------------------------------------- performance offsets */
@@ -132,6 +136,14 @@ void va_update_envelopes(engine_va_t *e)
     }
 }
 
+uint8_t engine_va_delay_sync;
+const char *const VA_DELAY_SYNC_NAMES[VA_DELAY_SYNCS] = {
+    "1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2",
+};
+static const float DELAY_SYNC_BEATS[VA_DELAY_SYNCS] = {
+    0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.375f, 0.5f, 2.0f / 3.0f, 0.75f, 1.0f, 1.5f, 2.0f,
+};
+
 void va_update_delay(engine_va_t *e)
 {
     if (e->delay.buf == 0) {
@@ -141,6 +153,17 @@ void va_update_delay(engine_va_t *e)
      * buffer (the SMK-37, for RAM) only loses the longest times, clamped by delay_set; the sounds stay the same */
     float max_seconds = 16382.0f * DSP_INV_SR;
     float time = dsp_expmap(e->p[VA_P_DELAY_TIME], 0.02f, max_seconds);
+    e->delay_bpm = 0.0f;
+    if (engine_va_delay_sync && e->bpm > 1.0f) {   /* DELAY SYNC: the note length the knob picks, at the tempo */
+        int i = (int)(e->p[VA_P_DELAY_TIME] * (float)VA_DELAY_SYNCS);
+        i = i >= VA_DELAY_SYNCS ? VA_DELAY_SYNCS - 1 : i;
+        float hold = (float)(e->delay.size > 2u ? e->delay.size - 2u : 0u) * DSP_INV_SR;
+        while (i > 0 && DELAY_SYNC_BEATS[i] * 60.0f / e->bpm > hold) {
+            i--;                                /* (longer than the buffer: the longest that fits) */
+        }
+        time = DELAY_SYNC_BEATS[i] * 60.0f / e->bpm;
+        e->delay_bpm = e->bpm;
+    }
     float feedback = e->p[VA_P_DELAY_FB] * 0.9f;
     delay_set(&e->delay, time, feedback, e->p[VA_P_DELAY_TONE]);
 }
@@ -209,6 +232,7 @@ void engine_va_set_param(void *ctx, uint16_t id, float value)
     case VA_P_FENV_AMT:    e->d.fenv_amount = (value - 0.5f) * 2.0f * 72.0f; break;   /* +/- 6 octaves */
     case VA_P_KEYTRACK:    e->d.keytrack = value; break;
     case VA_P_DRIVE:       update_drive(e, value); break;
+    case VA_P_DRIVE_MODE:  e->d.drive_mode = choice(value, VA_DRIVE_MODES); break;
 
     /* envelopes */
     case VA_P_F_ATTACK: case VA_P_F_DECAY: case VA_P_F_SUSTAIN: case VA_P_F_RELEASE:

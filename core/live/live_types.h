@@ -18,7 +18,7 @@
 #define OLS_TICKS_PER_STEP 24u             /* a 16th note */
 #define OLS_STEPS_PER_BAR 16u
 #define OLS_TICKS_PER_BAR 384u             /* 4/4 */
-#define OLS_MAX_BARS 8u
+#define OLS_MAX_BARS 12u                   /* a LOOP REC take grows 4 -> 8 -> 12 bars */
 #define OLS_MAX_TICKS (OLS_MAX_BARS * OLS_TICKS_PER_BAR)
 
 #ifndef OLS_TRACKS
@@ -28,7 +28,7 @@
 #define OLS_PATTERN_NOTES 96               /* notes per track pattern */
 #endif
 #ifndef OLS_MAX_PARAMS
-#define OLS_MAX_PARAMS 61                  /* engine parameters kept by scenes and projects (the VA's 61;
+#define OLS_MAX_PARAMS 62                  /* engine parameters kept by scenes and projects (the VA's 62;
                                             * a full live set must still fit two FM-1 flash objects) */
 #endif
 
@@ -46,6 +46,8 @@ typedef struct {
 typedef struct {
     uint16_t length;                        /* ticks, a whole number of steps */
     uint16_t count;                         /* notes used */
+    uint16_t phase;                         /* where the loop starts in the transport's bars: its tick 0 plays at
+                                             * clock ticks phase, phase + length... (whole bars; 0: from the start) */
     ols_note_t n[OLS_PATTERN_NOTES];
 } ols_pattern_t;
 

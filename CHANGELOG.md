@@ -1,5 +1,212 @@
 # Changelog
 
+# Next (dev)
+
+# v0.4.0 — 7 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.0)
+
+In short: motion lanes (four a track), LOOP REC bar line to bar line, GRAB, PUNCH, a loop's "1" at the left of the
+line, QUANT for slides, DELAY SYNC and a master reverb, the live set kept by itself, the FX / SEL / ARP / HOME
+layers rearranged (FX: the knob pages at once; SEL: MUTE OTHERS, UNMUTE ON BAR / LOOP), Morph leaving the mutes
+alone, themes (kids), SCALE LOCK, MAX VOLUME.
+
+## 6 December 2026 — Morph leaves the mutes alone
+
+- The Morph knob (and the mod wheel on MORPH) moved the sound between the two last scenes and brought back their
+  mutes: every track muted, a turn of MORPH and they played again. Now it moves the sound only; a scene recall and
+  XFADE's cross-fade still take the scene's mutes.
+
+## 6 December 2026 — FX, SEL, ARP and HOME rearranged
+
+- **FX** + white keys 1–7: the knob pages at once (SOUND, MOOD, LIVE, SETUP, USER, EQ or DRUM EQ, DIST), named in
+  their colours on the screen keyboard; FX RESET on the 3rd black key ("FX RESET T1"), the wheel BEND / PAN on the 1st.
+- **SEL**: MO (MUTE OTHERS) after the mutes; ROTATE < / >, REVERSE (from ARP); EUCLID 3..8 on white keys 11–16.
+- **ARP**: MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / + (keys 1–12).
+- **HOME**: the quick settings on the right: CLOCK IN, CLOCK OUT, FULL MIDI (from SEL), DRUMS ORIGINAL / GM (from FX).
+- A track unmuted while playing blinks fast (keys, screen keyboard, SMK-37 pads, its number and notes on the line)
+  until it comes back.
+- SEL + the 2nd black key: UNMUTE ON BAR / LOOP (LIVE_UNMUTE_LOOP): an unmute while playing waits for the next bar or
+  for the start of the track's own loop (a loop of whole bars); kept with the settings.
+
+## 5 December 2026 — DELAY SYNC, master reverb, unmutes on the bar
+
+- **DELAY TIME: SYNC** (OPTION CONTROL, the default): the DELAY TIME knob picks a note length at the tempo (1/32 ..
+  1/2, triplets and dotted), following it; FREE: seconds as before. VA: `engine_va_delay_sync`, VA_DELAY_SYNC_NAMES.
+- **REVERB** (OFF, 15..100 %) and **REVERB SIZE** (ROOM / HALL) in OPTION CONTROL: a master reverb (Freeverb style:
+  four combs on the mono sum, two all-passes a side, at half rate, ~7 KB of 16-bit lines); OFF costs nothing.
+- **A track unmuted while playing comes back on the next bar** (its number blinks until then; again before it: it
+  stays out; stopped: at once). Muting stays immediate.
+- Settings: DELAY SYNC, REVERB and REVERB SIZE in the CLOCK byte's free bits.
+
+## 4 December 2026 — motion lanes v2
+
+- Four motion lanes a synth track: **ARP or REC held + K1..K4**, the loop playing, records that knob's lane, aimed
+  where **MOTION K1..K4** (OPTION CONTROL) says (CUTOFF, RESO, DELAY, PW at first). It rides on the sound (50 % =
+  none), no matrix slot taken. ARP / REC held show the four lanes on the knob bars; the track's line shows its first
+  lane as its ground (cyan playing, violet stopped). ARP + MCL clears them.
+- CREATIVE FORCE moves from ARP + K1 to OPTION CONTROL.
+- Engine API: `motion_lane(dst, v)`. Projects version 3 (four lanes and their destinations; versions 1 and 2 load).
+
+## 6 December 2026 — the live set kept by itself, clearer layer names
+
+- The live set is saved by itself (as SAVE ALL): stopped, 3 s after the last change, at most every 15 s; what was
+  made stopped is there at the next start. Not after a SAFE START (the set in the flash stays until SAVE ALL).
+- GLO + an empty scene: "SCENE n EMPTY" in red, nothing done (it said taken).
+- Key names: MUTE across SEL's keys 1–4 (M/1 U/2 T/3 E/4); GLO and SAVE: LOAD across keys 3–6 of the left eight,
+  SAVE (yellow) across keys 3–6 of the right eight, the numbers 1–8 below. SAVE's title: "T1 SAVE SOUND" (the
+  selected track, A on A). Let go to take it: an arrow up and a push button (was the button's name).
+
+## 6 December 2026 — a loop's "1" at the left of the line
+
+- A LOOP REC take or a GRAB started on a bar that isn't a multiple of its length (a 3-bar loop from bar 5, a 2-bar
+  one from bar 4): its first bar is now the loop's start, at the left of the track line, as played (the notes at the
+  left showed nowhere: the line followed the transport's bars). The live set keeps it (project version 4; 1 to 3
+  load).
+
+## 6 December 2026 — QUANT keeps slides and fast notes clean
+
+- A slide across the keys (hits each less than 9 ticks apart) moves as one when a take is quantized: its rhythm as
+  played. A hit never lands on or before the one before it (a fast double stays two notes); a note never lasts into
+  the next one of its pitch. AUTO's rolls start at two hits.
+
+## 5 December 2026 — perform loops divide again, let go at once; a muted track comes back with its loop
+
+- A loop length while a loop runs (another LOOP key, SEQ + OCT): it divides the running loop, as a DJ loop: same
+  start, the playhead going on in it. Let go: on the next 1/16 (no note cut), the music back where it is in time (a DJ "slip").
+- LOOP REC / GRAB on a muted track: the track comes back.
+
+## 4 December 2026 — the first loop sets the empty tracks
+
+- A LOOP REC take or a GRAB: every empty track takes its length (the first loop sets them all, REC on them then
+  records in that length); a track with notes keeps its own.
+
+## 4 December 2026 — LOOP REC bar line to bar line, GRAB on EDIT held
+
+- **EDIT tapped**: the take starts on the bar line nearest the press and ends on the bar line nearest EDIT again
+  (half a bar either side; late in a bar, the bar is finished first). Any length 1..12 bars. The line shows its bars
+  and the next guide, a multiple of the track's loop ("3/4 BARS" orange, "4 BARS" mint). The elastic take (crossings,
+  play-back by itself) and FREE LOOP (EDIT tapped twice) are gone.
+- **EDIT held 0.4 s: GRAB**, the phrase just played becomes the loop, from the bar line at its first note to the bar
+  line nearest the press. New command `LIVE_LOOP_MARK` (EDIT pressed), `LIVE_CAPTURE` b = 2 (GRAB); `el_seq` /
+  `el_done` say how a take ended.
+- PUNCH: the old notes on the tick where it starts go too (one could be left after a whole loop).
+
+## 4 December 2026 — PUNCH on REC held
+
+- **REC held + keys** (any key, playing): PUNCH, the old loop quiet and replaced as the playhead passes, until REC is
+  let go. REC + white key 1 (RESET) is gone: SEL's CLEAR TRACK does it.
+- EDIT (GLOBE) is LOOP REC only: held, it no longer punches ("HOLD = PUNCH" gone); the old loop goes quiet when the
+  take is armed (on release).
+
+## 3 December 2026 — FREE LOOP (EDIT tapped twice), "HOLD = PUNCH"
+
+- EDIT tapped twice within 0.4 s (no note between): FREE LOOP, measured by nothing, no crossing: from its first note
+  to EDIT, to the nearest whole bar (1 to 12: 3, 5, 7 too); it becomes the track's length, the next take's reference.
+  The line yellow, "FREE 3 BARS" on its right (`LIVE_CAPTURE_ARM` b = 2).
+- EDIT held 0.4 s without a note: "HOLD = PUNCH / PLAY TO REPLACE" in orange (a punch, not a LOOP REC); let go
+  without playing, nothing happens (it used to arm a LOOP REC).
+## 3 December 2026 — branch dev-kids: themes (profiles/), the kids theme, SCALE LOCK
+
+- **Themes**: a firmware per theme, chosen at build time (`OLS_PROFILE_<NAME>`, `profiles/select.h`); electro (the root
+  `sounds.conf`) by default. A theme brings its sounds (own families, only the sounds it names are built), its boot
+  picture and its settings at start. Forking guide 3c (EN / FR).
+- **Kids** (`profiles/kids`): 20 new synth sounds made by the engine (SPARKLE, WAND, BUBBLES, RAINBOW, MEOW, BIRD, FROG,
+  BEE, DUCK, TOY PIANO, XYLO, BOING, ACCORDION, TUBA, BOUNCE BASS, FALL, SLIDE, HONK, ZIP, SPLASH), 8 families, 54 sounds;
+  the toy-block boot picture; MAX VOLUME 70 % and SCALE LOCK PENTA at start. Electro leaves the 20 out: its demo is
+  bit-identical (`cmp`). Their levels set by the classes (`OLS_THEME=kids`); BIRD, XYLO, TOY PIANO, SPLASH still 1.5 to
+  3 dB under: to hear.
+- **SCALE LOCK** (OPTION CONTROL): OFF, MAJOR, MINOR, PENTA, PENTA MIN, BLUES from C; a synth line's key plays the
+  scale's note at or below it. EDIT on SCALE LOCK or MAX VOLUME: the theme's value.
+- Settings OLSI keep their theme (`theme`): another theme's start with this theme's sounds and limits.
+- `tools/make_splash_picture.py`: a 240 × 240 picture -> a palette and runs, drawn by `app/src/splash.c` band by band.
+  `tools/splash_preview.c` takes `-DOLS_PROFILE_KIDS`.
+- Tests: each theme's sounds play and end; `sounds_conf.py --check` checks every theme.
+
+## 3 December 2026 — OPTION CONTROL: MAX VOLUME (branch dev-sons)
+
+- A ceiling for MASTER, 20..100 % by 5 (100 % by default: none): past it, MASTER turns up nothing; the header shows
+  the level that comes out. Kept in OLSI (`max_vol`, 0 = none): older settings read as 100 %. Applied in `write_output` (one word the UI sets, the audio reads). For every device and
+  every sound set. Tests: FM-1 simulator (`menus.txt`: 80 % → `master_cap` 3277).
+
+## 3 December 2026 — branch dev-sons: sounds.conf, sound numbers fixed for good, settings OLSI (dev-sounds dropped)
+
+- `sounds.conf` (from the dev-sounds branch, now on dev-sons with its 81 sounds): the sounds by name, family by
+  family: PRESET's order, the families' order, `~` hidden at start, `-` left out of the firmware (its table not
+  compiled), the sounds at start (T1–T4, A, the pads). `tools/sounds_conf.py` checks it (also: 11 sounds a family at
+  most, the SOUNDS screen's squares) and writes `app/src/sound_conf.h` and `core/engines/va/va_built.h`; the tests
+  check they match. A keyboard may bring its own (`APP_SOUND_CONF`, `OLS_VA_BUILT`). Docs: the forking guide's 3b.
+- Sound numbers fixed for good: synth sounds 0–191 (room for every theme's sounds), drum kits from 192, USER from 208 (`bank.h`). Settings **"OLSI"**
+  (80 bytes: `hidden` 27 bytes, QUANT, CLOCK, MAX VOLUME): from dev-sons' OLSH (74 synth sounds, 7 kits), OLSG,
+  OLSF and every older format, each sound to its number. dev-sounds' own "OLSH" (another layout under the same name)
+  is not read: its settings go back to the defaults.
+- dev merged into dev-sons (QUANTIZE AUTO, M-FLASHER MODE, the elastic LOOP REC): QUANT takes the byte evo kept free
+  for it, before CLOCK. The demo is bit-identical (`cmp`).
+
+## 3 December 2026 — LOOP REC: an elastic take (4 → 8 → 12 bars)
+
+- The take keeps the track's own length (an empty track: the longest loop that plays) and grows by that length when
+  played across the point it started from: 4 → 8 → 12 bars (`OLS_MAX_BARS` is now 12). A note an 8th or less after
+  that point is the phrase's end on the "1": no more bars. Ended before it, the end folds onto the loop's start.
+- Silent at that point, the take plays itself back; a note played then reopens it (the play-back stops at once); a
+  round untouched or 12 bars end it by itself ("LOOP CAPTURED T2 8 BARS"). One undo step.
+- On the screen: the line green, orange once it grows, the bars it would have on its right ("8 BARS", "8 BARS >"
+  while it plays itself back). With no loop anywhere, LOOP REC is as before (1, 2, 4 or 8 bars at EDIT).
+
+## 3 December 2026 — LOOP REC and the punch: the track's old loop goes quiet
+
+- From EDIT pressed (LOOP REC armed, or held for a punch) until the take ends, the selected track's old notes are
+  silent (`LIVE_QUIET`): only the keys and the take's own notes sound; the other tracks play on. The punch's notes
+  play when the loop comes round. EDIT, a menu button, STOP or another line ends it.
+- Another line selected during a LOOP REC take ends the take on its own track (ENV undoes it).
+
+## 2 December 2026 — OPTION CONTROL: M-FLASHER MODE (a target with APP_UPDATE_MODE: the SMK-37)
+
+- The chip's update mode on demand, for M-Flasher: PRESET turned twice within 3 s. Nothing at power-on (SEQ + REC
+  there stopped the MIDI update). Tried on the SMK-37: M-Flasher sees it, FLASH-SMK37.bat still updates it.
+
+## 1 December 2026 — QUANTIZE AUTO and its force, in OPTION CONTROL (tried on the keyboard 2 Dec: it works)
+
+- A take's notes are recalled to the grid when it ends (REC off, the punch let go, STOP, CAPTURE): its first note on
+  the 16th and the whole take moved as much, then each note FORCE % of the way to its grid line (60 % by default);
+  a note a third of a step or more away stays (triplets, pushes), a flam moves as one. While the take runs it plays
+  as played; the take and its recall are one undo step.
+- QUANTIZE: OFF / 1/16 / AUTO (default): AUTO finds rolls (3 hits or more, each closer than 3/4 of a 16th) and draws
+  them to the 32nd or the 16th triplet. The old QUANTIZE (1/16, the whole way, at the key's release) is gone.
+- QUANTIZE and QUANT FORCE (by 10 %) are OPTION CONTROL rows, kept with the settings (a live set leaves them): SETUP's
+  K3 and SEL's 7th white key (QNT) are free. The desktop app's `i` goes OFF / 1/16 / AUTO.
+
+## 1 December 2026 — branch dev-sons (on dev-tribal, with evo): 13 sounds, 2 kits, the level classes
+
+- **Sounds** (inspired by the other FM-1 firmwares, made with this engine): PWM PAD, SYNTH BASS, FAT MONO, FOREST BASS,
+  AIRPORT PAD, BREATH, OB BRASS, HARP, GLASS, DUNGEON, MUSIC BOX, ACID FOLD (DIST FOLD), LIVING PAD (MOTION ready);
+  kits **DRUMS 606** and **DRUMS PSY**. 81 factory sounds, the families re-sorted (up to 11 a family, WHALE to DARK).
+- SOUNDS screen: 10 or 11 squares fit (smaller), the place in two digits ("10/11").
+- Settings **OLSH** (64 bytes: `hidden` for 96 sounds): OLSF (0.1.x) and OLSG (dev-tribal) migrate; the USER sounds
+  move past the two new kits (`sound_moved`). **Fixed**: dev-tribal read OLSF's `hidden` as 9 bytes (it is 10): the
+  PERC keys, EQ, pages and USER origins came one byte off.
+- **Preset tables on 16 bits** (`Q(v)`, as live sets keep the parameters): 4 bytes a change instead of 8, 5 KB less
+  flash (the 13 sounds had taken the SMK-37's image to 0x52000, past its 0x51000 limit). Not bit-identical: the 33 s
+  demo differs at −50.6 dB from the slow phase drift of detuned oscillators (each value within 1/65535).
+- **tools/levels**: the level classes (sustained, percussive, impulsive, bass, texture, drums), one script each and a
+  main one, `measure.c`, `render_demo.c` (a listening file); docs 23 (EN / FR). The sounds set before are not changed:
+  the report lists the ones to listen to.
+
+## 1 December 2026 — branch evo: DIST page, motion lanes, creative FORCE, MIDI clock kept (preview, not released)
+
+- **DIST** page (green, the last in FX's turn; synth lines and A, each its own): MODE TUBE / HARD / FOLD, DRIVE, CRUSH,
+  VOLUME. The VA's 62nd parameter `DrvMode` (`OLS_MAX_PARAMS` 62): TUBE is the tanh every sound had (bit-identical:
+  `cmp` of the demo), HARD a clip at ±1, FOLD a triangle wavefolder on a third of the drive gain; the level kept by
+  `va_drive_comp`. MAP CONTROL "OLM3" (an "OLM2" map loads, DIST added last).
+- **Motion lanes** (`core/live/live_motion.c`): ARP held + K2, the loop playing, draws the selected synth track's bar
+  of 1/16 values; it plays as the sound's MOTION source (a sound without a MOTION slot gets MOTION → CUTOFF +50 % in
+  its first free matrix slot); ARP + the 1st black key (MCL) clears it. Saved in live sets: "OLSP" version 2 (version
+  1 still loads).
+- **Creative FORCE**: ARP held + K1 sets how strong the creative gestures are (VEL, 0–100 % by 10 %, 50 % at
+  power-on), shown at the right of the title; the key's velocity only with VEL. 0 % undoes CHANCE and RATCHET.
+- **MIDI clock**: CLOCK IN / CLOCK OUT (SEL + white keys 8 / 9) kept by SAVE ALL (the settings' last padding byte; the
+  one before kept free for QUANT); CLOCK OUT goes on with the transport stopped.
+- Tests: drive modes (`presets_test`), clock out and motion lanes (`live_test`, 222 checks); FM-1 simulator: DIST,
+  FORCE, CLOCK OUT after a reboot, `motion.txt`.
+
 # v0.3.0 — 27 November 2026 (with OpenVALive FM-1 and SMK-37 0.1.0)
 
 ## 26 November 2026 — MOOD per track, FX held aligns the tracks, a sound taken in green; BLEEP +20 %, METAL -10 %

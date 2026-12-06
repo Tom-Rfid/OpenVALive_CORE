@@ -51,11 +51,10 @@ static uint16_t transport_colour(void)
     return live.clock.running ? RGB(60, 210, 90) : C_GRAY;
 }
 
-/* EDIT held while playing (a loop being made: CAPTURE on release, a punch with notes): the transport shows a red
- * infinity sign in place of PLAY, until EDIT is let go */
+/* a loop being made (LOOP REC armed, a punch): the transport shows a red infinity sign in place of PLAY */
 static int edit_loop_on(void)
 {
-    return live.clock.running && (button_held(ui.buttons, B_EDIT) || ui.punch || ui.cap_armed);
+    return live.clock.running && (ui.punch || ui.cap_armed);
 }
 
 static const char *transport_word(void)
@@ -80,6 +79,42 @@ static void draw_inf(int32_t cx, int32_t cy, uint16_t c)
     }
 }
 
+/* the header's right: the BPM over the transport (PLAY, REC...), MASTER (dark orange) over the CPU load (dark blue, red
+ * past 80 %); `bright`: the BPM in white, bold (the tempo turned) */
+static void draw_status(int bright)
+{
+    char bpm[16];
+    int_text((int32_t)(clock_bpm(&live.clock) + 0.5f), bpm);
+    text_cat(bpm, " BPM");
+    if (bright) {
+        cv_text(233 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, C_WHITE);   /* (bold: twice, a pixel apart) */
+        ui.redraw = 1;                          /* (the audio takes the tempo a block later: drawn again) */
+    }
+    cv_text(232 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, bright ? C_WHITE : C_GRAY);
+    const char *word = transport_word();
+    if (edit_loop_on()) {                   /* EDIT making a loop: a red infinity sign in place of PLAY */
+        draw_inf(224, 21, C_RED);
+        ui.redraw = 1;
+    } else {
+        cv_text(232 - text_w(&FONT_XS, word), 14, &FONT_XS, word, transport_colour());
+    }
+
+    /* MASTER (dark orange) over the CPU load (dark blue, red past 80 %) */
+    char vol[12];
+    uint32_t pct = APP_MASTER_PCT();
+    if (!OLS_PROFILE_MAX_VOL && set.max_vol && pct > set.max_vol) {
+        pct = set.max_vol;                  /* MAX VOLUME: what comes out (kids: the MASTER's travel scaled, 100 %
+                                             * is the ceiling) */
+    }
+    int_text((int32_t)pct, vol);
+    text_cat(vol, "%");
+    cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
+    char cpu[12];
+    int_text((int32_t)plat_cpu_pct(), cpu);
+    text_cat(cpu, "%");
+    cv_text(184 - text_w(&FONT_XS, cpu), 14, &FONT_XS, cpu, plat_cpu_pct() > 80u ? RGB(235, 40, 40) : RGB(70, 100, 210));
+}
+
 static void draw_header(void)
 {
     cv_begin(240, HEADER_H, C_BLACK);
@@ -94,6 +129,8 @@ static void draw_header(void)
             c1 = C_GREEN;
         } else if (ui.msg_style == MSG_PRESS) { /* "REC (arrow down) PLAY FIRST": green, a button to press */
             c0 = c1 = C_GREEN;
+        } else if (ui.msg_style == MSG_WARN) {  /* "HOLD = PUNCH": orange, mind what the gesture does */
+            c0 = c1 = C_ORANGE;
         }
         int32_t x = 8;
         if (ui.msg_inf) {                       /* PERFORM: the loops (divided) and the filters */
@@ -108,6 +145,15 @@ static void draw_header(void)
             }
             cv_rect(ax + 3, 13, 5, 9, C_GREEN);
             x = ax + 6;
+            if (ui.msg_btn) {                   /* then a push button, side on (the one held): its round cap up off
+                                                 * its body, the body on its base */
+                int32_t bx = x + 8;
+                cv_rect(bx + 6, 6, 6, 1, C_GREEN);
+                cv_rect(bx + 5, 7, 8, 3, C_GREEN);
+                cv_rect(bx + 3, 12, 12, 5, C_GREEN);
+                cv_rect(bx, 17, 18, 4, C_GREEN);
+                x = bx + 14;
+            }
         } else if (ui.msg_style == MSG_PRESS) { /* an arrow down: press that button */
             int32_t ax = x + 8;
             cv_rect(ax + 3, 6, 5, 9, C_GREEN);
@@ -129,6 +175,8 @@ static void draw_header(void)
         }
         if (ui.msg_right) {                     /* the layer's black-key gesture, far right */
             cv_text(232 - text_w(&FONT_B, ui.msg_right), 6, &FONT_B, ui.msg_right, avol.on ? C_GREEN : C_MINT);
+        } else if (ui.msg_status) {             /* TEMPO: MASTER, CPU and the BPM (bright, as it changes) stay */
+            draw_status(1);
         }
     } else if (ui.buttons & LAYER_BUTTONS_ALL) {
         /* a layer button held, its title gone (a key tapped): nothing, not the main screen's title */
@@ -162,27 +210,7 @@ static void draw_header(void)
             cv_text(x + 8, 6, &FONT_B, sound_label(set.preset[mirror.track]), C_HI);
         }
 
-        char bpm[16];
-        int_text((int32_t)(clock_bpm(&live.clock) + 0.5f), bpm);
-        text_cat(bpm, " BPM");
-        cv_text(232 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, C_GRAY);
-        const char *word = transport_word();
-        if (edit_loop_on()) {                   /* EDIT making a loop: a red infinity sign in place of PLAY */
-            draw_inf(224, 21, C_RED);
-            ui.redraw = 1;
-        } else {
-            cv_text(232 - text_w(&FONT_XS, word), 14, &FONT_XS, word, transport_colour());
-        }
-
-        /* MASTER (dark orange) over the CPU load (dark blue, red past 80 %) */
-        char vol[12];
-        int_text((int32_t)APP_MASTER_PCT(), vol);
-        text_cat(vol, "%");
-        cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
-        char cpu[12];
-        int_text((int32_t)plat_cpu_pct(), cpu);
-        text_cat(cpu, "%");
-        cv_text(184 - text_w(&FONT_XS, cpu), 14, &FONT_XS, cpu, plat_cpu_pct() > 80u ? RGB(235, 40, 40) : RGB(70, 100, 210));
+        draw_status(0);
     }
 
     cv_rect(0, HEADER_H - 1, 240, 1, C_LINE);
@@ -268,6 +296,10 @@ static void screen_key_colours(int32_t k, uint32_t bit, uint32_t lit, uint16_t *
         int all = 1;
         for (int t = 0; t < TRACKS; t++) {
             all &= live.track[t].mute != 0;
+        }
+        if (w >= 0 && w < TRACKS && live.track[w].unmute_bar) {
+            *solid = (plat_ms() / 125u) & 1u ? C_RED : C_MINT;   /* unmuted, waiting for the bar: red / mint fast */
+            return;
         }
         if ((w >= 0 && w < TRACKS && live.track[w].mute) || ((uint32_t)k == KEY_MUTE_ALL && all)) {
             *solid = C_RED;
@@ -376,38 +408,41 @@ static const struct {
     uint8_t layer, key, col;                    /* key: a white key's index 0-15, or NB(the black key's) */
     char name[4];
 } KEY_NAME[] = {
-    { NAMES_SEL, 0, 0, "M1" }, { NAMES_SEL, 1, 0, "M2" }, { NAMES_SEL, 2, 0, "M3" }, { NAMES_SEL, 3, 0, "M4" },
-    { NAMES_SEL, 5, 0, "AV" }, { NAMES_SEL, 6, 0, "QNT" }, { NAMES_SEL, 7, 0, "CKI" }, { NAMES_SEL, 8, 0, "CKO" },
-    { NAMES_SEL, 9, NAME_YELLOW, "E3" }, { NAMES_SEL, 10, NAME_YELLOW, "E4" }, { NAMES_SEL, 11, NAME_YELLOW, "E5" },
-    { NAMES_SEL, 12, 0, "E6" }, { NAMES_SEL, 13, 0, "E7" }, { NAMES_SEL, 14, 0, "E8" }, { NAMES_SEL, 15, 0, "MID" },
+    { NAMES_SEL, 0, 0, "M 1" }, { NAMES_SEL, 1, 0, "U 2" }, { NAMES_SEL, 2, 0, "T 3" }, { NAMES_SEL, 3, 0, "E 4" },   /* MUTE */
+    { NAMES_SEL, 4, 0, "MO" }, { NAMES_SEL, 5, 0, "AV" },   /* MUTE OTHERS, A VOL */
+    { NAMES_SEL, 6, 0, "RO<" }, { NAMES_SEL, 7, 0, "RO>" }, { NAMES_SEL, 8, 0, "REV" },   /* the edits */
+    { NAMES_SEL, 10, NAME_YELLOW, "E3" }, { NAMES_SEL, 11, NAME_YELLOW, "E4" }, { NAMES_SEL, 12, NAME_YELLOW, "E5" },
+    { NAMES_SEL, 13, 0, "E6" }, { NAMES_SEL, 14, 0, "E7" }, { NAMES_SEL, 15, 0, "E8" },
     { NAMES_SEL, NB(0), 0, "MA" }, { NAMES_SEL, NB(2), NAME_BLUE, "LE" }, { NAMES_SEL, NB(3), NAME_RED, "CLR" },
     { NAMES_SEQ, 0, 0, "L1" }, { NAMES_SEQ, 1, 0, "L2" }, { NAMES_SEQ, 2, 0, "L4" }, { NAMES_SEQ, 3, 0, "L8" },
     { NAMES_SEQ, 4, 0, "L16" }, { NAMES_SEQ, 5, NAME_VIOLET, "SLC" }, { NAMES_SEQ, 6, NAME_YELLOW, "DLY" },
     { NAMES_SEQ, 7, NAME_ORANGE, "FL-" }, { NAMES_SEQ, 8, NAME_ORANGE, "FL+" }, { NAMES_SEQ, 9, NAME_YELLOW, "DRV" },
     { NAMES_SEQ, 10, NAME_YELLOW, "CRU" }, { NAMES_SEQ, 11, NAME_RED, "BRK" }, { NAMES_SEQ, 12, NAME_RED, "SOL" },
     { NAMES_SEQ, 13, NAME_RED, "DRM" }, { NAMES_SEQ, 14, NAME_RED, "OUT" }, { NAMES_SEQ, 15, 0, "OFF" },
-    { NAMES_GLO, 0, 0, "SC1" }, { NAMES_GLO, 1, 0, "SC2" }, { NAMES_GLO, 2, 0, "SC3" }, { NAMES_GLO, 3, 0, "SC4" },
-    { NAMES_GLO, 4, 0, "SC5" }, { NAMES_GLO, 5, 0, "SC6" }, { NAMES_GLO, 6, 0, "SC7" }, { NAMES_GLO, 7, 0, "SC8" },
-    { NAMES_GLO, 8, NAME_YELLOW, "SV1" }, { NAMES_GLO, 9, NAME_YELLOW, "SV2" }, { NAMES_GLO, 10, NAME_YELLOW, "SV3" },
-    { NAMES_GLO, 11, NAME_YELLOW, "SV4" }, { NAMES_GLO, 12, NAME_YELLOW, "SV5" }, { NAMES_GLO, 13, NAME_YELLOW, "SV6" },
-    { NAMES_GLO, 14, NAME_YELLOW, "SV7" }, { NAMES_GLO, 15, NAME_YELLOW, "SV8" },
+    /* the scenes: LOAD across the middle four of the left eight, SAVE (yellow) across the right eight's */
+    { NAMES_GLO, 0, 0, "  1" }, { NAMES_GLO, 1, 0, "  2" }, { NAMES_GLO, 2, 0, "L 3" }, { NAMES_GLO, 3, 0, "O 4" },
+    { NAMES_GLO, 4, 0, "A 5" }, { NAMES_GLO, 5, 0, "D 6" }, { NAMES_GLO, 6, 0, "  7" }, { NAMES_GLO, 7, 0, "  8" },
+    { NAMES_GLO, 8, NAME_YELLOW, "  1" }, { NAMES_GLO, 9, NAME_YELLOW, "  2" }, { NAMES_GLO, 10, NAME_YELLOW, "S 3" },
+    { NAMES_GLO, 11, NAME_YELLOW, "A 4" }, { NAMES_GLO, 12, NAME_YELLOW, "V 5" }, { NAMES_GLO, 13, NAME_YELLOW, "E 6" },
+    { NAMES_GLO, 14, NAME_YELLOW, "  7" }, { NAMES_GLO, 15, NAME_YELLOW, "  8" },
     { NAMES_ARP, 0, 0, "MUT" }, { NAMES_ARP, 1, 0, "HUM" }, { NAMES_ARP, 2, 0, "FIL" }, { NAMES_ARP, 3, 0, "SMP" },
-    { NAMES_ARP, 4, 0, "RO<" }, { NAMES_ARP, 5, 0, "RO>" }, { NAMES_ARP, 6, 0, "REV" },
-    { NAMES_ARP, 7, NAME_RED, "T-1" }, { NAMES_ARP, 8, NAME_GREEN, "T+1" }, { NAMES_ARP, 9, 0, "EXP" },
-    { NAMES_ARP, 10, 0, "CON" }, { NAMES_ARP, 11, 0, "CHA" }, { NAMES_ARP, 12, 0, "RAT" },
-    { NAMES_ARP, 13, NAME_RED, "O-" }, { NAMES_ARP, 14, NAME_GREEN, "O+" },
+    { NAMES_ARP, 4, NAME_RED, "T-1" }, { NAMES_ARP, 5, NAME_GREEN, "T+1" }, { NAMES_ARP, 6, 0, "EXP" },
+    { NAMES_ARP, 7, 0, "CON" }, { NAMES_ARP, 8, 0, "CHA" }, { NAMES_ARP, 9, 0, "RAT" },
+    { NAMES_ARP, 10, NAME_RED, "O-" }, { NAMES_ARP, 11, NAME_GREEN, "O+" }, { NAMES_ARP, NB(0), NAME_RED, "MCL" },
     { NAMES_HOME, 0, 0, "PNC" }, { NAMES_HOME, 1, NAME_GREEN, "RST" }, { NAMES_HOME, 2, NAME_RED, "STP" },
     { NAMES_HOME, 6, 0, "OPT" }, { NAMES_HOME, 7, 0, "SND" }, { NAMES_HOME, NB(3), 0, "LE" },
-    { NAMES_FX, 0, NAME_RED, "RST" },
+    { NAMES_HOME, 11, 0, "CKI" }, { NAMES_HOME, 12, 0, "CKO" }, { NAMES_HOME, 13, 0, "MID" },   /* the quick settings */
+    { NAMES_HOME, 14, 0, "ORG" }, { NAMES_HOME, 15, 0, "GM" },
+    { NAMES_FX, NB(2), NAME_RED, "RST" },       /* FX RESET (keys 1-7: the pages, named in key_name) */
 #if APP_WHEEL
-    { NAMES_FX, 13, 0, "PAN" },
+    { NAMES_FX, NB(0), 0, "PAN" },
 #endif
-    { NAMES_FX, 5, 0, "ORG" }, { NAMES_FX, 6, 0, "GM" },
-    { NAMES_SAVE, 0, 0, "U1" }, { NAMES_SAVE, 1, 0, "U2" }, { NAMES_SAVE, 2, 0, "U3" }, { NAMES_SAVE, 3, 0, "U4" },
-    { NAMES_SAVE, 4, 0, "U5" }, { NAMES_SAVE, 5, 0, "U6" }, { NAMES_SAVE, 6, 0, "U7" }, { NAMES_SAVE, 7, 0, "U8" },
-    { NAMES_SAVE, 8, 0, "SU1" }, { NAMES_SAVE, 9, 0, "SU2" }, { NAMES_SAVE, 10, 0, "SU3" }, { NAMES_SAVE, 11, 0, "SU4" },
-    { NAMES_SAVE, 12, 0, "SU5" }, { NAMES_SAVE, 13, 0, "SU6" }, { NAMES_SAVE, 14, 0, "SU7" },
-    { NAMES_SAVE, 15, 0, "SU8" }, { NAMES_SAVE, NB(5), 0, "ALL" },
+    /* the USER sounds: LOAD and SAVE (yellow) as the scenes */
+    { NAMES_SAVE, 0, 0, "  1" }, { NAMES_SAVE, 1, 0, "  2" }, { NAMES_SAVE, 2, 0, "L 3" }, { NAMES_SAVE, 3, 0, "O 4" },
+    { NAMES_SAVE, 4, 0, "A 5" }, { NAMES_SAVE, 5, 0, "D 6" }, { NAMES_SAVE, 6, 0, "  7" }, { NAMES_SAVE, 7, 0, "  8" },
+    { NAMES_SAVE, 8, NAME_YELLOW, "  1" }, { NAMES_SAVE, 9, NAME_YELLOW, "  2" }, { NAMES_SAVE, 10, NAME_YELLOW, "S 3" },
+    { NAMES_SAVE, 11, NAME_YELLOW, "A 4" }, { NAMES_SAVE, 12, NAME_YELLOW, "V 5" }, { NAMES_SAVE, 13, NAME_YELLOW, "E 6" },
+    { NAMES_SAVE, 14, NAME_YELLOW, "  7" }, { NAMES_SAVE, 15, NAME_YELLOW, "  8" }, { NAMES_SAVE, NB(5), 0, "ALL" },
     { NAMES_REC, 0, 0, "RST" },
 };
 
@@ -454,6 +489,16 @@ static const char *key_name(int layer, int32_t k, uint16_t *col)
                 idx = (int)NB(b);
             }
         }
+    }
+    if (layer == NAMES_SEL && idx == (int)NB(1)) {   /* UNMUTE ON: BAR or LOOP (its start) */
+        *col = RGB(235, 235, 235);
+        return (set.quant & UNMUTE_LOOP_BIT) ? "LP" : "BAR";
+    }
+    if (layer == NAMES_FX && idx >= 0 && idx < FX_PAGE_KEYS) {   /* the knob pages, in their colours */
+        static const char *const PAGE_KEY_NAME[PAGE_COUNT] = { "SND", "MOO", "LIV", "SET", "USR", "DEQ", "EQ", "DST" };
+        uint32_t p = fx_page_of(idx);
+        *col = p == PAGE_DIST && !dist_line() ? C_DIM : colour_of_page(p);
+        return PAGE_KEY_NAME[p];
     }
     for (uint32_t i = 0; i < sizeof KEY_NAME / sizeof KEY_NAME[0]; i++) {
         if (KEY_NAME[i].layer == layer && KEY_NAME[i].key == idx) {
@@ -715,8 +760,13 @@ static void draw_track(int t)
     int32_t y0 = t * TRACK_ROW_H;
     int selected = ui.hovering ? t == ui.hover : (!ui.on_a && t == mirror.track);   /* SEL + SELECT: the line pointed at */
     uint16_t label = tr->mute ? C_DIM : (selected ? C_VIO : C_GRAY);
-    uint16_t note_colour = tr->mute ? C_DIM : (!live.clock.running ? C_MINT : (selected ? C_HI : C_AMB));   /* stopped:
-                                                 * the notes mint */
+    int waiting = tr->unmute_bar && (plat_ms() / 125u) & 1u;   /* unmuted, waiting for the bar (or its loop's start):
+                                                 * its number and its notes blink fast */
+    if (waiting) {
+        label = C_MINT;
+    }
+    uint16_t note_colour = tr->mute ? (waiting ? C_MINT : C_DIM) : (!live.clock.running ? C_MINT : (selected ? C_HI : C_AMB));
+                                                 /* (stopped: the notes mint) */
     uint32_t length = p->length;
 
     if (live.stutter && tr->stutter) {
@@ -724,12 +774,33 @@ static void draw_track(int t)
     } else if (selected) {
         cv_rect(0, y0, 240, TRACK_ROW_H - 1, C_VIO_BG);      /* the selected track's line, violet */
     }
-    draw_clip_take(t, y0, TRACK_ROW_H - 1);
-    if (ui.cap_armed && (!live.clock.running || live.recording || ui.on_a || ui.cap_track != mirror.track)) {
-        ui.cap_on = 0;                          /* (a stop, REC, another line: the take is given up) */
-        ui.cap_armed = 0;
+    if (tr->motion_on && length) {              /* its motion lane: the row's ground, step by step, brighter where it
+                                                 * goes up; cyan while playing, violet stopped */
+        uint32_t k = 0;
+        while (!((tr->motion_on >> k) & 1u)) {
+            k++;
+        }
+        for (int32_t x = 0; x < 240;) {
+            uint32_t tick = (uint32_t)x * length / 240u;
+            uint32_t step = (tick / OLS_TICKS_PER_STEP) % OLS_MOTION_STEPS;
+            uint32_t next = (tick / OLS_TICKS_PER_STEP + 1u) * OLS_TICKS_PER_STEP;
+            int32_t x2 = (int32_t)((next * 240u + length - 1u) / length);
+            x2 = x2 <= x ? x + 1 : (x2 > 240 ? 240 : x2);
+            uint32_t a = 24u + (uint32_t)tr->motion[k][step] * 96u / 255u;
+            cv_rect(x, y0, x2 - x, TRACK_ROW_H - 1,
+                    live.clock.running ? RGB(0, a, a) : RGB(a * 3u / 4u, 0, a));
+            x = x2;
+        }
     }
-    int capturing = ui.cap_on && t == ui.cap_track;
+    draw_clip_take(t, y0, TRACK_ROW_H - 1);
+    if ((ui.cap_armed || ui.cap_wait) && (!live.clock.running || live.recording || ui.on_a)) {
+        ui.cap_armed = 0;                       /* (a stop, REC: the take is given up) */
+        ui.cap_wait = 0;
+    }
+    /* the loop take (core live_record.c), from its start (a bar line): green; its bars on the right with the next
+     * guide, a multiple of the track's loop ("3/4 BARS", orange), mint on a guide ("4 BARS": the length that fits) */
+    int capturing = (ui.cap_armed || ui.cap_wait) && live.el_armed && t == live.el_track
+                    && live.clock.tick >= live.el_t0;
     /* recording: from the first note taken (or the punch), the playhead paints the line pink where it records, so
      * the take's start is seen coming back round (when to stop); let go, it paints it back as it passes */
     uint8_t *painting = rec_painting;
@@ -787,6 +858,17 @@ static void draw_track(int t)
 
     int32_t lo, hi;
     pitch_range(p, &lo, &hi);
+    if (capturing) {
+        note_colour = C_DIM;                    /* the old loop is quiet while the take runs */
+        for (uint32_t age = 0; age < live.cap_count; age++) {   /* (the take's notes in the range too) */
+            const ols_capture_note_t *c = &live.cap[(live.cap_write + OLS_CAPTURE_NOTES - 1u - age) % OLS_CAPTURE_NOTES];
+            if (c->track == t && c->on_grid && c->t + OLS_PPQN / 2u >= live.el_t0) {
+                lo = (int32_t)c->note < lo ? (int32_t)c->note : lo;
+                hi = (int32_t)c->note > hi ? (int32_t)c->note : hi;
+            }
+        }
+        hi = hi <= lo ? lo + 1 : hi;
+    }
     for (uint16_t i = 0; i < p->count; i++) {
         const ols_note_t *note = &p->n[i];
         int32_t x = STRIP_X + (int32_t)((uint32_t)note->tick * STRIP_W / length);
@@ -797,6 +879,40 @@ static void draw_track(int t)
             w = STRIP_X + STRIP_W - x;
         }
         cv_rect(x, y, w, 3, note_colour);
+    }
+    if (capturing) {                            /* the take's notes, as played, where the playhead was (bright) */
+        for (uint32_t age = 0; age < live.cap_count; age++) {
+            const ols_capture_note_t *c = &live.cap[(live.cap_write + OLS_CAPTURE_NOTES - 1u - age) % OLS_CAPTURE_NOTES];
+            if (c->track != t || !c->on_grid || c->t + OLS_PPQN / 2u < live.el_t0) {
+                continue;
+            }
+            uint32_t at = (c->t < live.el_t0 ? live.el_t0 : c->t) % length;
+            at = (at + length - tr->pat.phase % length) % length;   /* (from the loop's "1", as the playhead) */
+            uint32_t held = c->len ? c->len : (live.clock.tick > c->t ? live.clock.tick - c->t : 1u);
+            int32_t x = STRIP_X + (int32_t)(at * STRIP_W / length);
+            int32_t w = (int32_t)(held * STRIP_W / length);
+            int32_t y = y0 + TRACK_ROW_H - 5 - ((int32_t)c->note - lo) * (TRACK_ROW_H - 8) / (hi - lo);
+            w = w < 2 ? 2 : w;
+            w = x + w > STRIP_X + STRIP_W ? STRIP_X + STRIP_W - x : w;
+            cv_rect(x, y, w, 3, C_HI);
+        }
+    }
+    if (capturing && live.el_ref) {
+        uint32_t bars = live.el_len / OLS_TICKS_PER_BAR, ref = live.el_ref / OLS_TICKS_PER_BAR;
+        uint32_t guide = (bars + ref - 1u) / ref * ref;
+        guide = guide > OLS_MAX_BARS ? OLS_MAX_BARS : guide;
+        char b[16] = "";
+        int_text((int32_t)bars, b);             /* the bars it would have now */
+        if (guide != bars) {
+            char g[4];
+            int_text((int32_t)guide, g);
+            text_cat(b, "/");
+            text_cat(b, g);
+        }
+        text_cat(b, " BARS");
+        int32_t bx = 172;
+        cv_rect(bx - 3, y0 + 2, 239 - bx + 3, TRACK_ROW_H - 4, RGB(0, 0, 0));   /* readable over the notes */
+        cv_text(bx, y0 + 3, &FONT_XS, b, guide == bars ? C_MINT : C_ORANGE);
     }
 
     /* playhead */
@@ -870,8 +986,8 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
             *text = XFADE_TEXT[ui.xfade & 3u];
             break;
         case 2:
-            *bar = live.quantize ? 1.0f : 0.0f;
-            *text = live.quantize ? "1/16" : "OFF";
+            *bar = 0.0f;                        /* (free: QUANT is in OPTION CONTROL) */
+            *text = "";
             break;
         default:
             *bar = (float)live.track[t].pat.length / (float)OLS_MAX_TICKS;
@@ -891,6 +1007,17 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
         *label = DRUM_EQ_NAME[k];
         *bar = tr->engine.api->get_param(tr->engine.ctx, DRUM_EQ_ID[k]);
         *shown = (int32_t)(*bar * 100.0f + 0.5f);
+        return;
+    }
+    if (set.page == PAGE_DIST) {                    /* DIST: MODE DRIVE CRUSH VOLUME */
+        *label = DIST_NAME[k];
+        *bar = dist_value(k);
+        *shown = (int32_t)(*bar * 100.0f + 0.5f);
+        if (DIST_ID[k] == VA_P_DRIVE_MODE) {
+            int32_t mode = (int32_t)(*bar * (float)VA_DRIVE_MODES);
+            mode = mode >= VA_DRIVE_MODES ? VA_DRIVE_MODES - 1 : mode;
+            *text = VA_DRIVE_MODE_NAMES[mode];
+        }
         return;
     }
     if (set.page == PAGE_MACRO) {
@@ -944,7 +1071,7 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
 
 /* each page its colour, on its knob names, bars and name (bottom right): SOUND the accent, MACRO cyan,
  * LIVE mint (as A), SETUP pink, USER violet. Every bar white on grey, its value centred, bold, black: readable. */
-static const uint16_t PAGE_COLOUR[PAGE_COUNT] = { 0, C_CYAN, C_MINT, C_PINK, C_VIO, C_RED, C_ORANGE };
+static const uint16_t PAGE_COLOUR[PAGE_COUNT] = { 0, C_CYAN, C_MINT, C_PINK, C_VIO, C_RED, C_ORANGE, C_GREEN };
 
 static uint16_t colour_of_page(uint32_t page)
 {
@@ -982,6 +1109,16 @@ static void draw_knob(uint32_t k)
     int32_t shown;
     const char *label;
     const char *text;
+    if (motion_held() && track_api(mirror.track) == &ENGINE_VA_API) {
+        float v = ui.motion_rec == k + 1u ? ui.motion_val : motion_now(mirror.track, k);   /* ARP / REC held: the
+                                                 * knob's motion lane, its destination and the change it makes */
+        char m[8];
+        motion_value_text(v, m);
+        cv_text(x, 2, &FONT_XS, VA_MOD_DST_NAMES[motion_dst_of(k)], C_CYAN);
+        cv_rect(x, 16, 52, 16, C_LINE);
+        bar_value(x, (int32_t)(v * 50.0f + 0.5f), m);
+        return;
+    }
     knob_value(k, &value, &shown, &label, &text);
 
     int32_t bar = (int32_t)(fm_clampf(value, 0.0f, 1.0f) * 50.0f + 0.5f);

@@ -221,6 +221,91 @@ static void slicer_render(uint32_t n)
     }
 }
 
+/* The master reverb (REVERB / REVERB SIZE in OPTION CONTROL): Schroeder / Freeverb style, the tracks' sum in mono
+ * through four damped combs, then two all-passes each side (a little apart: the stereo), run at half the rate (the
+ * buffers hold twice the time; ~7 KB of 16-bit lines) and blended back in. 0: off, no CPU (its lines cleared). */
+#define REV_COMBS 4u
+static const uint16_t REV_COMB_LEN[REV_COMBS] = { 558, 594, 638, 678 };   /* Freeverb's, at half rate */
+static const uint16_t REV_AP_LEN[4] = { 278, 220, 290, 232 };              /* left 2, right 2 */
+#define REV_TOTAL (558u + 594u + 638u + 678u + 278u + 220u + 290u + 232u)
+static int16_t rev_line[REV_TOTAL] PLAT_POOL;
+static struct {
+    uint16_t pos[8];
+    float damp_state[REV_COMBS];
+    float last_l, last_r, half;
+    uint8_t on, odd;
+} rev;
+
+static inline float rev_tap(uint32_t at)
+{
+    return (float)rev_line[at] * (1.0f / 16384.0f);
+}
+
+static inline void rev_put(uint32_t at, float v)
+{
+    v = v > 1.99f ? 1.99f : (v < -1.99f ? -1.99f : v);
+    rev_line[at] = (int16_t)(v * 16384.0f);
+}
+
+static void reverb_render(uint32_t n)
+{
+    uint32_t level = (uint32_t)set.clock >> REVERB_SHIFT;
+    if (level == 0u) {
+        if (rev.on) {
+            for (uint32_t i = 0; i < REV_TOTAL; i++) {
+                rev_line[i] = 0;                /* (off: silent lines for the next time) */
+            }
+            for (uint32_t c = 0; c < REV_COMBS; c++) {
+                rev.damp_state[c] = 0.0f;
+            }
+            rev.last_l = rev.last_r = 0.0f;
+            rev.on = 0;
+        }
+        return;
+    }
+    rev.on = 1;
+    int hall = (set.clock & REVERB_HALL_BIT) != 0u;
+    float feedback = hall ? 0.93f : 0.84f, damp = hall ? 0.25f : 0.4f;
+    float wet = (float)level * (1.0f / (float)REVERB_LEVELS) * 0.9f;
+    for (uint32_t i = 0; i < n; i++) {
+        float in = (buf_l[i] + buf_r[i]) * 0.5f;
+        if (!rev.odd) {                         /* the first of a pair: kept, the network runs on the second */
+            rev.half = in;
+            rev.odd = 1;
+            buf_l[i] += rev.last_l * wet;
+            buf_r[i] += rev.last_r * wet;
+            continue;
+        }
+        rev.odd = 0;
+        float x = (rev.half + in) * 0.5f * 0.06f, sum = 0.0f;
+        uint32_t base = 0;
+        for (uint32_t c = 0; c < REV_COMBS; c++) {
+            uint32_t at = base + rev.pos[c];
+            float y = rev_tap(at);
+            rev.damp_state[c] = y * (1.0f - damp) + rev.damp_state[c] * damp;
+            rev_put(at, x + rev.damp_state[c] * feedback);
+            sum += y;
+            rev.pos[c] = (uint16_t)(rev.pos[c] + 1u >= REV_COMB_LEN[c] ? 0u : rev.pos[c] + 1u);
+            base += REV_COMB_LEN[c];
+        }
+        float side[2] = { sum, sum };
+        for (uint32_t a = 0; a < 4u; a++) {
+            uint32_t at = base + rev.pos[REV_COMBS + a];
+            float b = rev_tap(at), v = side[a >> 1];
+            side[a >> 1] = b - v;
+            rev_put(at, v + b * 0.5f);
+            rev.pos[REV_COMBS + a] = (uint16_t)(rev.pos[REV_COMBS + a] + 1u >= REV_AP_LEN[a] ? 0u
+                                                : rev.pos[REV_COMBS + a] + 1u);
+            base += REV_AP_LEN[a];
+        }
+        float l = (rev.last_l + side[0]) * 0.5f, r = (rev.last_r + side[1]) * 0.5f;   /* (between the two: smooth) */
+        buf_l[i] += l * wet;
+        buf_r[i] += r * wet;
+        rev.last_l = side[0];
+        rev.last_r = side[1];
+    }
+}
+
 /* The master EQ (EQ page): the knobs are bytes of the settings the UI writes (one store each, no tearing); the
  * filters follow when one moves (control rate), and cost nothing while all is flat. */
 static eq3_t master_eq = { .flat = 1 };
@@ -351,9 +436,26 @@ static void usb_midi_out(void *ctx, uint8_t status, uint8_t d1, uint8_t d2)
     plat_midi_send(cin | (uint32_t)status << 8 | (uint32_t)d1 << 16 | (uint32_t)d2 << 24, TO_USB);
 }
 
+/* MAX VOLUME: the MASTER's ceiling (Q12, 4096 = none), set by the UI in one store, read here */
+static volatile uint32_t master_cap_q12 = 4096u;
+
+static void set_master_cap(uint32_t max_vol_pct)
+{
+    master_cap_q12 = max_vol_pct ? (max_vol_pct * 4096u + 50u) / 100u : 4096u;
+}
+
 /* float [-1, 1] -> Q23 stereo, with the MASTER gain smoothed per sample (no clicks). */
 static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
+    uint32_t cap = master_cap_q12;
+#if OLS_PROFILE_MAX_VOL
+    master_q12 = (master_q12 * cap + 2048u) >> 12;   /* MAX VOLUME (a theme with one: kids): the MASTER's whole travel
+                                                       * up to the ceiling, 100 % = the ceiling */
+#else
+    if (master_q12 > cap) {
+        master_q12 = cap;                       /* MAX VOLUME: past it the MASTER turns up nothing */
+    }
+#endif
     /* full scale of a Q23 sample is 8388607 */
     float gain_target = out_hold ? 0.0f : (float)master_q12 * (1.0f / 4096.0f) * 8388000.0f;
     uint32_t w = scope_write;
@@ -426,6 +528,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
 #endif
     slicer_render(n);
+    reverb_render(n);
     master_eq_render(n);
     write_output(lr, n, master_q12);
 

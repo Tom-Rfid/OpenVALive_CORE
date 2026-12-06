@@ -11,7 +11,7 @@
 
 #define CHUNK_A_DATA (PLAT_STORE_MAX - 2u)
 /* a full live set (every pattern full) must fit the two objects: more engine parameters need a third one */
-typedef char project_fits_two_objects[(OLS_PROJECT_MAX <= CHUNK_A_DATA + PLAT_STORE_MAX) ? 1 : -1];
+typedef char project_fits_two_objects[(OLS_PROJECT_ONE_LANE <= CHUNK_A_DATA + PLAT_STORE_MAX) ? 1 : -1];
 
 /* the settings OLSB added, from an older format: each D# / G# key as its D# / G# was, the EQ flat, the page kept */
 static void settings_fill_new(void)
@@ -23,7 +23,18 @@ static void settings_fill_new(void)
         set.eq[b] = 128u;
     }
     ols_zero(set.new_page, sizeof set.new_page);
-    set.pad_kit = 0;
+    set.pad_kit = PAD_KIT_DEFAULT;
+}
+
+/* QUANTIZE and its force, from the settings (OPTION CONTROL): AUTO at 60 % until set */
+static uint8_t quant_mode(void)
+{
+    return (set.quant & QUANT_SET) ? (uint8_t)(set.quant & 3u) : OLS_QUANT_AUTO;
+}
+
+static uint8_t quant_force(void)
+{
+    return (set.quant & QUANT_SET) ? (uint8_t)(((set.quant >> 2) & 15u) * 10u) : OLS_QUANT_FORCE;
 }
 
 static void conf_defaults(void)
@@ -34,8 +45,30 @@ static void conf_defaults(void)
     set.keys_screen = APP_KEYS_SCREEN;
     set.wheel_pan = 0;
     set.no_help = 0;                            /* the help pages at start */
-    ols_zero(set.hidden, sizeof set.hidden);  /* every sound offered */
+    set.quant = 0;                              /* AUTO at 60 % */
+    set.max_vol = OLS_PROFILE_MAX_VOL;          /* the theme's (electro: none, 100 %) */
+    set.scale = OLS_PROFILE_SCALE;              /* the theme's (electro: off) */
+    for (uint32_t i = 0; i < sizeof set.hidden; i++) {   /* every sound offered but the ones sounds.conf hides (~) */
+        set.hidden[i] = SOUND_HIDDEN_START[i];
+    }
     settings_fill_new();
+}
+
+/* Settings another theme saved (installed over it): this theme's sounds at start, hidden sounds, pad kit, MAX VOLUME
+ * and SCALE LOCK; the rest (octaves, MIDI, drum keys, EQ...) is kept */
+static void theme_start(void)
+{
+    for (int t = 0; t < TRACKS; t++) {
+        set.preset[t] = DEFAULT_SOUND[t];
+    }
+    set.live_sound = LIVE_DEFAULT_SOUND;
+    for (uint32_t i = 0; i < sizeof set.hidden; i++) {
+        set.hidden[i] = SOUND_HIDDEN_START[i];
+    }
+    set.pad_kit = PAD_KIT_DEFAULT;
+    set.max_vol = OLS_PROFILE_MAX_VOL;
+    set.scale = OLS_PROFILE_SCALE;
+    set.theme = OLS_PROFILE_ID;
 }
 
 static void settings_defaults(void)
@@ -52,7 +85,17 @@ static void settings_defaults(void)
     set.midi_ch = 0;
     set.live_sound = LIVE_DEFAULT_SOUND;
     set.arp_mode = ARP_OFF;
+    set.clock = 0;                              /* CLOCK IN and OUT off */
+    set.theme = OLS_PROFILE_ID;
     conf_defaults();
+}
+
+/* CLOCK IN / CLOCK OUT as saved, before the audio starts (straight into the Live Core) */
+static void apply_clock_settings(void)
+{
+    clock_set_external(&live.clock, (set.clock & CLOCK_IN_BIT) != 0u);
+    engine_va_delay_sync = !(set.clock & DELAY_FREE_BIT);   /* DELAY TIME: SYNC unless FREE */
+    live.send_clock = (uint8_t)((set.clock & CLOCK_OUT_BIT) != 0u);
 }
 
 /* The MIDI parser's channel (a byte the audio side reads: one store, no tearing). */
@@ -70,15 +113,27 @@ static void apply_midi_channel(void)
 static int new_valid(void)
 {
     for (int u = 0; u < OLS_USER_SOUNDS; u++) {
-        if (set.user_from[u] >= OLS_SOUND_COUNT) {
+        if (!ols_sound_exists(set.user_from[u])) {
             set.user_from[u] = USER_FROM_NONE;  /* (not a reason to drop the settings) */
         }
     }
     if (set.no_help > 1u) {
         set.no_help = 0;                        /* (padding before: not a reason to drop the settings) */
     }
+    if (set.max_vol != 0u && (set.max_vol < MAX_VOL_MIN || set.max_vol >= 100u || set.max_vol % MAX_VOL_STEP)) {
+        set.max_vol = 0;                        /* (not a reason to drop the settings: no ceiling) */
+    }
+    if (set.scale >= SCALES) {
+        set.scale = SCALE_OFF;                  /* (padding before: not a reason to drop the settings) */
+    }
+    if (set.clock & 4u) {
+        set.clock = 0;                          /* (the one bit no setting uses: not ours, start clean) */
+    }
+    if (!(set.quant & QUANT_SET) || (set.quant & 3u) > OLS_QUANT_AUTO || ((set.quant >> 2) & 15u) > 10u) {
+        set.quant = 0;                          /* (padding before: AUTO at 60 %) */
+    }
     if (set.pad_kit >= DR_KIT_COUNT) {
-        set.pad_kit = 0;                        /* (padding before: not a reason to drop the settings) */
+        set.pad_kit = PAD_KIT_DEFAULT;          /* (padding before: not a reason to drop the settings) */
     }
     for (uint32_t j = 0; j < PERC_KEYS; j++) {
         if (set.perc[j] >= DRUM_PERCS) {
@@ -104,9 +159,12 @@ static int settings_valid(int loaded_size)
         }
     }
     for (int t = 0; t < TRACKS; t++) {
-        if (set.preset[t] >= OLS_SOUND_TOTAL) {
-            return 0;
+        if (!sound_built(set.preset[t])) {
+            set.preset[t] = DEFAULT_SOUND[t];   /* a sound this firmware leaves out (sounds.conf): the line's own */
         }
+    }
+    if (set.live_sound < OLS_SOUND_TOTAL && !sound_built(set.live_sound)) {
+        set.live_sound = LIVE_DEFAULT_SOUND;
     }
     return set.controller <= 1u && set.midi_ch <= MIDI_CH_CLOCK && set.arp_mode < ARP_MODES
            && live_sound_ok(set.live_sound) && set.drum_map <= DRUM_MAP_GM && set.drum_ds < DRUM_PERCS
@@ -116,36 +174,145 @@ static int settings_valid(int loaded_size)
 /* Before OLS8 the 17 synth sounds came first, the drum kits and USER sounds right after: 7 synth sounds were added
  * after INIT, so those move 7 up (every older format ends here) */
 #define OLD_VA_SOUNDS 17u
-/* the sounds numbered from `first` (the drum kits, the USER sounds) move up past the synth sounds added since */
-static void sounds_from(uint32_t first)
+/* a sound numbered in a row (every format before OLSI: the synth sounds, then from `first` its `kits` drum kits and the
+ * USER sounds) -> its fixed number now (bank.h), or 0xFF */
+static uint32_t sound_row(uint32_t s, uint32_t first, uint32_t kits)
+{
+    if (s < first) {
+        return s;
+    }
+    s -= first;
+    return s < kits ? OLS_SOUND_FIRST_DRUM + s
+           : (s - kits < OLS_USER_SOUNDS ? OLS_SOUND_FIRST_USER + s - kits : 0xFFu);
+}
+
+/* every format from OLS4 to OLSG had five drum kits (606 and PSY came with OLSH) */
+static uint32_t sound_old(uint32_t s, uint32_t first)
+{
+    return sound_row(s, first, KITS_BEFORE_H);
+}
+
+static void sounds_from_row(uint32_t first, uint32_t kits)
 {
     for (int t = 0; t < TRACKS; t++) {
-        if (set.preset[t] >= first) {
-            set.preset[t] = (uint8_t)(set.preset[t] + (VA_PRESET_COUNT - first));
-        }
+        set.preset[t] = (uint8_t)sound_row(set.preset[t], first, kits);
     }
-    if (set.live_sound >= first && set.live_sound < 0xF0u) {
-        set.live_sound = (uint8_t)(set.live_sound + (VA_PRESET_COUNT - first));
+    if (set.live_sound < 0xF0u) {
+        set.live_sound = (uint8_t)sound_row(set.live_sound, first, kits);
     }
+}
+
+static void sounds_from(uint32_t first)
+{
+    sounds_from_row(first, KITS_BEFORE_H);
+}
+
+/* the USER sounds' origins (factory sounds) of a format whose drum kits started at `first` */
+static void origins_from_row(const uint8_t *old, uint32_t first, uint32_t kits)
+{
+    for (int u = 0; u < OLS_USER_SOUNDS; u++) {
+        uint32_t f = old ? sound_row(old[u], first, kits) : 0xFFu;
+        set.user_from[u] = f < OLS_SOUND_FIRST_USER ? (uint8_t)f : USER_FROM_NONE;
+    }
+}
+
+static void origins_from(const uint8_t *old, uint32_t first)
+{
+    origins_from_row(old, first, KITS_BEFORE_H);
 }
 static void sounds_v7(void) { sounds_from(OLD_VA_SOUNDS); }
 
 /* the hidden sounds of an older format whose drum kits and USER sounds started at `first`: they move up with them */
-static void hidden_from(const uint8_t *old, uint32_t old_bytes, uint32_t first)
+static void hidden_from_row(const uint8_t *old, uint32_t old_bytes, uint32_t first, uint32_t kits)
 {
     ols_zero(set.hidden, sizeof set.hidden);
     for (uint32_t s = 0; s < 8u * old_bytes; s++) {
-        uint32_t now = s < first ? s : s + (VA_PRESET_COUNT - first);
+        uint32_t now = sound_row(s, first, kits);
         if (((old[s >> 3] >> (s & 7u)) & 1u) && now < OLS_SOUND_TOTAL) {
             set.hidden[now >> 3] = (uint8_t)(set.hidden[now >> 3] | (1u << (now & 7u)));
         }
     }
 }
 
+static void hidden_from(const uint8_t *old, uint32_t old_bytes, uint32_t first)
+{
+    hidden_from_row(old, old_bytes, first, KITS_BEFORE_H);
+}
+
+static uint8_t origins_migrated;                /* a migration set the USER sounds' origins itself */
+
+/* OLSH (dev-sons): the last format with the sounds numbered in a row (74 synth sounds, the 7 drum kits from 74, USER
+ * from 81); the same fields, `hidden` 12 bytes; every sound to its fixed number (bank.h), for good */
+static int settings_migrate_vh(void)
+{
+    static settings_vh_t old;
+    ols_zero(&old, sizeof old);
+    int size = plat_store_load(OBJ_SETTINGS, &old, sizeof old);
+    if (size != (int)sizeof old || old.magic != SET_MAGIC_VH) {
+        return 0;
+    }
+    ols_zero(&set, sizeof set);
+    for (uint32_t i = 0; i < sizeof(settings_v9_t); i++) {  /* the same up to `hidden` */
+        ((uint8_t *)&set)[i] = ((const uint8_t *)&old)[i];
+    }
+    hidden_from_row(old.hidden, sizeof old.hidden, VA_SOUNDS_VH, KITS_VH);
+    for (uint32_t j = 0; j < PERC_KEYS; j++) {
+        set.perc[j] = old.perc[j];
+    }
+    for (uint32_t b = 0; b < EQ_BANDS; b++) {
+        set.eq[b] = old.eq[b];
+    }
+    for (int l = 0; l <= TRACKS; l++) {
+        set.new_page[l] = old.new_page[l];
+    }
+    set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : PAD_KIT_DEFAULT;
+    origins_from_row(old.user_from, VA_SOUNDS_VH, KITS_VH);
+    set.no_help = old.no_help;
+    set.quant = old.quant;
+    set.clock = old.clock;
+    set.magic = SET_MAGIC;
+    sounds_from_row(VA_SOUNDS_VH, KITS_VH);
+    origins_migrated = 1;
+    return settings_valid((int)sizeof set);
+}
+
+/* OLSG (61 synth sounds, dev-tribal) and OLSF (60, the 0.1.x releases): the same fields, `hidden` 10 bytes, five kits */
+static int settings_migrate_vfg(void)
+{
+    static settings_vfg_t old;
+    ols_zero(&old, sizeof old);
+    int size = plat_store_load(OBJ_SETTINGS, &old, sizeof old);
+    if (size != (int)sizeof old || (old.magic != SET_MAGIC_VF && old.magic != SET_MAGIC_VG)) {
+        return 0;
+    }
+    uint32_t first = old.magic == SET_MAGIC_VG ? VA_SOUNDS_VG : VA_SOUNDS_VF;
+    ols_zero(&set, sizeof set);
+    for (uint32_t i = 0; i < sizeof(settings_v9_t); i++) {  /* the same up to `hidden` */
+        ((uint8_t *)&set)[i] = ((const uint8_t *)&old)[i];
+    }
+    hidden_from(old.hidden, sizeof old.hidden, first);
+    for (uint32_t j = 0; j < PERC_KEYS; j++) {
+        set.perc[j] = old.perc[j];
+    }
+    for (uint32_t b = 0; b < EQ_BANDS; b++) {
+        set.eq[b] = old.eq[b];
+    }
+    for (int l = 0; l <= TRACKS; l++) {
+        set.new_page[l] = old.new_page[l];
+    }
+    set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : 0u;
+    origins_from(old.user_from, first);
+    set.no_help = old.no_help;
+    set.quant = old.quant;                      /* (dev-quant's QUANT; 0 before it: AUTO at 60 %) */
+    set.clock = old.clock;                      /* (evo's MIDI clock; 0 before it) */
+    set.magic = SET_MAGIC;
+    sounds_from(first);
+    origins_migrated = 1;
+    return settings_valid((int)sizeof set);
+}
+
 /* OLSE: 60 sounds (RAVE SAX .. DROPS came after); OLSD: the same without the USER sounds' origins (unknown: they
  * show as "U3 -- NA --") */
-static uint8_t origins_migrated;                /* settings_migrate_ve set the USER sounds' origins itself */
-
 static int settings_migrate_ve(void)
 {
     static settings_ve_t old;
@@ -170,11 +337,7 @@ static int settings_migrate_ve(void)
         set.new_page[l] = old.new_page[l];
     }
     set.pad_kit = old.pad_kit < DR_KIT_COUNT ? old.pad_kit : 0u;
-    for (int u = 0; u < OLS_USER_SOUNDS; u++) {   /* the origins: a drum kit moves up with the others */
-        uint8_t f = ve ? old.user_from[u] : USER_FROM_NONE;
-        set.user_from[u] = f < VA_SOUNDS_VE ? f : (f < VA_SOUNDS_VE + DR_KIT_COUNT
-                                                    ? (uint8_t)(f + (VA_PRESET_COUNT - VA_SOUNDS_VE)) : USER_FROM_NONE);
-    }
+    origins_from(ve ? old.user_from : 0, VA_SOUNDS_VE);
     set.magic = SET_MAGIC;
     sounds_from(VA_SOUNDS_VE);
     origins_migrated = 1;
@@ -444,7 +607,7 @@ static int project_load(void)
         return 0;
     }
     if (total > CHUNK_A_DATA) {
-        int b = plat_store_load(OBJ_PROJECT_B, project_buf + PLAT_STORE_MAX, OLS_PROJECT_MAX - CHUNK_A_DATA);
+        int b = plat_store_load(OBJ_PROJECT_B, project_buf + PLAT_STORE_MAX, PROJECT_ROOM - CHUNK_A_DATA);
         if (b != (int)(total - CHUNK_A_DATA)) {
             return 0;
         }
@@ -510,7 +673,8 @@ static uint32_t project_serialise(void)
 {
     for (int attempt = 0; attempt < 4; attempt++) {
         uint32_t before = live.changes;
-        uint32_t size = ols_project_save(&live, project_buf + 2, OLS_PROJECT_MAX);
+        uint32_t size = ols_project_save(&live, project_buf + 2, PROJECT_ROOM);   /* (a set this full: its last
+                                                 * motion lanes left out, see project.c) */
         if (size > 0u && live.changes == before) {
             return size;
         }
@@ -539,7 +703,7 @@ static void settings_load(void)
 {
     int size = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
     int as_stored = settings_valid(size);       /* (migrated or new: the next SAVE writes them) */
-    if (!as_stored && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
+    if (!as_stored && !settings_migrate_vh() && !settings_migrate_vfg() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
         && !settings_migrate_v3() && !settings_migrate_v2() && !settings_migrate_v1()) {
         settings_defaults();
     }
@@ -547,6 +711,10 @@ static void settings_load(void)
         for (int u = 0; u < OLS_USER_SOUNDS; u++) {
             set.user_from[u] = USER_FROM_NONE;  /* (an older format, or the defaults: not known) */
         }
+    }
+    if (set.theme != OLS_PROFILE_ID) {
+        theme_start();                          /* another theme's settings: this one's sounds and limits */
+        as_stored = 0;                          /* (the next SAVE writes them) */
     }
     int user_as_stored = user_sounds_load();
     map_load();
@@ -604,6 +772,7 @@ static void keep_tick(void)
 #define SAVE_STEP_MS 200u
 static struct {
     uint8_t step, ok;                           /* step 0: not saving */
+    uint8_t quiet;                              /* the automatic save (autosave_tick): nothing said unless it fails */
     uint32_t at, changes, size;
 } saving;
 
@@ -629,6 +798,7 @@ static void settings_save_start(void)
     }
     saving.step = 1;
     saving.ok = 1;
+    saving.quiet = 0;
 #ifdef APP_SAVE_ONE_GO
     out_hold = 1;                               /* the sound fades out first (one frame or so), the writes come */
     saving.at = plat_ms() - SAVE_STEP_MS + 40u; /* after it, all in one go: one clean short silence, then it */
@@ -638,6 +808,35 @@ static void settings_save_start(void)
 }
 
 static int settings_saving(void) { return saving.step != 0; }
+
+/* The live set kept by itself, as SAVE ALL does: the transport stopped, something changed, no hand on the keyboard
+ * for AUTOSAVE_IDLE_MS (a flash write pauses the sound a moment on some targets: never while playing). At most every
+ * AUTOSAVE_GAP_MS (a MIDI controller sending all the time: a write now and then, not each second). Power can go any
+ * time: what was made stopped is there at the next start; what was made since the last stop is not. Not after a
+ * SAFE START (the set left in the flash: SAVE ALL replaces it). */
+#define AUTOSAVE_IDLE_MS 3000u
+#define AUTOSAVE_GAP_MS 15000u
+static uint8_t autosave_off;
+static uint32_t autosave_hands, autosave_last, autosave_seen;
+
+static void autosave_tick(uint32_t now, int touched)
+{
+    uint32_t seen = live.changes ^ bytes_hash(&set, sizeof set);   /* (a fader, a MIDI controller: the set moving) */
+    if (touched || ui.keys || ui.buttons || live.clock.running || live.recording || ui.cap_armed
+        || seen != autosave_seen) {
+        autosave_hands = now;
+        autosave_seen = seen;
+        return;
+    }
+    if (autosave_off || saving.step || project_pending || ui.splash_until || ui.help
+        || (!set_dirty && live.changes == saved_changes)
+        || now - autosave_hands < AUTOSAVE_IDLE_MS || now - autosave_last < AUTOSAVE_GAP_MS) {
+        return;
+    }
+    autosave_last = now;
+    settings_save_start();
+    saving.quiet = 1;
+}
 
 /* from app_frame: the next step when its time comes; 1 when the save just ended (saving.ok: how) */
 static int settings_save_step(void);

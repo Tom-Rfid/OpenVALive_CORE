@@ -5,7 +5,9 @@
 #include "project.h"
 #include "live_internal.h"
 
-#define PROJECT_VERSION 1u
+#define PROJECT_VERSION 4u                 /* 4: each loop's phase (whole bars, above the kind byte); 3: four motion
+                                            * lanes a track, each with its destination; 2 (one lane, the sound's
+                                            * MOTION source) and 1 (none) still load */
 #define HEADER_SIZE 16u
 
 /* ---------------------------------------------------------------- CRC-32 */
@@ -72,7 +74,8 @@ static void write_track(writer_t *w, const ols_track_t *tr)
     put8(w, tr->mute);
     put8(w, gain > 255.0f ? 255u : (uint32_t)gain);
     put8(w, params);
-    put8(w, tr->kind);
+    put8(w, (uint32_t)tr->kind | (uint32_t)(tr->pat.phase / OLS_TICKS_PER_BAR) << 4);   /* (the phase in whole
+                                                                                        * bars, 0..15, above the kind) */
     put16(w, tr->pat.length);
     put16(w, tr->pat.count);
     for (uint16_t id = 0; id < params; id++) {
@@ -84,7 +87,7 @@ static void write_track(writer_t *w, const ols_track_t *tr)
         put16(w, n->len);
         put8(w, n->note);
         put8(w, n->vel);
-        put8(w, n->chance);
+        put8(w, n->chance & 0x7Fu);          /* (a take's mark, live_record.c, is not kept) */
         put8(w, n->ratchet);
     }
 }
@@ -110,7 +113,7 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
     put8(&w, 'P');
     put8(&w, PROJECT_VERSION);
     put8(&w, L->track_count);
-    put8(&w, L->quantize ? 1u : 0u);
+    put8(&w, L->quantize != OLS_QUANT_OFF ? 1u : 0u);   /* bit 0: quantize (for older readers; not read back) */
     put8(&w, L->current);
     put16(&w, (uint32_t)bpm10);
     put8(&w, (uint32_t)(L->swing * 255.0f + 0.5f));
@@ -139,6 +142,34 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
         for (int t = 0; t < L->track_count; t++) {
             for (uint16_t id = 0; id < live_param_count(&L->track[t]); id++) {
                 put16(&w, L->scene[s].v[t][id]);
+            }
+        }
+    }
+
+    for (int t = 0; t < L->track_count; t++) {  /* (version 3) the motion lanes: a bit each, then each lane on: its
+                                                 * destination, its steps */
+        const ols_track_t *tr = &L->track[t];
+        uint32_t on = tr->motion_on;
+        /* a set this full (every pattern near full): the last lanes left out rather than no save at all; the room
+         * the tracks after this one need for their own masks and first lanes is kept */
+        uint32_t keep = (uint32_t)(L->track_count - 1 - t) * (2u + OLS_MOTION_STEPS) + 4u;
+        for (uint32_t k = OLS_MOTION_LANES; k-- > 1u && on;) {
+            uint32_t lanes = 0;
+            for (uint32_t j = 0; j < OLS_MOTION_LANES; j++) {
+                lanes += (on >> j) & 1u;
+            }
+            if (w.len + 1u + lanes * (1u + OLS_MOTION_STEPS) + keep <= w.max) {
+                break;
+            }
+            on &= ~(1u << k);
+        }
+        put8(&w, on);
+        for (uint32_t k = 0; k < OLS_MOTION_LANES; k++) {
+            if ((on >> k) & 1u) {
+                put8(&w, tr->motion_dst[k]);
+                for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+                    put8(&w, tr->motion[k][s]);
+                }
             }
         }
     }
@@ -177,7 +208,8 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
     reader_t r = { buf, len - 4u, 0, 0 };
 
     r.pos = 4;                                  /* "OLSP", checked by the caller */
-    if (get8(&r) != PROJECT_VERSION) {
+    uint32_t version = get8(&r);
+    if (version < 1u || version > PROJECT_VERSION) {
         return 0;
     }
     uint32_t tracks = get8(&r);
@@ -194,7 +226,7 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
     }
     if (L != 0) {
         clock_set_bpm(&L->clock, (float)bpm10 * 0.1f);
-        L->quantize = (uint8_t)(flags & 1u);
+        (void)flags;                            /* (bit 0: QUANTIZE once; now the host's setting, kept by it) */
         L->swing = (float)swing * (1.0f / 255.0f);
         L->current = (uint8_t)(current < L->track_count ? current : 0u);
         L->scene_current = (uint8_t)(scene_current < OLS_SCENES ? scene_current : 0u);
@@ -208,6 +240,8 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
         uint32_t gain = get8(&r);
         uint32_t params = get8(&r);
         uint32_t kind = get8(&r);
+        uint32_t phase = version >= 4u ? (kind >> 4) * OLS_TICKS_PER_BAR : 0u;
+        kind = version >= 4u ? kind & 15u : kind;
         uint32_t length = get16(&r);
         uint32_t count = get16(&r);
         params_of[t] = (uint8_t)params;
@@ -230,6 +264,7 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
             tr->mute = (uint8_t)(mute != 0);
             tr->gain = (float)gain * 0.01f;
             pattern_clear(&tr->pat, length);
+            tr->pat.phase = (uint16_t)(phase % length);
         }
         for (uint32_t id = 0; id < params; id++) {
             uint32_t v = get16(&r);
@@ -285,6 +320,32 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
             scene->valid = 1;
         }
     }
+
+    for (uint32_t t = 0; t < tracks; t++) {     /* the motion lanes (version 3; 2: one lane, the MOTION source; 1: none) */
+        ols_track_t *tr = (L != 0 && t < L->track_count) ? &L->track[t] : 0;
+        uint32_t on = version >= 2u ? get8(&r) : 0u;
+        if (on >= (version >= 3u ? 1u << OLS_MOTION_LANES : 2u)) {
+            return 0;
+        }
+        if (tr != 0) {
+            tr->motion_on = (uint8_t)on;
+        }
+        for (uint32_t k = 0; k < OLS_MOTION_LANES; k++) {
+            if (!((on >> k) & 1u)) {
+                continue;
+            }
+            uint32_t dst = version >= 3u ? get8(&r) : 0u;
+            if (tr != 0) {
+                tr->motion_dst[k] = (uint8_t)dst;
+            }
+            for (uint32_t s = 0; s < OLS_MOTION_STEPS; s++) {
+                uint32_t v = get8(&r);
+                if (tr != 0) {
+                    tr->motion[k][s] = (uint8_t)v;
+                }
+            }
+        }
+    }
     return !r.bad && r.pos == r.len;
 }
 
@@ -302,6 +363,7 @@ OLS_COLD int ols_project_load(ols_live_t *L, const uint8_t *buf, uint32_t len)
         return 0;
     }
     parse(L, buf, len);
+    live_motion_resend(L);
     /* a loaded set starts with a clean history */
     L->undo_base = L->undo_top = 0;
     L->changes++;

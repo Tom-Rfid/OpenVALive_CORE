@@ -10,11 +10,12 @@ and in the tests. This page explains how it works and how to use it in your own 
 |---|---|
 | `live_types.h` | time units (96 ticks per quarter note), notes, patterns, a tiny random generator |
 | `clock.c` | the master clock: internal tempo or MIDI clock in, a free-running counter for CAPTURE |
-| `pattern.c` | a loop: up to 96 notes sorted by time, 1 step to 8 bars |
+| `pattern.c` | a loop: up to 96 notes sorted by time, 1 step to 12 bars |
 | `live.c` | tracks, transport, the sequencer and the mix (the render) |
 | `live_record.c` | REC (overdub) and CAPTURE |
 | `live_history.c` | undo / redo, clear, Creative Engine and Euclid on a track |
 | `live_scenes.c` | scenes, Morph, hold overrides, stutter |
+| `live_motion.c` | the motion lanes: a bar of 1/16 values per track, played in time as the engine's MOTION source |
 | `live_cmd.c` | commands from the event queue; the MIDI front door (`ols_live_input`) |
 | `creative.c` | the Creative Engine: pure functions on a pattern |
 | `project.c` | a whole live set as bytes (flash, file), with a CRC |
@@ -37,31 +38,73 @@ Swing moves the off-beat 16ths later, by up to two thirds of a step. Each note c
 (0–100 %, rolled once per pass) and a **ratchet** (2–4 quick hits inside its length).
 
 MIDI clock in (24 pulses per quarter = 4 ticks each) plays smoothly between pulses at the measured tempo, and
-catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus start and stop.
+catches up if it falls behind. MIDI clock out sends a pulse every 4 ticks, plus start and stop; with the transport
+stopped the pulses go on at the tempo (on the free-running counter), so a machine shows the tempo before START.
+
+**Motion lanes** (`live_motion.c`): each track has four lanes of 16 values (one per 1/16 of a bar, round and round),
+each aimed at a destination of its engine (`motion_dst`, va: `VA_DST_*`). At each step the transport reaches, a lane's
+value goes to the engine's `motion_lane(dst, v)`: it rides on the sound there, 0.5 = none, as a matrix slot at half
+depth would (CUTOFF ±30 semitones), without changing the sound. A lane aimed at 0 is the engine's `motion`, the VA's
+MOTION source (the one lane of projects version 2). `LIVE_MOTION_WRITE` (target, b = the lane, id = its destination,
+v) gives the lane's step playing now the value (a lane off, or aimed elsewhere, starts flat at it), heard at once;
+`LIVE_MOTION_CLEAR` (b = 0 all, lane + 1 one) switches lanes off and gives their destinations back. Stopped, a lane
+keeps its last value. Projects version 3 keep the four lanes and their destinations.
 
 ## Undo per track, loops on the grid
 
 - **Undo / redo per track**: the 8-step history is shared, but each step knows its track. A track's UNDO takes its own
   newest step and leaves the other tracks alone; `OLS_TRACK_ALL` takes the newest step of any track
   (`ols_live_undo_track`, `LIVE_UNDO` with a target).
-- **Loops (stutter) per track, let go on the grid**: a loop runs on one track or on all (`ols_live_stutter_track`).
-  Let go, it plays to the end of the slice it is in, then the music is back where it would be, in time with the bar
-  and the MIDI clock; `id = 1` lets go at once (panic).
+- **Mutes on the bar**: `LIVE_MUTE_TOGGLE` mutes at once; unmuted while playing, the track comes back on the next bar
+  (`unmute_bar`; toggled again before it: it stays out; stopped: at once).
+- **Loops (stutter) per track**: a loop runs on one track or on all (`ols_live_stutter_track`). A new length while
+  one runs on the same tracks divides it again, as a DJ loop does: the same start, the playhead going on in it (past
+  the new length: back to its start). Let go, it stops on the next 1/16 (no note cut in its middle) and the music is
+  back where it is in time, with the bar and the MIDI clock (a DJ "slip"); `id = 1`: at once (panic).
 
 ## REC and CAPTURE
 
 - **REC** (overdub): a note enters the loop when its key is released, with its real length and its timing as
-  played. With **quantize** on, it snaps to the 16th. A note that snaps just ahead of the playhead is not played
-  twice. A whole take (REC on to REC off) is one undo step.
+  played; the take plays back as you played it while it runs. A whole take (REC on to REC off) is one undo step.
+- **QUANTIZE** (`L->quantize`: `OLS_QUANT_OFF`, `OLS_QUANT_16`, `OLS_QUANT_AUTO`, the default; `L->quant_force`,
+  0..100 %, 60 by default; `LIVE_QUANTIZE` b = the mode, id = the force): when a take ends (REC off, the punch let
+  go, STOP, CAPTURE), its notes are recalled to the grid, in two steps:
+  1. the take's first note goes on the nearest 16th, and the whole take moves as much: the gaps between the notes
+     stay as played;
+  2. each note goes FORCE % of the way to its own grid line (0 %: as played, 100 %: on the grid). A note a third of
+     a step or more from it (a triplet, a push) stays where it is; a flam (two hits within 5 ticks, 26 ms at
+     120 BPM) moves as one, and so does a slide (hits each less than 9 ticks after the last: a glissando across
+     the keys keeps the rhythm it was played with). A hit never lands on or before the one before it, and a note
+     never lasts into the next one of its pitch (very short, close notes stay clean).
+
+  AUTO also finds rolls: two hits or more (a fast double too), each less than 3/4 of a 16th after the last; their grid is the 32nd or
+  the 16th triplet, whichever their pace is nearer. 1/16 keeps the 16th everywhere. The take's notes carry a mark
+  (`chance`'s top bit) until it ends, so the notes already in the loop never move. The host keeps QUANTIZE and its
+  force (OPTION CONTROL on the FM-1 and the SMK-37): a live set does not change them.
 - **CAPTURE**: the last 128 notes are always kept, recording or not, transport running or not. CAPTURE walks back
   from the newest note of the selected track and stops at a silence of 1.5 bars, or at 8 bars. It rounds the
   length to 1, 2, 4 or 8 bars, then:
   - if the transport **ran**, the notes keep their place in the bars;
   - if it was **stopped**, the first note becomes the downbeat and the transport starts at the point of the
     phrase where you are now. The loop carries on in time with your playing.
-- **A take** (`LIVE_CAPTURE_ARM`, then `LIVE_CAPTURE` with b = 1; EDIT tapped on the FM-1 and the SMK-37): the ring
-  starts afresh at the arm; at the end, every note of the track since the arm makes the loop, even across a long
-  silence, and its length runs from the first note to the end of the take.
+- **A take** (`LIVE_LOOP_MARK` at the press, `LIVE_CAPTURE_ARM`, then `LIVE_CAPTURE` with b = 1; EDIT tapped on the
+  FM-1 and the SMK-37, `live_record.c`): bar line to bar line.
+  - It starts on the bar line nearest the press, half a bar either side: late in a bar, the next "1"; early in a
+    bar, that bar's "1", and what was played since is in (the ring keeps it). A note an 8th or less before the "1"
+    is on it (a pickup).
+  - It ends on the bar line nearest the press that ends it (EDIT, another line, a menu button). A bar line still to
+    come: the take runs to it (the bar being played is finished). A press just after a bar line: it ends on it, and
+    the notes played since are the loop's next round, from its start.
+  - Any length, 1 to 12 whole bars (12 end it by itself). `el_len` is its length so far (the bar being played
+    counts), `el_ref` the track's loop (an empty track: the longest that plays) for the guides the screen shows.
+  - Its "1" is the bar it started on: the loop's tick 0, at the left of the track line, wherever the take started
+    (`pat.phase`, whole bars: the transport's tick where a round starts, mod the length; a live set keeps it).
+  - The empty tracks take its length and its "1" (the first loop sets them all); a track with notes keeps its own.
+  - No note: nothing done. One undo step. `el_seq` counts the takes ended, `el_done` says how (1 a loop, 2 nothing).
+- **GRAB** (`LIVE_CAPTURE` with b = 2, after `LIVE_LOOP_MARK`; EDIT held 0.4 s): a take made after the fact. The
+  phrase just played on the selected track (back to a silence of a bar, 12 bars at most) becomes the loop, from the
+  bar line at its first note (a pickup an 8th before counts) to the bar line nearest the press, as above. Stopped:
+  the last phrase (CAPTURE b = 0).
 
 ## Undo
 
@@ -73,7 +116,8 @@ change, every Creative Engine gesture and Euclid.
 
 - A **scene** stores every parameter of every track (16-bit), the mutes and each track's engine kind.
 - **Morph** (0..1) between two scenes: continuous parameters are interpolated and switches (waveform, mode)
-  flip half-way. Engines smooth every parameter change (5 ms), so Morph never clicks. A track whose engine kind
+  flip half-way; the mutes stay as the player left them (a scene change's cross-fade, XFADE, takes the new scene's
+  mutes half-way). Engines smooth every parameter change (5 ms), so Morph never clicks. A track whose engine kind
   changed since the scene was stored is left alone.
 - **Overrides** are named by **role** (`OLS_ROLE_CUTOFF`, `_DRIVE`, `_DELAY_MIX`...). "Filter shut on every
   track" therefore works on synths and drums, and skips an engine without that role. Releasing an override
@@ -103,8 +147,10 @@ All of them are pure functions (`creative.h`) and are tested for order, range an
 
 ## Live sets (projects)
 
-`ols_project_save` writes "OLSP" version 1: tempo, swing, quantize, then per track the mute, gain, engine kind,
-every parameter and the loop, then the scenes, and a CRC-32 at the end. `ols_project_load` checks everything
+`ols_project_save` writes "OLSP" version 4: tempo, swing, quantize (a bit for older readers, not read back), then per track the mute, gain, engine kind
+(the loop's phase in whole bars above it), every parameter and the loop, then the scenes, then the motion lanes (per
+track: a bit a lane, then each lane on: its destination and its 16 steps), and a CRC-32 at the end. Versions 1 to 3
+still load (3 without the phase, 2 with one lane, 1 without the lanes). `ols_project_load` checks everything
 before it changes anything. A set made with fewer parameters (0.1's 40) loads what fits. On the FM-1 a set takes
 two flash objects. On the desktop it is the file `openvalive.set`.
 

@@ -41,10 +41,10 @@ void va_smooth_step(engine_va_t *e)
     glide(&s->pressure, d->pressure, k);
     glide(&s->pw, d->pw, k);
 
-    if (s->drive_gain != d->drive_gain) {
+    if (s->drive_gain != d->drive_gain || s->drive_comp_mode != d->drive_mode) {
         glide(&s->drive_gain, d->drive_gain, k);
-        /* keep a typical 0.6 level unchanged whatever the drive amount */
-        s->drive_comp = 0.6f / dsp_tanh(0.6f * s->drive_gain);
+        s->drive_comp = va_drive_comp(d->drive_mode, s->drive_gain);
+        s->drive_comp_mode = d->drive_mode;
     }
     e->chorus.mix = s->chorus_mix;
 }
@@ -95,7 +95,7 @@ static void voice_control(engine_va_t *e, va_voice_t *v, float lfo1, float lfo2)
     /* glide */
     v->note_cur += d->glide_coef * (v->note_target - v->note_cur);
 
-    if (d->mod_voice) {
+    if (d->mod_voice || e->motion_voice) {
         voice_control_modulated(e, v, lfo1, lfo2);
         return;
     }
@@ -127,6 +127,50 @@ static void voice_control(engine_va_t *e, va_voice_t *v, float lfo1, float lfo2)
     v->mix2 = 1.0f;
 }
 
+/* ------------------------------------------------------------ drive (DIST page)
+ *
+ *   TUBE  tanh: soft, rounded (the drive every sound had before the modes)
+ *   HARD  a hard clip at +-1: square, buzzing, aggressive
+ *   FOLD  a triangle wavefolder: what goes past +-1 folds back, so the tone gets brighter and moves with Drive
+ *
+ * The fold uses a third of the drive gain (1..6 instead of 1..16): beyond a few folds it only adds aliasing. */
+static float fold_gain(float gain)
+{
+    return 1.0f + (gain - 1.0f) * (1.0f / 3.0f);
+}
+
+/* x folded into -1..1: a triangle wave of x, period 4, equal to x for |x| <= 1 */
+static float fold(float x)
+{
+    float t = x * 0.25f + 0.25f;
+    int whole = (int)t;
+    if (t < (float)whole) {
+        whole--;                    /* (int) rounds towards zero: this makes it a floor */
+    }
+    float frac = t - (float)whole;
+    return 1.0f - 4.0f * dsp_fabsf(frac - 0.5f);
+}
+
+static float drive_shape(int mode, float x)
+{
+    switch (mode) {
+    case VA_DRIVE_HARD: return dsp_clampf(x, -1.0f, 1.0f);
+    case VA_DRIVE_FOLD: return fold(x);
+    default:            return dsp_tanh(x);
+    }
+}
+
+/* Keep a typical 0.6 level unchanged whatever the drive amount. */
+float va_drive_comp(int mode, float gain)
+{
+    if (mode == VA_DRIVE_TUBE) {
+        return 0.6f / dsp_tanh(0.6f * gain);
+    }
+    float g = mode == VA_DRIVE_FOLD ? fold_gain(gain) : gain;
+    float peak = 0.6f * g;
+    return peak < 1.0f ? 0.6f / peak : 0.6f;     /* both stay within +-1 once they bite */
+}
+
 /* Adds n samples of one voice into mix[] (its control values are already set). */
 void va_render_voice(engine_va_t *e, va_voice_t *v, float *mix, int n)
 {
@@ -141,7 +185,8 @@ void va_render_voice(engine_va_t *e, va_voice_t *v, float *mix, int n)
     const osc_wave_t w2 = d->wave2;
     const svf_mode_t mode = d->filter_mode;
     const int drive_on = s->drive_gain > 1.001f;
-    const float drive_gain = s->drive_gain;
+    const int drive_mode = d->drive_mode;
+    const float drive_gain = drive_mode == VA_DRIVE_FOLD ? fold_gain(s->drive_gain) : s->drive_gain;
     const float drive_comp = s->drive_comp;
     const float velocity = v->velocity;
     const float gain_step = v->gain_step;
@@ -168,7 +213,7 @@ void va_render_voice(engine_va_t *e, va_voice_t *v, float *mix, int n)
 
         /* drive */
         if (drive_on) {
-            y = dsp_tanh(y * drive_gain) * drive_comp;
+            y = drive_shape(drive_mode, y * drive_gain) * drive_comp;
         }
 
         /* amplifier (gain: the LEVEL modulation, exactly 1 without it) */
@@ -194,7 +239,7 @@ static float render_effects(engine_va_t *e, const float *mix, float *out_l, floa
     const float phaser_mix = e->s.phaser_mix;
     const int has_phaser = phaser_mix > 0.001f;
     const float crush_levels = e->d.crush_levels;
-    const float delay_mix = e->d.mod_engine
+    const float delay_mix = (e->d.mod_engine || e->motion_engine)
         ? dsp_clampf(e->s.delay_mix + e->mod_engine_now[VA_DST_DELAY], 0.0f, 1.0f) : e->s.delay_mix;
     const int crush_on = crush_levels > 0.0f;
     float peak = 0.0f;

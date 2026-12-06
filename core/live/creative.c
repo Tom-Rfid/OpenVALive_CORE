@@ -253,12 +253,15 @@ void creative_transpose(ols_pattern_t *p, int32_t semitones)
 
 void creative_expand(ols_pattern_t *p)
 {
+    if ((uint32_t)p->length * 2u > OLS_MAX_TICKS) {
+        return;                               /* already past half the longest loop: it stays as it is */
+    }
     uint32_t length = pattern_valid_length((uint32_t)p->length * 2u);
     int kept = 0;
     for (int i = 0; i < (int)p->count; i++) {
         uint32_t tick = (uint32_t)p->n[i].tick * 2u;
         if (tick >= length) {
-            continue;                         /* already at the 8-bar limit */
+            continue;
         }
         ols_note_t n = p->n[i];
         n.tick = (uint16_t)tick;
