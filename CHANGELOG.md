@@ -2,6 +2,15 @@
 
 # Next (dev)
 
+## 6 December 2026 — FX, SEL, ARP and HOME rearranged (branch motion)
+
+- **FX** + white keys 1–7: the knob pages at once (SOUND, MOOD, LIVE, SETUP, USER, EQ or DRUM EQ, DIST), named in
+  their colours on the screen keyboard; FX RESET on the 3rd black key ("FX RESET T1"), the wheel BEND / PAN on the 1st.
+- **SEL**: MO (MUTE OTHERS) after the mutes; ROTATE < / >, REVERSE (from ARP); EUCLID 3..8 on white keys 11–16.
+- **ARP**: MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / + (keys 1–12).
+- **HOME**: the quick settings on the right: CLOCK IN, CLOCK OUT, FULL MIDI (from SEL), DRUMS ORIGINAL / GM (from FX).
+- A track unmuted while playing blinks fast (keys, screen keyboard, SMK-37 pads) until it comes back on the bar.
+
 ## 5 December 2026 — DELAY SYNC, master reverb, unmutes on the bar (branch motion)
 
 - **DELAY TIME: SYNC** (OPTION CONTROL, the default): the DELAY TIME knob picks a note length at the tempo (1/32 ..

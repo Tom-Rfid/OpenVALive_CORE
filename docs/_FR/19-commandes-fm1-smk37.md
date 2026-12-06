@@ -10,12 +10,12 @@ pédale, plus de touches).
 
 | Bouton de l'app | FM-1 | SMK-37 | Seul | Tenu (couche) |
 |---|---|---|---|---|
-| `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL ; la dernière, **DIST** en vert, sur une piste synthé ou A) | remise à zéro de la ligne (touche 1), carte batterie (6 / 7), molette BEND / PAN (14) |
-| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes (tout de suite), puis A VOL, CLOCK, EUCLID, CONTROLLER (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
+| `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL ; la dernière, **DIST** en vert, sur une piste synthé ou A) | touches blanches 1–7 : cette page tout de suite (SOUND, MOOD, LIVE, SETUP, USER, EQ — DRUM EQ sur une piste de batterie —, DIST), celle affichée allumée ; validés au relâché : 1re touche noire la molette BEND / PAN (SMK-37), 3e touche noire **FX RESET** (la ligne telle que faite : ses effets coupés, rétablie, octave 0, volume à l'unité ; « FX RESET T1 ») |
+| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes 1–4 et **MO** (MUTE OTHERS : la piste choisie seule ; encore : les mutes comme avant) tout de suite (une piste rétablie en lecture clignote vite jusqu'à son retour à la mesure suivante), A VOL, puis ROTATE < / >, REVERSE, EUCLID 3..8 (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapé : la boucle se relâche | couche jeu, titre « ∞ DIV / FILTER » : boucles 1–5 validées au relâché (1/32 par OCT+), SLICER (la piste choisie ; OCT- / OCT+ sa longueur) et les autres effets tout de suite, par groupes : temps, filtres, son, coupures |
-| `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative (touches blanches) ; tenu + K1..K4, la boucle en lecture : **MOTION REC** (la piste de ce bouton, plus bas) ; tenu + 1re touche noire : **MOTION CLEAR** |
+| `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative (touches blanches 1–12 : MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / +) ; tenu + K1..K4, la boucle en lecture : **MOTION REC** (la piste de ce bouton, plus bas) ; tenu + 1re touche noire : **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | couche scènes : 1–8 LOAD (une scène vide : EMPTY en rouge, rien de fait), 9–16 SAVE (roses) ; une scène garde le son de chaque piste et les mutes, pas les boucles ; GLO + SEL : MAP CONTROL ; GLO + PLAY : chaîne |
-| `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (touche blanche 7), SOUNDS (touche blanche 8), LOOP EDIT (4e touche noire) : validés au relâché |
+| `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (touche blanche 7), SOUNDS (touche blanche 8), LOOP EDIT (4e touche noire), et à droite les réglages rapides : CLOCK IN (12), CLOCK OUT (13), FULL MIDI (14), DRUMS ORIGINAL / GM (15 / 16, gardés tout de suite) : validés au relâché |
 | `B_SAVE` | SAVE | PARA | — (seul : rien) | titre « T1 SAVE SOUND » (la piste choisie, « A » sur A) ; validé au relâché : touches blanches 1–8 LOAD USER 1–8 dans cette piste, 9–16 SAVE son son en USER 1–8, 6e touche noire, entre LOAD 8 et SAVE 1, **SAVE ALL** (le live set : les quatre pistes, A, les boucles, les 8 scènes, les réglages ; clignote quand il y a quelque chose à sauver). Le live set se garde aussi tout seul : à l'arrêt, 3 s après le dernier changement (pas après un SAFE START tant qu'il n'y a pas eu de SAVE ALL) |
 | `B_ENV` / `B_LFO` | ENV / LFO | SCALE / CHORD | UNDO / REDO | — |
 | `B_EDIT` | EDIT | GLOBE | **tapé en lecture : LOOP REC** : la prise démarre sur la barre de mesure la plus proche de l'appui (tard dans une mesure : le « 1 » suivant ; tôt : le « 1 » de cette mesure, ce qui a été joué depuis est dedans ; une note une croche avant le « 1 » tombe dessus) ; la ligne se peint en vert à partir de là, ses mesures à droite avec le repère suivant, un multiple de la boucle de la piste (« 3/4 BARS » orange, « 4 BARS » menthe : la longueur qui tombe juste). **EDIT encore** (ou un bouton de menu, une autre ligne) la termine sur la barre la plus proche de cet appui : tard dans une mesure, la mesure est finie d'abord. N'importe quelle longueur de 1 à 12 mesures (à 12 elle se termine seule ; les pistes vides prennent sa longueur, les autres gardent la leur) ; sans note : rien (« NO NOTE ») ; « LOOP CAPTURED T1 5 BARS » ; ENV l'annule. De la prise armée à sa fin, l'ancienne boucle de la ligne se tait. **Tenu 0,4 s : GRAB** : la phrase qu'on vient de jouer (jusqu'à un silence d'une mesure) devient la boucle, de la barre de sa première note à la barre la plus proche de l'appui (rien à armer avant ; à l'arrêt : la dernière phrase, le transport part avec). Dans un menu : valeur par défaut de la ligne ; clignote pendant l'enregistrement | LOOP EDIT : EDIT + touches = accord |
@@ -119,8 +119,8 @@ destination ; un set trop plein pour tenir laisse ses dernières pistes de côt�
 | M-FLASHER MODE (SMK-37) | TURN | le mode mise à jour de la puce, pour M-Flasher (une sauvegarde, une restauration, un firmware depuis n'importe quel ordinateur) : PRESET tourné une fois affiche « TURN AGAIN », tourné de nouveau dans les 3 s le clavier quitte l'instrument (« UPDATE MODE » à l'écran) et attend M-Flasher ; l'éteindre et le rallumer pour revenir. Remplace SEQ + REC à l'allumage, qui empêchait la mise à jour par MIDI |
 | T1–T4, A NEW SOUND | SAME PAGE / une page | la page de boutons qu'amène un nouveau son |
 
-**Horloge MIDI** (SEL + touches blanches, validées au relâché) : 8e **CKI** CLOCK IN (suit une horloge MIDI : start,
-continue, stop, le tempo mesuré), 9e **CKO** CLOCK OUT (24 impulsions par temps et START / STOP ; les impulsions
+**Horloge MIDI** (HOME + touches blanches, validées au relâché) : 12e **CKI** CLOCK IN (suit une horloge MIDI : start,
+continue, stop, le tempo mesuré), 13e **CKO** CLOCK OUT (24 impulsions par temps et START / STOP ; les impulsions
 continuent transport arrêté, pour qu'une machine affiche le tempo avant START). Les deux sont gardés par SAVE ALL
 (ils reviennent à l'allumage). SEL tenu + PRESET : le canal MIDI IN, ou CLOCK only (une boîte à rythmes mène sans
 jouer ses notes).
@@ -138,12 +138,12 @@ Noms des touches à l'écran (3 caractères au plus, 5x7 pixels, écrits de haut
 
 | Couche | Touches blanches 1 → 16 | Touches noires |
 |---|---|---|
-| SEL | M/1 U/2 T/3 E/4 (MUTE) · — · AV QNT CKI CKO · E3 E4 E5 (jaune) E6 E7 E8 · MID | 1re MA · 3e LE (bleu, touche violette) · 4e CLR (rouge) |
+| SEL | M/1 U/2 T/3 E/4 (MUTE) · MO · AV · RO< RO> REV · — · E3 E4 E5 (jaune) E6 E7 E8 | 1re MA · 3e LE (bleu, touche violette) · 4e CLR (rouge) |
 | SEQ | L1 L2 L4 L8 L16 · SLC (violet) DLY (jaune) · FL- FL+ (orange) · DRV CRU (jaune) · BRK SOL DRM OUT (rouge) · OFF | — |
 | GLO | 1–8, LOAD sur 3–6 · 1–8, SAVE sur 3–6 (jaune) | — |
-| ARP | MUT HUM FIL SMP RO< RO> REV · T-1 (rouge) T+1 (vert) · EXP CON CHA RAT · O- (rouge) O+ (vert) | 1re MCL (rouge) |
-| HOME | PNC · RST (vert) · STP (rouge) · 7e OPT · 8e SND | 4e LE |
-| FX | RST (rouge) · 6e ORG · 7e GM · 14e PAN (SMK-37) | — |
+| ARP | MUT HUM FIL SMP · T-1 (rouge) T+1 (vert) · EXP CON CHA RAT · O- (rouge) O+ (vert) | 1re MCL (rouge) |
+| HOME | PNC · RST (vert) · STP (rouge) · 7e OPT · 8e SND · 12e CKI · CKO · MID · ORG · GM | 4e LE |
+| FX | SND MOO LIV SET USR EQ (DEQ sur la batterie) DST, dans la couleur de leur page | 1re PAN (SMK-37) · 3e RST (rouge) |
 | SAVE | 1–8, LOAD sur 3–6 · 1–8, SAVE sur 3–6 (jaune) | 6e ALL |
 | REC | RST | — |
 

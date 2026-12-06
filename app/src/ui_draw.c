@@ -284,6 +284,10 @@ static void screen_key_colours(int32_t k, uint32_t bit, uint32_t lit, uint16_t *
         for (int t = 0; t < TRACKS; t++) {
             all &= live.track[t].mute != 0;
         }
+        if (w >= 0 && w < TRACKS && live.track[w].unmute_bar) {
+            *solid = (plat_ms() / 125u) & 1u ? C_RED : C_MINT;   /* unmuted, waiting for the bar: red / mint fast */
+            return;
+        }
         if ((w >= 0 && w < TRACKS && live.track[w].mute) || ((uint32_t)k == KEY_MUTE_ALL && all)) {
             *solid = C_RED;
             return;
@@ -392,9 +396,10 @@ static const struct {
     char name[4];
 } KEY_NAME[] = {
     { NAMES_SEL, 0, 0, "M 1" }, { NAMES_SEL, 1, 0, "U 2" }, { NAMES_SEL, 2, 0, "T 3" }, { NAMES_SEL, 3, 0, "E 4" },   /* MUTE */
-    { NAMES_SEL, 5, 0, "AV" }, { NAMES_SEL, 7, 0, "CKI" }, { NAMES_SEL, 8, 0, "CKO" },
-    { NAMES_SEL, 9, NAME_YELLOW, "E3" }, { NAMES_SEL, 10, NAME_YELLOW, "E4" }, { NAMES_SEL, 11, NAME_YELLOW, "E5" },
-    { NAMES_SEL, 12, 0, "E6" }, { NAMES_SEL, 13, 0, "E7" }, { NAMES_SEL, 14, 0, "E8" }, { NAMES_SEL, 15, 0, "MID" },
+    { NAMES_SEL, 4, 0, "MO" }, { NAMES_SEL, 5, 0, "AV" },   /* MUTE OTHERS, A VOL */
+    { NAMES_SEL, 6, 0, "RO<" }, { NAMES_SEL, 7, 0, "RO>" }, { NAMES_SEL, 8, 0, "REV" },   /* the edits */
+    { NAMES_SEL, 10, NAME_YELLOW, "E3" }, { NAMES_SEL, 11, NAME_YELLOW, "E4" }, { NAMES_SEL, 12, NAME_YELLOW, "E5" },
+    { NAMES_SEL, 13, 0, "E6" }, { NAMES_SEL, 14, 0, "E7" }, { NAMES_SEL, 15, 0, "E8" },
     { NAMES_SEL, NB(0), 0, "MA" }, { NAMES_SEL, NB(2), NAME_BLUE, "LE" }, { NAMES_SEL, NB(3), NAME_RED, "CLR" },
     { NAMES_SEQ, 0, 0, "L1" }, { NAMES_SEQ, 1, 0, "L2" }, { NAMES_SEQ, 2, 0, "L4" }, { NAMES_SEQ, 3, 0, "L8" },
     { NAMES_SEQ, 4, 0, "L16" }, { NAMES_SEQ, 5, NAME_VIOLET, "SLC" }, { NAMES_SEQ, 6, NAME_YELLOW, "DLY" },
@@ -408,17 +413,17 @@ static const struct {
     { NAMES_GLO, 11, NAME_YELLOW, "A 4" }, { NAMES_GLO, 12, NAME_YELLOW, "V 5" }, { NAMES_GLO, 13, NAME_YELLOW, "E 6" },
     { NAMES_GLO, 14, NAME_YELLOW, "  7" }, { NAMES_GLO, 15, NAME_YELLOW, "  8" },
     { NAMES_ARP, 0, 0, "MUT" }, { NAMES_ARP, 1, 0, "HUM" }, { NAMES_ARP, 2, 0, "FIL" }, { NAMES_ARP, 3, 0, "SMP" },
-    { NAMES_ARP, 4, 0, "RO<" }, { NAMES_ARP, 5, 0, "RO>" }, { NAMES_ARP, 6, 0, "REV" },
-    { NAMES_ARP, 7, NAME_RED, "T-1" }, { NAMES_ARP, 8, NAME_GREEN, "T+1" }, { NAMES_ARP, 9, 0, "EXP" },
-    { NAMES_ARP, 10, 0, "CON" }, { NAMES_ARP, 11, 0, "CHA" }, { NAMES_ARP, 12, 0, "RAT" },
-    { NAMES_ARP, 13, NAME_RED, "O-" }, { NAMES_ARP, 14, NAME_GREEN, "O+" }, { NAMES_ARP, NB(0), NAME_RED, "MCL" },
+    { NAMES_ARP, 4, NAME_RED, "T-1" }, { NAMES_ARP, 5, NAME_GREEN, "T+1" }, { NAMES_ARP, 6, 0, "EXP" },
+    { NAMES_ARP, 7, 0, "CON" }, { NAMES_ARP, 8, 0, "CHA" }, { NAMES_ARP, 9, 0, "RAT" },
+    { NAMES_ARP, 10, NAME_RED, "O-" }, { NAMES_ARP, 11, NAME_GREEN, "O+" }, { NAMES_ARP, NB(0), NAME_RED, "MCL" },
     { NAMES_HOME, 0, 0, "PNC" }, { NAMES_HOME, 1, NAME_GREEN, "RST" }, { NAMES_HOME, 2, NAME_RED, "STP" },
     { NAMES_HOME, 6, 0, "OPT" }, { NAMES_HOME, 7, 0, "SND" }, { NAMES_HOME, NB(3), 0, "LE" },
-    { NAMES_FX, 0, NAME_RED, "RST" },
+    { NAMES_HOME, 11, 0, "CKI" }, { NAMES_HOME, 12, 0, "CKO" }, { NAMES_HOME, 13, 0, "MID" },   /* the quick settings */
+    { NAMES_HOME, 14, 0, "ORG" }, { NAMES_HOME, 15, 0, "GM" },
+    { NAMES_FX, NB(2), NAME_RED, "RST" },       /* FX RESET (keys 1-7: the pages, named in key_name) */
 #if APP_WHEEL
-    { NAMES_FX, 13, 0, "PAN" },
+    { NAMES_FX, NB(0), 0, "PAN" },
 #endif
-    { NAMES_FX, 5, 0, "ORG" }, { NAMES_FX, 6, 0, "GM" },
     /* the USER sounds: LOAD and SAVE (yellow) as the scenes */
     { NAMES_SAVE, 0, 0, "  1" }, { NAMES_SAVE, 1, 0, "  2" }, { NAMES_SAVE, 2, 0, "L 3" }, { NAMES_SAVE, 3, 0, "O 4" },
     { NAMES_SAVE, 4, 0, "A 5" }, { NAMES_SAVE, 5, 0, "D 6" }, { NAMES_SAVE, 6, 0, "  7" }, { NAMES_SAVE, 7, 0, "  8" },
@@ -471,6 +476,12 @@ static const char *key_name(int layer, int32_t k, uint16_t *col)
                 idx = (int)NB(b);
             }
         }
+    }
+    if (layer == NAMES_FX && idx >= 0 && idx < FX_PAGE_KEYS) {   /* the knob pages, in their colours */
+        static const char *const PAGE_KEY_NAME[PAGE_COUNT] = { "SND", "MOO", "LIV", "SET", "USR", "DEQ", "EQ", "DST" };
+        uint32_t p = fx_page_of(idx);
+        *col = p == PAGE_DIST && !dist_line() ? C_DIM : colour_of_page(p);
+        return PAGE_KEY_NAME[p];
     }
     for (uint32_t i = 0; i < sizeof KEY_NAME / sizeof KEY_NAME[0]; i++) {
         if (KEY_NAME[i].layer == layer && KEY_NAME[i].key == idx) {

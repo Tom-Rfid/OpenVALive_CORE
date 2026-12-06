@@ -9,12 +9,12 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 
 | App button | FM-1 | SMK-37 | Alone | Held (layer) |
 |---|---|---|---|---|
-| `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; the last one, **DIST** in green, on a synth line or A) | line reset (key 1), drum map (keys 6 / 7), wheel BEND / PAN (key 14) |
-| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes (at once), then A VOL, CLOCK, EUCLID, CONTROLLER (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
+| `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; the last one, **DIST** in green, on a synth line or A) | white keys 1–7: that page at once (SOUND, MOOD, LIVE, SETUP, USER, EQ — DRUM EQ on a drum track —, DIST), the one shown lit; valid on release: 1st black key the wheel BEND / PAN (SMK-37), 3rd black key **FX RESET** (the line as made: its effects off, unmuted, octave 0, level at unity; "FX RESET T1") |
+| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes 1–4 and **MO** (MUTE OTHERS: the selected track alone; again: the mutes as they were) at once (a track unmuted while playing blinks fast until it comes back on the next bar), A VOL, then ROTATE < / >, REVERSE, EUCLID 3..8 (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapped: a loop lets go | perform layer, title "∞ DIV / FILTER": loops 1–5 valid on release (1/32 by OCT+), SLICER (the selected track; OCT- / OCT+ its length) and the other effects at once, in groups: time, filters, sound, cuts |
-| `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys); held + K1..K4, the loop playing: **MOTION REC** (that knob's lane, below); held + 1st black key: **MOTION CLEAR** |
+| `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys 1–12: MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / +); held + K1..K4, the loop playing: **MOTION REC** (that knob's lane, below); held + 1st black key: **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | scenes layer: 1–8 LOAD (an empty scene: EMPTY in red, nothing done), 9–16 SAVE (pink); a scene keeps every track's sound and the mutes, not the loops; GLO + SEL: MAP CONTROL; GLO + PLAY: chain |
-| `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (white key 7), SOUNDS (white key 8), LOOP EDIT (4th black key): valid on release (set-up keys blue) |
+| `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (white key 7), SOUNDS (white key 8), LOOP EDIT (4th black key), and on the right the quick settings: CLOCK IN (12), CLOCK OUT (13), FULL MIDI (14), DRUMS ORIGINAL / GM (15 / 16, kept at once): valid on release (set-up keys blue) |
 | `B_SAVE` | SAVE | PARA | — (alone: nothing) | title "T1 SAVE SOUND" (the selected track, "A" on A); valid on release: white keys 1–8 LOAD USER 1–8 into that track, 9–16 SAVE its sound as USER 1–8, 6th black key, between LOAD 8 and SAVE 1, **SAVE ALL** (the live set: the four tracks, A, the loops, the 8 scenes, the settings; blinks when something is to be saved). The live set is also kept by itself: stopped, 3 s after the last change (not after a SAFE START until SAVE ALL) |
 | `B_ENV` / `B_LFO` | ENV / LFO | SCALE / CHORD | UNDO / REDO | — |
 | `B_EDIT` | EDIT | GLOBE | **tapped while playing: LOOP REC**: it starts on the bar line nearest the press (late in a bar: the next "1"; early: that bar's "1", what was played since is in; a note an 8th before the "1" is on it); the line paints green from there, its bars on the right with the next guide, a multiple of the track's loop ("3/4 BARS" orange, "4 BARS" mint: the length that fits). **EDIT again** (or a menu button, another line) ends it on the bar line nearest that press: late in a bar, the bar is finished first. Any length 1..12 bars (at 12 it ends by itself; the empty tracks take its length, the others keep theirs); no note: nothing ("NO NOTE"); "LOOP CAPTURED T1 5 BARS"; ENV undoes it. From the take armed to its end, the line's own old loop goes quiet. **Held 0.4 s: GRAB**: the phrase just played (back to a silence of a bar) becomes the loop, from the bar line at its first note to the bar line nearest the press (no take armed before; stopped: the last phrase, the transport starts with it). In a menu: the row's default; blinks while recording | LOOP EDIT: EDIT + keys = chord |
@@ -115,8 +115,8 @@ keeps no loop). REC held for the knobs does not toggle recording when let go. Th
 | M-FLASHER MODE (SMK-37) | TURN | the chip's update mode, for M-Flasher (a backup, a restore, a firmware from any computer): PRESET turned once shows "TURN AGAIN", turned again within 3 s the keyboard leaves the instrument ("UPDATE MODE" on the screen) and waits for M-Flasher; switch it off and on to come back. Replaces SEQ + REC at power-on, which stopped the MIDI update |
 | T1–T4, A NEW SOUND | SAME PAGE / a page | the knob page a new sound brings |
 
-**MIDI clock** (SEL + white keys, valid on release): 8th **CKI** CLOCK IN (follows a MIDI clock: start, continue,
-stop, the tempo measured), 9th **CKO** CLOCK OUT (24 pulses a beat and START / STOP; the pulses go on with the
+**MIDI clock** (HOME + white keys, valid on release): 12th **CKI** CLOCK IN (follows a MIDI clock: start, continue,
+stop, the tempo measured), 13th **CKO** CLOCK OUT (24 pulses a beat and START / STOP; the pulses go on with the
 transport stopped, so a machine shows the tempo before START). Both are kept by SAVE ALL (they come back at power-on).
 SEL held + PRESET: MIDI IN channel, or CLOCK only (a drum machine leads without playing its notes).
 
@@ -132,12 +132,12 @@ Key names on the screen (3 characters at most, 5x7 pixels, written top to bottom
 
 | Layer | White keys 1 → 16 | Black keys |
 |---|---|---|
-| SEL | M/1 U/2 T/3 E/4 (MUTE) · — · AV QNT CKI CKO · E3 E4 E5 (yellow) E6 E7 E8 · MID | 1st MA · 3rd LE (blue, violet key) · 4th CLR (red) |
+| SEL | M/1 U/2 T/3 E/4 (MUTE) · MO · AV · RO< RO> REV · — · E3 E4 E5 (yellow) E6 E7 E8 | 1st MA · 3rd LE (blue, violet key) · 4th CLR (red) |
 | SEQ | L1 L2 L4 L8 L16 · SLC (violet) DLY (yellow) · FL- FL+ (orange) · DRV CRU (yellow) · BRK SOL DRM OUT (red) · OFF | — |
 | GLO | 1–8, LOAD across 3–6 · 1–8, SAVE across 3–6 (yellow) | — |
-| ARP | MUT HUM FIL SMP RO< RO> REV · T-1 (red) T+1 (green) · EXP CON CHA RAT · O- (red) O+ (green) | 1st MCL (red) |
-| HOME | PNC · RST (green) · STP (red) · 7th OPT · 8th SND | 4th LE |
-| FX | RST (red) · 6th ORG · 7th GM · 14th PAN (SMK-37) | — |
+| ARP | MUT HUM FIL SMP · T-1 (red) T+1 (green) · EXP CON CHA RAT · O- (red) O+ (green) | 1st MCL (red) |
+| HOME | PNC · RST (green) · STP (red) · 7th OPT · 8th SND · 12th CKI · CKO · MID · ORG · GM | 4th LE |
+| FX | SND MOO LIV SET USR EQ (DEQ on drums) DST, in their pages' colours | 1st PAN (SMK-37) · 3rd RST (red) |
 | SAVE | 1–8, LOAD across 3–6 · 1–8, SAVE across 3–6 (yellow) | 6th ALL |
 | REC | RST | — |
 
