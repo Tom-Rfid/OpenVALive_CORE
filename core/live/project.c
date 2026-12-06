@@ -5,8 +5,9 @@
 #include "project.h"
 #include "live_internal.h"
 
-#define PROJECT_VERSION 3u                 /* 3: four motion lanes a track, each with its destination; 2 (one lane, the
-                                            * sound's MOTION source) and 1 (none) still load */
+#define PROJECT_VERSION 4u                 /* 4: each loop's phase (whole bars, above the kind byte); 3: four motion
+                                            * lanes a track, each with its destination; 2 (one lane, the sound's
+                                            * MOTION source) and 1 (none) still load */
 #define HEADER_SIZE 16u
 
 /* ---------------------------------------------------------------- CRC-32 */
@@ -73,7 +74,8 @@ static void write_track(writer_t *w, const ols_track_t *tr)
     put8(w, tr->mute);
     put8(w, gain > 255.0f ? 255u : (uint32_t)gain);
     put8(w, params);
-    put8(w, tr->kind);
+    put8(w, (uint32_t)tr->kind | (uint32_t)(tr->pat.phase / OLS_TICKS_PER_BAR) << 4);   /* (the phase in whole
+                                                                                        * bars, 0..15, above the kind) */
     put16(w, tr->pat.length);
     put16(w, tr->pat.count);
     for (uint16_t id = 0; id < params; id++) {
@@ -238,6 +240,8 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
         uint32_t gain = get8(&r);
         uint32_t params = get8(&r);
         uint32_t kind = get8(&r);
+        uint32_t phase = version >= 4u ? (kind >> 4) * OLS_TICKS_PER_BAR : 0u;
+        kind = version >= 4u ? kind & 15u : kind;
         uint32_t length = get16(&r);
         uint32_t count = get16(&r);
         params_of[t] = (uint8_t)params;
@@ -260,6 +264,7 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
             tr->mute = (uint8_t)(mute != 0);
             tr->gain = (float)gain * 0.01f;
             pattern_clear(&tr->pat, length);
+            tr->pat.phase = (uint16_t)(phase % length);
         }
         for (uint32_t id = 0; id < params; id++) {
             uint32_t v = get16(&r);

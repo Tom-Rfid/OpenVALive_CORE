@@ -17,6 +17,13 @@ static inline int live_track_index(const ols_live_t *L, int track)
     return (track >= 0 && track < L->track_count) ? track : -1;
 }
 
+/* Where a track's loop is at transport tick t, its phase counted (its tick 0 on the bar it was taken from) */
+static inline uint32_t live_loop_pos(const ols_track_t *tr, uint32_t t)
+{
+    uint32_t length = tr->pat.length;
+    return (t % length + length - tr->pat.phase % length) % length;
+}
+
 /* Where a track's pattern is at transport tick t (stutter included). */
 static inline uint32_t live_track_pos(const ols_live_t *L, const ols_track_t *tr, uint32_t t)
 {
@@ -25,7 +32,7 @@ static inline uint32_t live_track_pos(const ols_live_t *L, const ols_track_t *tr
         uint32_t into = (t - L->stutter_start) % L->stutter_len;
         return (tr->stutter_from + into) % length;
     }
-    return t % length;
+    return live_loop_pos(tr, t);
 }
 
 static inline void live_midi_out(ols_live_t *L, uint8_t status, uint8_t d1, uint8_t d2)

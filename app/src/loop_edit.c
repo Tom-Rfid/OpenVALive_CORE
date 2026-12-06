@@ -202,7 +202,8 @@ static void ledit_draw(void)
             cv_rect(4 + (int32_t)(b * 384u * 232u / len), 0, 1, LEDIT_ROLL, C_LINE);
         }
         if (live.clock.running) {
-            cv_rect(4 + (int32_t)((live.clock.tick % len) * 232u / len), 0, 1, LEDIT_ROLL, C_GRAY);
+            cv_rect(4 + (int32_t)(((live.clock.tick % len + len - p->phase % len) % len) * 232u / len), 0, 1, LEDIT_ROLL,
+                    C_GRAY);                    /* (from the loop's "1") */
         }
         for (uint32_t i = 0; i < p->count; i++) {
             const ols_note_t *n = &p->n[i];

@@ -506,6 +506,30 @@ static void test_loop_take(void)
     press_at(2u * BAR + 20u, LIVE_CAPTURE, 1);
     CHECK(live.el_done == 1 && !live.track[0].mute, "a loop taken on a muted track: unmuted");
 
+    /* a 3-bar loop started on bar 5: its "1" is its tick 0 (phase 1 bar: 5 = 1 + 3 + 1), it plays in its place,
+     * and a live set keeps it */
+    loop_setup();
+    hit(4u * BAR + 10u, 70);
+    press_at(4u * BAR + 20u, LIVE_CAPTURE_ARM, 0);
+    hit(5u * BAR, 71);
+    press_at(7u * BAR + 20u, LIVE_CAPTURE, 1);
+    {
+        const ols_pattern_t *lp = &live.track[0].pat;
+        int k70 = -1;
+        for (int j = 0; j < (int)lp->count; j++) {
+            k70 = lp->n[j].note == 70 ? j : k70;
+        }
+        CHECK(lp->length == 3u * BAR && lp->phase == BAR && k70 >= 0 && lp->n[k70].tick < 24u,
+              "a loop started on bar 5: its first note at its tick 0 (phase %u bars)", lp->phase / BAR);
+        to_tick(10u * BAR + 2u);
+        CHECK(ols_live_step(&live, 0) == 0u, "...the playhead at its start on its bar (10 = 7 + 3)");
+        static uint8_t pbuf[16384];
+        uint32_t psize = ols_project_save(&live, pbuf, sizeof pbuf);
+        live.track[0].pat.phase = 0;
+        CHECK(psize && ols_project_load(&live, pbuf, psize) && live.track[0].pat.phase == BAR,
+              "a live set keeps the loop's phase");
+    }
+
     /* 12 bars at most: it ends by itself */
     loop_setup();
     press_at(10u, LIVE_CAPTURE_ARM, 0);

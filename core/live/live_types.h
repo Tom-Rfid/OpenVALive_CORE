@@ -46,6 +46,8 @@ typedef struct {
 typedef struct {
     uint16_t length;                        /* ticks, a whole number of steps */
     uint16_t count;                         /* notes used */
+    uint16_t phase;                         /* where the loop starts in the transport's bars: its tick 0 plays at
+                                             * clock ticks phase, phase + length... (whole bars; 0: from the start) */
     ols_note_t n[OLS_PATTERN_NOTES];
 } ols_pattern_t;
 

@@ -317,7 +317,7 @@ void ols_live_stutter_track(ols_live_t *L, int on, uint32_t ticks, int track, in
     for (int t = 0; t < L->track_count; t++) {
         ols_track_t *tr = &L->track[t];
         /* repeat from the start of the current slice, on the grid */
-        uint32_t pos = tick % tr->pat.length;
+        uint32_t pos = live_loop_pos(tr, tick);
         tr->stutter_from = (uint16_t)(pos - pos % ticks);
         tr->stutter = (uint8_t)(only < 0 || only == t);
     }

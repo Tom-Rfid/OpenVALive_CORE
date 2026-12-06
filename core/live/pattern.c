@@ -20,6 +20,7 @@ void pattern_clear(ols_pattern_t *p, uint32_t length)
 {
     p->length = (uint16_t)pattern_valid_length(length);
     p->count = 0;
+    p->phase = 0;
 }
 
 void pattern_set_length(ols_pattern_t *p, uint32_t length)
