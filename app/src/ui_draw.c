@@ -79,6 +79,42 @@ static void draw_inf(int32_t cx, int32_t cy, uint16_t c)
     }
 }
 
+/* the header's right: the BPM over the transport (PLAY, REC...), MASTER (dark orange) over the CPU load (dark blue, red
+ * past 80 %); `bright`: the BPM in white, bold (the tempo turned) */
+static void draw_status(int bright)
+{
+    char bpm[16];
+    int_text((int32_t)(clock_bpm(&live.clock) + 0.5f), bpm);
+    text_cat(bpm, " BPM");
+    if (bright) {
+        cv_text(233 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, C_WHITE);   /* (bold: twice, a pixel apart) */
+        ui.redraw = 1;                          /* (the audio takes the tempo a block later: drawn again) */
+    }
+    cv_text(232 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, bright ? C_WHITE : C_GRAY);
+    const char *word = transport_word();
+    if (edit_loop_on()) {                   /* EDIT making a loop: a red infinity sign in place of PLAY */
+        draw_inf(224, 21, C_RED);
+        ui.redraw = 1;
+    } else {
+        cv_text(232 - text_w(&FONT_XS, word), 14, &FONT_XS, word, transport_colour());
+    }
+
+    /* MASTER (dark orange) over the CPU load (dark blue, red past 80 %) */
+    char vol[12];
+    uint32_t pct = APP_MASTER_PCT();
+    if (!OLS_PROFILE_MAX_VOL && set.max_vol && pct > set.max_vol) {
+        pct = set.max_vol;                  /* MAX VOLUME: what comes out (kids: the MASTER's travel scaled, 100 %
+                                             * is the ceiling) */
+    }
+    int_text((int32_t)pct, vol);
+    text_cat(vol, "%");
+    cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
+    char cpu[12];
+    int_text((int32_t)plat_cpu_pct(), cpu);
+    text_cat(cpu, "%");
+    cv_text(184 - text_w(&FONT_XS, cpu), 14, &FONT_XS, cpu, plat_cpu_pct() > 80u ? RGB(235, 40, 40) : RGB(70, 100, 210));
+}
+
 static void draw_header(void)
 {
     cv_begin(240, HEADER_H, C_BLACK);
@@ -139,6 +175,8 @@ static void draw_header(void)
         }
         if (ui.msg_right) {                     /* the layer's black-key gesture, far right */
             cv_text(232 - text_w(&FONT_B, ui.msg_right), 6, &FONT_B, ui.msg_right, avol.on ? C_GREEN : C_MINT);
+        } else if (ui.msg_status) {             /* TEMPO: MASTER, CPU and the BPM (bright, as it changes) stay */
+            draw_status(1);
         }
     } else if (ui.buttons & LAYER_BUTTONS_ALL) {
         /* a layer button held, its title gone (a key tapped): nothing, not the main screen's title */
@@ -172,32 +210,7 @@ static void draw_header(void)
             cv_text(x + 8, 6, &FONT_B, sound_label(set.preset[mirror.track]), C_HI);
         }
 
-        char bpm[16];
-        int_text((int32_t)(clock_bpm(&live.clock) + 0.5f), bpm);
-        text_cat(bpm, " BPM");
-        cv_text(232 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, C_GRAY);
-        const char *word = transport_word();
-        if (edit_loop_on()) {                   /* EDIT making a loop: a red infinity sign in place of PLAY */
-            draw_inf(224, 21, C_RED);
-            ui.redraw = 1;
-        } else {
-            cv_text(232 - text_w(&FONT_XS, word), 14, &FONT_XS, word, transport_colour());
-        }
-
-        /* MASTER (dark orange) over the CPU load (dark blue, red past 80 %) */
-        char vol[12];
-        uint32_t pct = APP_MASTER_PCT();
-        if (!OLS_PROFILE_MAX_VOL && set.max_vol && pct > set.max_vol) {
-            pct = set.max_vol;                  /* MAX VOLUME: what comes out (kids: the MASTER's travel scaled, 100 %
-                                                 * is the ceiling) */
-        }
-        int_text((int32_t)pct, vol);
-        text_cat(vol, "%");
-        cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
-        char cpu[12];
-        int_text((int32_t)plat_cpu_pct(), cpu);
-        text_cat(cpu, "%");
-        cv_text(184 - text_w(&FONT_XS, cpu), 14, &FONT_XS, cpu, plat_cpu_pct() > 80u ? RGB(235, 40, 40) : RGB(70, 100, 210));
+        draw_status(0);
     }
 
     cv_rect(0, HEADER_H - 1, 240, 1, C_LINE);

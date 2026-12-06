@@ -1510,6 +1510,7 @@ static void button_pressed(uint32_t b, uint32_t buttons)
     if (button_held(buttons, BTN_TRACKS) && b == B_PLAY) {
         send_live(LIVE_TAP, 0, 0, 0.0f, 0);
         app_say("TAP", "TEMPO");
+        ui.msg_status = 1;                      /* (the BPM it finds: bright on the right) */
         return;
     }
     if (button_held(buttons, BTN_TRACKS) && b == B_REC) {
@@ -2007,7 +2008,9 @@ static void scan_tempo_encoder(uint32_t buttons)
     mirror.bpm = fm_clampf(live.clock.bpm + (float)turn, 20.0f, 300.0f);   /* from the real tempo (tap tempo) */
     send_live(LIVE_TEMPO, 0, 0, mirror.bpm, 0);
     mark_dirty();
-    say_int("TEMPO", (int32_t)mirror.bpm, " BPM");
+    say_int("TEMPO", (int32_t)mirror.bpm, " BPM");   /* (spoken whole; shown: TEMPO, the BPM bright on the right) */
+    ui.msg[1][0] = 0;
+    ui.msg_status = 1;
 }
 
 static void midi_channel_turn(int32_t turn)

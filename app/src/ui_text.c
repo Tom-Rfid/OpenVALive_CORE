@@ -60,6 +60,7 @@ void app_say(const char *a, const char *b)
     ui.msg_right = 0;
     ui.msg_inf = 0;
     ui.msg_btn = 0;
+    ui.msg_status = 0;
     ui.redraw = 1;
 
     if (ann_on()) {

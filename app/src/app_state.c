@@ -508,6 +508,7 @@ static struct {
     uint8_t msg_inf;                            /* an infinity sign before the title (PERFORM: "∞ DIV / FILTER") */
     const char *msg_right;                      /* and at its right (SEL held: "A VOL"), 0 none */
     uint8_t msg_btn;                            /* MSG_ARMED: a push button drawn after the arrow (let it go) */
+    uint8_t msg_status;                         /* the title on the left only: MASTER, CPU, BPM (bright) stay on the right */
     uint32_t msg_until;
     uint8_t msg_style;                          /* MSG_*: how the header message shows */
     uint8_t punch;                              /* REC held + a note: a punch records (REC let go stops it) */
