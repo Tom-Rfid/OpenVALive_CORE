@@ -194,6 +194,7 @@ static void resync_shadow(void)
 static void mark_dirty(void)
 {
     set_dirty = 1;
+    autosave_hands = plat_ms();                 /* (a change: the automatic save waits for the next quiet 3 s) */
 }
 
 static void say_int(const char *label, int32_t value, const char *unit)
@@ -301,7 +302,9 @@ static void arm_key(uint32_t k, int w, uint8_t role)
         ui.arp_pend = 0;                        /* a new tap replaces the one chosen before */
     }
     static const uint8_t LET_GO[] = { B_ARP, B_SEQ, B_GLO, B_HOME, B_FX, B_SEL, B_SAVE, B_REC };   /* drawn after an arrow: let go */
-    app_say(armed_name(role, w), BTN_NAME[LET_GO[role - KEY_ARMED_ARP]]);
+    app_say(armed_name(role, w), BTN_NAME[LET_GO[role - KEY_ARMED_ARP]]);   /* (spoken: the button's name) */
+    ui.msg[1][0] = 0;                           /* drawn: an arrow up and a push button */
+    ui.msg_btn = 1;
     ui.msg_style = MSG_ARMED;
 }
 
@@ -319,7 +322,8 @@ static void creative_key(uint32_t k, int w, int armable)
 
 static void avol_key(void);
 
-static void scene_key(int w)
+/* GLO + key: 1 if done (an empty scene to load: its name and EMPTY in red, nothing done) */
+static int scene_key(int w)
 {
     char t[12] = "SCENE ";
     int slot = w % 8;
@@ -328,11 +332,12 @@ static void scene_key(int w)
     if (w >= 8) {
         send_live(LIVE_SCENE_STORE, (uint8_t)slot, 0, 0.0f, 0);
         app_say("SAVED", t);
-        return;
+        return 1;
     }
     if (!live.scene[slot].valid) {
         app_say(t, "EMPTY");
-        return;
+        ui.msg_style = MSG_NOT_TAKEN;
+        return 0;
     }
     send_live(LIVE_SCENE_RECALL, (uint8_t)slot, 0, 0.0f, 0);
     if (mirror.scene_last != slot) {
@@ -341,6 +346,7 @@ static void scene_key(int w)
     }
     ui.morph = 1.0f;                            /* Morph knob: fully on the scene just recalled */
     app_say(live.clock.running ? "NEXT BAR" : "LOADED", t);
+    return 1;
 }
 
 /* Which tracks a break-type effect takes out. */
@@ -603,7 +609,10 @@ static void layer_released(uint8_t role)
         } else if (role == KEY_ARMED_SEQ) {
             perform_confirm(ui.key_fx[k]);
         } else if (role == KEY_ARMED_GLO) {
-            scene_key(ui.key_fx[k]);
+            if (!scene_key(ui.key_fx[k])) {
+                ui.given_up = 0;                /* (an empty scene: EMPTY in red, not taken) */
+                continue;
+            }
         } else if (role == KEY_ARMED_HOME) {
             home_key(ui.key_fx[k]);
         } else if (role == KEY_ARMED_REC) {
@@ -994,7 +1003,7 @@ static void key_pressed(uint32_t k, uint32_t buttons)
     }
     if (button_held(buttons, B_GLO)) {
         if (w >= 0) {
-            if (button_held(held, B_GLO)) {
+            if (button_held(held, B_GLO) && (w >= 8 || live.scene[w].valid)) {
                 arm_key(k, w, KEY_ARMED_GLO);   /* GLO let go first takes it */
             } else {
                 scene_key(w);
@@ -1284,10 +1293,13 @@ static void button_pressed(uint32_t b, uint32_t buttons)
         app_say("1 PANIC 2 SYNC", "3 STOP");     /* HOME + white key, HOME let go first */
         ui.msg_style = MSG_ARMED;
         break;
-    case B_SAVE:
-        app_say(BTN_NAME[B_SAVE], "HOLD + KEY");
+    case B_SAVE: {                              /* "T1 SAVE SOUND" (A: "A SAVE SOUND"): the sound LOAD / SAVE goes to */
+        char t[16] = "T1 SAVE SOUND";
+        t[1] = (char)('1' + mirror.track);
+        app_say(ui.on_a ? "A SAVE SOUND" : t, "");   /* (HOLD + KEY: no room beside SAVE ALL) */
         ui.msg_right = "SAVE ALL";              /* the 6th black key: the live set */
         break;
+    }
     case B_ARP:
         ui.arp_down_at = plat_ms();
         ui.arp_used = 0;
@@ -1321,6 +1333,7 @@ static void save_layer_key(int w)
 {
     if (w == SAVE_ALL) {
         settings_save_start();                  /* in steps over a second (app_frame) */
+        autosave_off = 0;                       /* (after a SAFE START: kept by itself again) */
         app_say("SAVING", "LIVE SET");
         return;
     }

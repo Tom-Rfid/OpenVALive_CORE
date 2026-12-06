@@ -145,6 +145,7 @@ void app_ui_init(void)
         if (project_pending == 2u && (plat_buttons() & (1u << B_HOME))) {
             project_pending = 0;
             app_say("SAFE START", "SET NOT LOADED");
+            autosave_off = 1;                     /* (the set in the flash stays until SAVE ALL) */
         } else if (project_pending == 2u) {
             project_pending = 1;                  /* the audio side loads it at its next block */
             ui.sync_after_load = 1;               /* app_frame catches the UI up once it is in */
@@ -168,12 +169,14 @@ void app_frame(void)
     ui.activity = 0;
     input();
     keep_tick();                                  /* (a setting kept at once whose write was refused: again) */
-    if (settings_save_tick()) {                   /* SAVE ended (it goes in steps) */
+    if (settings_save_tick() && !(saving.quiet && saving.ok)) {   /* SAVE ended (it goes in steps; by itself:
+                                                 * said only if it failed) */
         app_say(saving.ok ? "SAVED" : "SAVE", saving.ok ? "LIVE SET" : "FAILED");
         if (saving.ok) {
             ui.msg_style = MSG_TAKEN;
         }
     }
+    autosave_tick(now, ui.activity);
     if (ui.splash_until) {                        /* the boot screen: until its time, or the first touch */
         ui.touched |= ui.activity;
         if (now < ui.splash_until && (!ui.touched || ui.splash_until - now > 2500u)) {   /* (the first 0.5 s: noise;
@@ -274,6 +277,8 @@ int app_expect(const char *what, int *got)
         *got = set.preset[mirror.track];
     } else if (!strcmp(what, "octave")) {
         *got = set.octave[ui.on_a ? TRACKS : mirror.track];
+    } else if (!strcmp(what, "msg_red")) {
+        *got = ui.msg_style == MSG_NOT_TAKEN && plat_ms() < ui.msg_until;   /* a gesture not taken: its name red */
     } else if (!strcmp(what, "dirty")) {
         *got = set_dirty || live.changes != saved_changes;
     } else if (!strcmp(what, "dropped")) {

@@ -619,6 +619,7 @@ static void keep_tick(void)
 #define SAVE_STEP_MS 200u
 static struct {
     uint8_t step, ok;                           /* step 0: not saving */
+    uint8_t quiet;                              /* the automatic save (autosave_tick): nothing said unless it fails */
     uint32_t at, changes, size;
 } saving;
 
@@ -644,6 +645,7 @@ static void settings_save_start(void)
     }
     saving.step = 1;
     saving.ok = 1;
+    saving.quiet = 0;
 #ifdef APP_SAVE_ONE_GO
     out_hold = 1;                               /* the sound fades out first (one frame or so), the writes come */
     saving.at = plat_ms() - SAVE_STEP_MS + 40u; /* after it, all in one go: one clean short silence, then it */
@@ -653,6 +655,35 @@ static void settings_save_start(void)
 }
 
 static int settings_saving(void) { return saving.step != 0; }
+
+/* The live set kept by itself, as SAVE ALL does: the transport stopped, something changed, no hand on the keyboard
+ * for AUTOSAVE_IDLE_MS (a flash write pauses the sound a moment on some targets: never while playing). At most every
+ * AUTOSAVE_GAP_MS (a MIDI controller sending all the time: a write now and then, not each second). Power can go any
+ * time: what was made stopped is there at the next start; what was made since the last stop is not. Not after a
+ * SAFE START (the set left in the flash: SAVE ALL replaces it). */
+#define AUTOSAVE_IDLE_MS 3000u
+#define AUTOSAVE_GAP_MS 15000u
+static uint8_t autosave_off;
+static uint32_t autosave_hands, autosave_last, autosave_seen;
+
+static void autosave_tick(uint32_t now, int touched)
+{
+    uint32_t seen = live.changes ^ bytes_hash(&set, sizeof set);   /* (a fader, a MIDI controller: the set moving) */
+    if (touched || ui.keys || ui.buttons || live.clock.running || live.recording || ui.cap_armed
+        || seen != autosave_seen) {
+        autosave_hands = now;
+        autosave_seen = seen;
+        return;
+    }
+    if (autosave_off || saving.step || project_pending || ui.splash_until || ui.help
+        || (!set_dirty && live.changes == saved_changes)
+        || now - autosave_hands < AUTOSAVE_IDLE_MS || now - autosave_last < AUTOSAVE_GAP_MS) {
+        return;
+    }
+    autosave_last = now;
+    settings_save_start();
+    saving.quiet = 1;
+}
 
 /* from app_frame: the next step when its time comes; 1 when the save just ended (saving.ok: how) */
 static int settings_save_step(void);

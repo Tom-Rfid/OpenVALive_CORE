@@ -109,6 +109,15 @@ static void draw_header(void)
             }
             cv_rect(ax + 3, 13, 5, 9, C_GREEN);
             x = ax + 6;
+            if (ui.msg_btn) {                   /* then a push button, side on (the one held): its round cap up off
+                                                 * its body, the body on its base */
+                int32_t bx = x + 8;
+                cv_rect(bx + 6, 6, 6, 1, C_GREEN);
+                cv_rect(bx + 5, 7, 8, 3, C_GREEN);
+                cv_rect(bx + 3, 12, 12, 5, C_GREEN);
+                cv_rect(bx, 17, 18, 4, C_GREEN);
+                x = bx + 14;
+            }
         } else if (ui.msg_style == MSG_PRESS) { /* an arrow down: press that button */
             int32_t ax = x + 8;
             cv_rect(ax + 3, 6, 5, 9, C_GREEN);
@@ -377,7 +386,7 @@ static const struct {
     uint8_t layer, key, col;                    /* key: a white key's index 0-15, or NB(the black key's) */
     char name[4];
 } KEY_NAME[] = {
-    { NAMES_SEL, 0, 0, "M1" }, { NAMES_SEL, 1, 0, "M2" }, { NAMES_SEL, 2, 0, "M3" }, { NAMES_SEL, 3, 0, "M4" },
+    { NAMES_SEL, 0, 0, "M 1" }, { NAMES_SEL, 1, 0, "U 2" }, { NAMES_SEL, 2, 0, "T 3" }, { NAMES_SEL, 3, 0, "E 4" },   /* MUTE */
     { NAMES_SEL, 5, 0, "AV" }, { NAMES_SEL, 7, 0, "CKI" }, { NAMES_SEL, 8, 0, "CKO" },
     { NAMES_SEL, 9, NAME_YELLOW, "E3" }, { NAMES_SEL, 10, NAME_YELLOW, "E4" }, { NAMES_SEL, 11, NAME_YELLOW, "E5" },
     { NAMES_SEL, 12, 0, "E6" }, { NAMES_SEL, 13, 0, "E7" }, { NAMES_SEL, 14, 0, "E8" }, { NAMES_SEL, 15, 0, "MID" },
@@ -387,11 +396,12 @@ static const struct {
     { NAMES_SEQ, 7, NAME_ORANGE, "FL-" }, { NAMES_SEQ, 8, NAME_ORANGE, "FL+" }, { NAMES_SEQ, 9, NAME_YELLOW, "DRV" },
     { NAMES_SEQ, 10, NAME_YELLOW, "CRU" }, { NAMES_SEQ, 11, NAME_RED, "BRK" }, { NAMES_SEQ, 12, NAME_RED, "SOL" },
     { NAMES_SEQ, 13, NAME_RED, "DRM" }, { NAMES_SEQ, 14, NAME_RED, "OUT" }, { NAMES_SEQ, 15, 0, "OFF" },
-    { NAMES_GLO, 0, 0, "SC1" }, { NAMES_GLO, 1, 0, "SC2" }, { NAMES_GLO, 2, 0, "SC3" }, { NAMES_GLO, 3, 0, "SC4" },
-    { NAMES_GLO, 4, 0, "SC5" }, { NAMES_GLO, 5, 0, "SC6" }, { NAMES_GLO, 6, 0, "SC7" }, { NAMES_GLO, 7, 0, "SC8" },
-    { NAMES_GLO, 8, NAME_YELLOW, "SV1" }, { NAMES_GLO, 9, NAME_YELLOW, "SV2" }, { NAMES_GLO, 10, NAME_YELLOW, "SV3" },
-    { NAMES_GLO, 11, NAME_YELLOW, "SV4" }, { NAMES_GLO, 12, NAME_YELLOW, "SV5" }, { NAMES_GLO, 13, NAME_YELLOW, "SV6" },
-    { NAMES_GLO, 14, NAME_YELLOW, "SV7" }, { NAMES_GLO, 15, NAME_YELLOW, "SV8" },
+    /* the scenes: LOAD across the middle four of the left eight, SAVE (yellow) across the right eight's */
+    { NAMES_GLO, 0, 0, "  1" }, { NAMES_GLO, 1, 0, "  2" }, { NAMES_GLO, 2, 0, "L 3" }, { NAMES_GLO, 3, 0, "O 4" },
+    { NAMES_GLO, 4, 0, "A 5" }, { NAMES_GLO, 5, 0, "D 6" }, { NAMES_GLO, 6, 0, "  7" }, { NAMES_GLO, 7, 0, "  8" },
+    { NAMES_GLO, 8, NAME_YELLOW, "  1" }, { NAMES_GLO, 9, NAME_YELLOW, "  2" }, { NAMES_GLO, 10, NAME_YELLOW, "S 3" },
+    { NAMES_GLO, 11, NAME_YELLOW, "A 4" }, { NAMES_GLO, 12, NAME_YELLOW, "V 5" }, { NAMES_GLO, 13, NAME_YELLOW, "E 6" },
+    { NAMES_GLO, 14, NAME_YELLOW, "  7" }, { NAMES_GLO, 15, NAME_YELLOW, "  8" },
     { NAMES_ARP, 0, 0, "MUT" }, { NAMES_ARP, 1, 0, "HUM" }, { NAMES_ARP, 2, 0, "FIL" }, { NAMES_ARP, 3, 0, "SMP" },
     { NAMES_ARP, 4, 0, "RO<" }, { NAMES_ARP, 5, 0, "RO>" }, { NAMES_ARP, 6, 0, "REV" },
     { NAMES_ARP, 7, NAME_RED, "T-1" }, { NAMES_ARP, 8, NAME_GREEN, "T+1" }, { NAMES_ARP, 9, 0, "EXP" },
@@ -404,11 +414,12 @@ static const struct {
     { NAMES_FX, 13, 0, "PAN" },
 #endif
     { NAMES_FX, 5, 0, "ORG" }, { NAMES_FX, 6, 0, "GM" },
-    { NAMES_SAVE, 0, 0, "U1" }, { NAMES_SAVE, 1, 0, "U2" }, { NAMES_SAVE, 2, 0, "U3" }, { NAMES_SAVE, 3, 0, "U4" },
-    { NAMES_SAVE, 4, 0, "U5" }, { NAMES_SAVE, 5, 0, "U6" }, { NAMES_SAVE, 6, 0, "U7" }, { NAMES_SAVE, 7, 0, "U8" },
-    { NAMES_SAVE, 8, 0, "SU1" }, { NAMES_SAVE, 9, 0, "SU2" }, { NAMES_SAVE, 10, 0, "SU3" }, { NAMES_SAVE, 11, 0, "SU4" },
-    { NAMES_SAVE, 12, 0, "SU5" }, { NAMES_SAVE, 13, 0, "SU6" }, { NAMES_SAVE, 14, 0, "SU7" },
-    { NAMES_SAVE, 15, 0, "SU8" }, { NAMES_SAVE, NB(5), 0, "ALL" },
+    /* the USER sounds: LOAD and SAVE (yellow) as the scenes */
+    { NAMES_SAVE, 0, 0, "  1" }, { NAMES_SAVE, 1, 0, "  2" }, { NAMES_SAVE, 2, 0, "L 3" }, { NAMES_SAVE, 3, 0, "O 4" },
+    { NAMES_SAVE, 4, 0, "A 5" }, { NAMES_SAVE, 5, 0, "D 6" }, { NAMES_SAVE, 6, 0, "  7" }, { NAMES_SAVE, 7, 0, "  8" },
+    { NAMES_SAVE, 8, NAME_YELLOW, "  1" }, { NAMES_SAVE, 9, NAME_YELLOW, "  2" }, { NAMES_SAVE, 10, NAME_YELLOW, "S 3" },
+    { NAMES_SAVE, 11, NAME_YELLOW, "A 4" }, { NAMES_SAVE, 12, NAME_YELLOW, "V 5" }, { NAMES_SAVE, 13, NAME_YELLOW, "E 6" },
+    { NAMES_SAVE, 14, NAME_YELLOW, "  7" }, { NAMES_SAVE, 15, NAME_YELLOW, "  8" }, { NAMES_SAVE, NB(5), 0, "ALL" },
     { NAMES_REC, 0, 0, "RST" },
 };
 

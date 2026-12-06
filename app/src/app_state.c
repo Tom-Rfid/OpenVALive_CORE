@@ -449,6 +449,7 @@ static struct {
     uint32_t edit_down_ms;                      /* when EDIT went down (held 0.4 s: GRAB) */
     uint8_t msg_inf;                            /* an infinity sign before the title (PERFORM: "∞ DIV / FILTER") */
     const char *msg_right;                      /* and at its right (SEL held: "A VOL"), 0 none */
+    uint8_t msg_btn;                            /* MSG_ARMED: a push button drawn after the arrow (let it go) */
     uint32_t msg_until;
     uint8_t msg_style;                          /* MSG_*: how the header message shows */
     uint8_t punch;                              /* REC held + a note: a punch records (REC let go stops it) */
