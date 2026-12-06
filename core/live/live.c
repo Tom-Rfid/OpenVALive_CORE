@@ -335,13 +335,17 @@ static void sequencer_tick(ols_live_t *L, uint32_t now)
     }
     metronome_tick(L, now);
     live_motion_tick(L, now);
-    if (now % OLS_TICKS_PER_BAR == 0u) {
-        for (int t = 0; t < L->track_count; t++) {
-            if (L->track[t].unmute_bar) {
-                L->track[t].unmute_bar = 0;     /* a track unmuted during the bar: back on the one */
-                L->track[t].mute = 0;
-            }
+    for (int t = 0; t < L->track_count; t++) {
+        ols_track_t *tr = &L->track[t];
+        uint32_t length = tr->pat.length;
+        int at_loop = L->unmute_loop && length && length % OLS_TICKS_PER_BAR == 0u;   /* (a loop of whole bars) */
+        if (tr->unmute_bar && (at_loop ? live_loop_pos(tr, now) == 0u : now % OLS_TICKS_PER_BAR == 0u)) {
+            tr->unmute_bar = 0;                 /* a track unmuted while playing: back on the one (of the bar, or of
+                                                 * its own loop: UNMUTE ON LOOP) */
+            tr->mute = 0;
         }
+    }
+    if (now % OLS_TICKS_PER_BAR == 0u) {
         bar_start(L, now);
     }
     live_xfade_step(L, now);

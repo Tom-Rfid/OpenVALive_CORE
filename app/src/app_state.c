@@ -263,6 +263,7 @@ typedef struct {
                                                  * another theme's settings start with this theme's sounds and limits */
 } settings_t;
 #define QUANT_SET 0x80u
+#define UNMUTE_LOOP_BIT 0x40u                   /* (in set.quant, with QUANT_SET) UNMUTE ON LOOP: SEL + the 2nd black key */
 /* SCALE LOCK: the keys of a synth line play the scale's note at or below them (root C) */
 enum { SCALE_OFF, SCALE_MAJOR, SCALE_MINOR, SCALE_PENTA, SCALE_PENTA_MIN, SCALE_BLUES, SCALES };
 #define MAX_VOL_MIN 20u                         /* MAX VOLUME's lowest ceiling, % (never silent by mistake) */

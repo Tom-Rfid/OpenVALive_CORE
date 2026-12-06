@@ -109,6 +109,8 @@ typedef enum {
                                 * quiet, only the keys and the take's own notes sound; 0: they play again. A punch's end,
                                 * CAPTURE and STOP end it too */
     LIVE_LOOP_MARK,            /* EDIT pressed: its time kept (the take's start / end, GRAB's end are the bar line nearest) */
+    LIVE_UNMUTE_LOOP,          /* b = 1: a track unmuted while playing comes back at the start of its own loop (its "1");
+                                * 0: on the next bar */
     LIVE_CMD_COUNT
 } ols_live_cmd_t;
 
@@ -288,6 +290,7 @@ typedef struct {
     void (*midi_out)(void *ctx, uint8_t status, uint8_t d1, uint8_t d2);
     void *midi_out_ctx;
     uint8_t send_notes, send_clock;
+    uint8_t unmute_loop;                        /* 1: an unmute while playing waits for the track's loop start, not the bar */
 
     uint8_t input_track[128];  /* ols_live_input(): the track each MIDI note started on */
     uint32_t midi_late;        /* set by the host before feeding MIDI: how many samples ago it arrived */

@@ -252,6 +252,9 @@ OLS_COLD void ols_live_command(ols_live_t *L, ols_live_cmd_t cmd, uint8_t b, uin
     case LIVE_SEND_CLOCK:
         L->send_clock = (uint8_t)(b != 0);
         break;
+    case LIVE_UNMUTE_LOOP:
+        L->unmute_loop = (uint8_t)(b != 0);
+        break;
     case LIVE_HOLD_MUTE:
         ols_live_hold_mute(L, (uint8_t)id, b);
         break;

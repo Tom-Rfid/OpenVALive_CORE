@@ -477,6 +477,10 @@ static const char *key_name(int layer, int32_t k, uint16_t *col)
             }
         }
     }
+    if (layer == NAMES_SEL && idx == (int)NB(1)) {   /* UNMUTE ON: BAR or LOOP (its start) */
+        *col = RGB(235, 235, 235);
+        return (set.quant & UNMUTE_LOOP_BIT) ? "LP" : "BAR";
+    }
     if (layer == NAMES_FX && idx >= 0 && idx < FX_PAGE_KEYS) {   /* the knob pages, in their colours */
         static const char *const PAGE_KEY_NAME[PAGE_COUNT] = { "SND", "MOO", "LIV", "SET", "USR", "DEQ", "EQ", "DST" };
         uint32_t p = fx_page_of(idx);
@@ -743,11 +747,13 @@ static void draw_track(int t)
     int32_t y0 = t * TRACK_ROW_H;
     int selected = ui.hovering ? t == ui.hover : (!ui.on_a && t == mirror.track);   /* SEL + SELECT: the line pointed at */
     uint16_t label = tr->mute ? C_DIM : (selected ? C_VIO : C_GRAY);
-    if (tr->unmute_bar && (plat_ms() / 125u) & 1u) {
-        label = C_MINT;                         /* unmuted, waiting for the bar: its number blinks */
+    int waiting = tr->unmute_bar && (plat_ms() / 125u) & 1u;   /* unmuted, waiting for the bar (or its loop's start):
+                                                 * its number and its notes blink fast */
+    if (waiting) {
+        label = C_MINT;
     }
-    uint16_t note_colour = tr->mute ? C_DIM : (!live.clock.running ? C_MINT : (selected ? C_HI : C_AMB));   /* stopped:
-                                                 * the notes mint */
+    uint16_t note_colour = tr->mute ? (waiting ? C_MINT : C_DIM) : (!live.clock.running ? C_MINT : (selected ? C_HI : C_AMB));
+                                                 /* (stopped: the notes mint) */
     uint32_t length = p->length;
 
     if (live.stutter && tr->stutter) {

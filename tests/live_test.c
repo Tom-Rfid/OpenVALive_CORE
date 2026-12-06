@@ -1013,6 +1013,22 @@ static void test_mute_bar(void)
     ols_live_stop(&live);
     ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
     CHECK(!live.track[2].mute, "stopped: unmuted at once");
+
+    /* UNMUTE ON LOOP: a 2-bar loop unmuted in its first bar waits for its own start, not the next bar */
+    setup_probes();
+    pattern_set_length(&live.track[2].pat, 2u * OLS_TICKS_PER_BAR);
+    ols_live_command(&live, LIVE_UNMUTE_LOOP, 1, 0, 0.0f, 0);
+    ols_live_play(&live);
+    run(10 * TICK);
+    ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
+    run(40 * TICK);
+    ols_live_command(&live, LIVE_MUTE_TOGGLE, 2, 0, 0.0f, 0);
+    run((OLS_TICKS_PER_BAR - 50u + 2u) * TICK);
+    CHECK(live.track[2].mute && live.track[2].unmute_bar, "UNMUTE ON LOOP: the next bar is not its start, still out");
+    run(OLS_TICKS_PER_BAR * TICK);
+    CHECK(!live.track[2].mute && !live.track[2].unmute_bar, "...back at its loop's start");
+    ols_live_command(&live, LIVE_UNMUTE_LOOP, 0, 0, 0.0f, 0);
+    ols_live_stop(&live);
 }
 
 static void test_undo_per_track(void)

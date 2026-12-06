@@ -10,7 +10,7 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 | App button | FM-1 | SMK-37 | Alone | Held (layer) |
 |---|---|---|---|---|
 | `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; the last one, **DIST** in green, on a synth line or A) | white keys 1–7: that page at once (SOUND, MOOD, LIVE, SETUP, USER, EQ — DRUM EQ on a drum track —, DIST), the one shown lit; valid on release: 1st black key the wheel BEND / PAN (SMK-37), 3rd black key **FX RESET** (the line as made: its effects off, unmuted, octave 0, level at unity; "FX RESET T1") |
-| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes 1–4 and **MO** (MUTE OTHERS: the selected track alone; again: the mutes as they were) at once (a track unmuted while playing blinks fast until it comes back on the next bar), A VOL, then ROTATE < / >, REVERSE, EUCLID 3..8 (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
+| `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes 1–4 and **MO** (MUTE OTHERS: the selected track alone; again: the mutes as they were) at once (a track unmuted while playing blinks fast, its key and its line, until it comes back on the next bar; **2nd black key: UNMUTE ON** BAR / LP, the next bar or the start of the track's own loop, its phrase from its "1", kept with the settings), A VOL, then ROTATE < / >, REVERSE, EUCLID 3..8 (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapped: a loop lets go | perform layer, title "∞ DIV / FILTER": loops 1–5 valid on release (1/32 by OCT+), SLICER (the selected track; OCT- / OCT+ its length) and the other effects at once, in groups: time, filters, sound, cuts |
 | `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys 1–12: MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / +); held + K1..K4, the loop playing: **MOTION REC** (that knob's lane, below); held + 1st black key: **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | scenes layer: 1–8 LOAD (an empty scene: EMPTY in red, nothing done), 9–16 SAVE (pink); a scene keeps every track's sound and the mutes, not the loops; GLO + SEL: MAP CONTROL; GLO + PLAY: chain |
@@ -132,7 +132,7 @@ Key names on the screen (3 characters at most, 5x7 pixels, written top to bottom
 
 | Layer | White keys 1 → 16 | Black keys |
 |---|---|---|
-| SEL | M/1 U/2 T/3 E/4 (MUTE) · MO · AV · RO< RO> REV · — · E3 E4 E5 (yellow) E6 E7 E8 | 1st MA · 3rd LE (blue, violet key) · 4th CLR (red) |
+| SEL | M/1 U/2 T/3 E/4 (MUTE) · MO · AV · RO< RO> REV · — · E3 E4 E5 (yellow) E6 E7 E8 | 1st MA · 2nd BAR / LP (UNMUTE ON, lit on LP) · 3rd LE (blue, violet key) · 4th CLR (red) |
 | SEQ | L1 L2 L4 L8 L16 · SLC (violet) DLY (yellow) · FL- FL+ (orange) · DRV CRU (yellow) · BRK SOL DRM OUT (red) · OFF | — |
 | GLO | 1–8, LOAD across 3–6 · 1–8, SAVE across 3–6 (yellow) | — |
 | ARP | MUT HUM FIL SMP · T-1 (red) T+1 (green) · EXP CON CHA RAT · O- (red) O+ (green) | 1st MCL (red) |

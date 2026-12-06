@@ -9,7 +9,10 @@
 - **SEL**: MO (MUTE OTHERS) after the mutes; ROTATE < / >, REVERSE (from ARP); EUCLID 3..8 on white keys 11–16.
 - **ARP**: MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / + (keys 1–12).
 - **HOME**: the quick settings on the right: CLOCK IN, CLOCK OUT, FULL MIDI (from SEL), DRUMS ORIGINAL / GM (from FX).
-- A track unmuted while playing blinks fast (keys, screen keyboard, SMK-37 pads) until it comes back on the bar.
+- A track unmuted while playing blinks fast (keys, screen keyboard, SMK-37 pads, its number and notes on the line)
+  until it comes back.
+- SEL + the 2nd black key: UNMUTE ON BAR / LOOP (LIVE_UNMUTE_LOOP): an unmute while playing waits for the next bar or
+  for the start of the track's own loop (a loop of whole bars); kept with the settings.
 
 ## 5 December 2026 — DELAY SYNC, master reverb, unmutes on the bar (branch motion)
 

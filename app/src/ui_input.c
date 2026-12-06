@@ -71,6 +71,7 @@ static const uint8_t BLACK_KEY[BLACK_KEYS] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 2
 #define KEY_SAVE_ALL 13u                        /* SAVE + the sixth black key (between LOAD 8 and SAVE 1): SAVE ALL */
 #define KEY_AVOL 9u                             /* SEL + the 6th white key (D4): A VOL, the levels brought together */
 #define KEY_SEL_CLEAR 8u                        /* SEL + the 4th black key (C#4): CLEAR (its role's w: 5) */
+#define KEY_SEL_UNMUTE 3u                       /* SEL + the 2nd black key (G#3): UNMUTE ON BAR / LOOP, at once */
 #define KEY_SEL_LEDIT 5u                        /* SEL + the 3rd black key (A#3): LOOP EDIT, at once (as HOME + C#4) */
 #define FX_PAGE_KEYS 7                          /* FX + white keys 1-7: the knob pages at once */
 #define FX_RESET 0                              /* FX + the 3rd black key: FX RESET (its role's w), the 1st: the wheel */
@@ -161,7 +162,8 @@ static const char *const QUANT_TEXT[3] = { "OFF", "1/16", "AUTO" };
  * to the grid): OPTION CONTROL's, kept with the settings, not changed while playing */
 static void quant_send(void)
 {
-    set.quant = (uint8_t)(QUANT_SET | (mirror.quantize & 3u) | ((mirror.quant_force / 10u) << 2));
+    set.quant = (uint8_t)(QUANT_SET | (set.quant & UNMUTE_LOOP_BIT) | (mirror.quantize & 3u)
+                          | ((mirror.quant_force / 10u) << 2));
     send_live(LIVE_QUANTIZE, mirror.quantize, mirror.quant_force, 0.0f, 0);
 }
 
@@ -1030,6 +1032,17 @@ static void mute_all_key(void)
     app_say(any_playing ? "MUTE" : "UNMUTE", "ALL 4");
 }
 
+/* UNMUTE ON (SEL + the 2nd black key): a track unmuted while playing comes back on the next bar (BAR) or at its own
+ * loop's start (LOOP: its phrase from its "1"); kept with the settings */
+static void unmute_mode_key(void)
+{
+    set.quant = (uint8_t)((set.quant ^ UNMUTE_LOOP_BIT) | QUANT_SET | (mirror.quantize & 3u)
+                          | ((mirror.quant_force / 10u) << 2));
+    settings_keep();
+    send_live(LIVE_UNMUTE_LOOP, (set.quant & UNMUTE_LOOP_BIT) != 0u, 0, 0.0f, 0);
+    app_say("UNMUTE ON", (set.quant & UNMUTE_LOOP_BIT) ? "LOOP START" : "NEXT BAR");
+}
+
 /* MUTE OTHERS (SEL + white key 5): the selected track alone, the others muted; again: the mutes as they were */
 static uint8_t mo_saved, mo_track;              /* the mutes before, and the track + 1 it was for (0: none) */
 
@@ -1318,6 +1331,8 @@ static void key_pressed(uint32_t k, uint32_t buttons)
             }
         } else if (k == KEY_SEL_LEDIT) {
             home_key(HOME_LOOP_EDIT);           /* LOOP EDIT at once (a copy of HOME + the 4th black key) */
+        } else if (k == KEY_SEL_UNMUTE) {
+            unmute_mode_key();
         } else if (sw >= 5 && sw != SEL_EDIT_FIRST + 3 && button_held(held, BTN_TRACKS)) {
             arm_key(k, sw, KEY_ARMED_SEL);      /* CLEAR, ROTATE, REVERSE, EUCLID: SEL let go first takes it (valid on
                                                  * release) */
@@ -2571,6 +2586,8 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         if (mute_others_on()) {
             *lit |= 1u << WHITE_KEY[4];         /* MUTE OTHERS: the selected track plays alone */
         }
+        *dim |= 1u << KEY_SEL_UNMUTE;
+        *lit |= (set.quant & UNMUTE_LOOP_BIT) ? 1u << KEY_SEL_UNMUTE : 0u;   /* UNMUTE ON LOOP: lit */
     } else if (button_held(buttons, BTN_PERFORM)) {
         int blink = (plat_ms() / 125u) & 1u;
         *dim = white_mask(0, FX_KEYS);

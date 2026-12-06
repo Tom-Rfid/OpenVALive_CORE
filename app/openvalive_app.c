@@ -96,6 +96,7 @@ void app_init(void)
     set_master_cap(set.max_vol);                  /* MAX VOLUME, before the audio starts */
     live.quantize = quant_mode();                 /* (OPTION CONTROL's, kept with the settings) */
     live.quant_force = quant_force();
+    live.unmute_loop = (uint8_t)((set.quant & UNMUTE_LOOP_BIT) != 0u);   /* (SEL + the 2nd black key, kept with them) */
     live_voice_sound(set.live_sound);             /* audio not running yet: straight in */
 #ifdef APP_CLIPS
     engine_drum_init(&pad_drum);                  /* the pads' drum kit */
@@ -280,6 +281,8 @@ int app_expect(const char *what, int *got)
         *got = set.preset[mirror.track];
     } else if (!strcmp(what, "octave")) {
         *got = set.octave[ui.on_a ? TRACKS : mirror.track];
+    } else if (!strcmp(what, "unmute_loop")) {
+        *got = live.unmute_loop;                /* UNMUTE ON LOOP (SEL + the 2nd black key) */
     } else if (!strcmp(what, "msg_red")) {
         *got = ui.msg_style == MSG_NOT_TAKEN && plat_ms() < ui.msg_until;   /* a gesture not taken: its name red */
     } else if (!strcmp(what, "dirty")) {
