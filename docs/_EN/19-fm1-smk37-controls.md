@@ -13,9 +13,9 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes (at once), then A VOL, CLOCK, EUCLID, CONTROLLER (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapped: a loop lets go | perform layer, title "∞ DIV / FILTER": loops 1–5 valid on release (1/32 by OCT+), SLICER (the selected track; OCT- / OCT+ its length) and the other effects at once, in groups: time, filters, sound, cuts |
 | `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys); held + K1..K4, the loop playing: **MOTION REC** (that knob's lane, below); held + 1st black key: **MOTION CLEAR** |
-| `B_GLO` | GLO | BT | — | scenes layer: 1–8 LOAD, 9–16 SAVE (pink); GLO + SEL: MAP CONTROL; GLO + PLAY: chain |
+| `B_GLO` | GLO | BT | — | scenes layer: 1–8 LOAD (an empty scene: EMPTY in red, nothing done), 9–16 SAVE (pink); a scene keeps every track's sound and the mutes, not the loops; GLO + SEL: MAP CONTROL; GLO + PLAY: chain |
 | `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (white key 7), SOUNDS (white key 8), LOOP EDIT (4th black key): valid on release (set-up keys blue) |
-| `B_SAVE` | SAVE | PARA | — (alone: nothing) | valid on release: white keys 1–8 LOAD USER 1–8, 9–16 SAVE as USER 1–8, 6th black key, between LOAD 8 and SAVE 1, **SAVE ALL** (the live set; blinks when something is to be saved) |
+| `B_SAVE` | SAVE | PARA | — (alone: nothing) | title "T1 SAVE SOUND" (the selected track, "A" on A); valid on release: white keys 1–8 LOAD USER 1–8 into that track, 9–16 SAVE its sound as USER 1–8, 6th black key, between LOAD 8 and SAVE 1, **SAVE ALL** (the live set: the four tracks, A, the loops, the 8 scenes, the settings; blinks when something is to be saved). The live set is also kept by itself: stopped, 3 s after the last change (not after a SAFE START until SAVE ALL) |
 | `B_ENV` / `B_LFO` | ENV / LFO | SCALE / CHORD | UNDO / REDO | — |
 | `B_EDIT` | EDIT | GLOBE | **tapped while playing: LOOP REC**: it starts on the bar line nearest the press (late in a bar: the next "1"; early: that bar's "1", what was played since is in; a note an 8th before the "1" is on it); the line paints green from there, its bars on the right with the next guide, a multiple of the track's loop ("3/4 BARS" orange, "4 BARS" mint: the length that fits). **EDIT again** (or a menu button, another line) ends it on the bar line nearest that press: late in a bar, the bar is finished first. Any length 1..12 bars (at 12 it ends by itself; the empty tracks take its length, the others keep theirs); no note: nothing ("NO NOTE"); "LOOP CAPTURED T1 5 BARS"; ENV undoes it. From the take armed to its end, the line's own old loop goes quiet. **Held 0.4 s: GRAB**: the phrase just played (back to a silence of a bar) becomes the loop, from the bar line at its first note to the bar line nearest the press (no take armed before; stopped: the last phrase, the transport starts with it). In a menu: the row's default; blinks while recording | LOOP EDIT: EDIT + keys = chord |
 | `B_PLAY` / `B_REC` | PLAY / REC | PLAY / REC | transport / record (REC and LOOP REC only while playing) | SEL + PLAY tap tempo, SEL + REC metronome; **REC held + keys (any key, playing): PUNCH**: the track's old loop goes quiet and what the playhead passes is replaced by what you play, until REC is let go ("PUNCH DONE"; ENV undoes it; REC then does not toggle recording) **REC held + K1..K4**: MOTION REC (no punch, no record toggle); |
@@ -126,19 +126,19 @@ Buttons: **FX**, **SEL** and **SEQ** lit (SEQ blinks while an effect is latched,
 offered but not on = dim, on = lit, a few blink fast (MUTE ALL…), nothing breathes; **EDIT** lit while playing
 (blinking while recording); **SAVE** blinks while it saves (each part only if it changed; on the SMK-37 all at once,
 the sound faded out a moment); something to save: SAVE + its 6th black key (SAVE ALL) blinks.
-Screen keyboard (and the FM-1's keys where they can): Colours: **yellow** pressed; **violet** something on (a track playing, an effect running…); **mint** offered, not on; **pink** valid on release (let the button go first to take it); **mint / pink in turn** valid on release and on now (A VOL running…); **blue** the set-up screens (SOUNDS, LOOP EDIT, OPTIONS); **red** a muted track (SEL).
+Screen keyboard (and the FM-1's keys where they can): Colours: **yellow** pressed; **violet** something on (a track playing, an effect running…); **mint** offered, not on; **pink** valid on release (let the button go first to take it: the title shows an arrow up and a push button); **mint / pink in turn** valid on release and on now (A VOL running…); **blue** the set-up screens (SOUNDS, LOOP EDIT, OPTIONS); **red** a muted track (SEL).
 
-Key names on the screen (3 characters at most, 5x7 pixels, written top to bottom; white keys at the bottom, under the black keys, black keys at the top; a dark orange line, 2 pixels, left of each C):
+Key names on the screen (3 characters at most, 5x7 pixels, written top to bottom, a word read across the keys' first letters; white keys at the bottom, under the black keys, black keys at the top; a dark orange line, 2 pixels, left of each C):
 
 | Layer | White keys 1 → 16 | Black keys |
 |---|---|---|
-| SEL | M1 M2 M3 M4 · — · AV QNT CKI CKO · E3 E4 E5 (yellow) E6 E7 E8 · MID | 1st MA · 3rd LE (blue, violet key) · 4th CLR (red) |
+| SEL | M/1 U/2 T/3 E/4 (MUTE) · — · AV QNT CKI CKO · E3 E4 E5 (yellow) E6 E7 E8 · MID | 1st MA · 3rd LE (blue, violet key) · 4th CLR (red) |
 | SEQ | L1 L2 L4 L8 L16 · SLC (violet) DLY (yellow) · FL- FL+ (orange) · DRV CRU (yellow) · BRK SOL DRM OUT (red) · OFF | — |
-| GLO | SC1–SC8 · SV1–SV8 (yellow) | — |
+| GLO | 1–8, LOAD across 3–6 · 1–8, SAVE across 3–6 (yellow) | — |
 | ARP | MUT HUM FIL SMP RO< RO> REV · T-1 (red) T+1 (green) · EXP CON CHA RAT · O- (red) O+ (green) | 1st MCL (red) |
 | HOME | PNC · RST (green) · STP (red) · 7th OPT · 8th SND | 4th LE |
 | FX | RST (red) · 6th ORG · 7th GM · 14th PAN (SMK-37) | — |
-| SAVE | U1–U8 · SU1–SU8 | 6th ALL |
+| SAVE | 1–8, LOAD across 3–6 · 1–8, SAVE across 3–6 (yellow) | 6th ALL |
 | REC | RST | — |
 
 ## Only on the SMK-37 (its own controls, nothing the FM-1 needs)

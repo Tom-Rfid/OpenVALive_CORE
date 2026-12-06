@@ -14,9 +14,9 @@ pédale, plus de touches).
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes (tout de suite), puis A VOL, CLOCK, EUCLID, CONTROLLER (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapé : la boucle se relâche | couche jeu, titre « ∞ DIV / FILTER » : boucles 1–5 validées au relâché (1/32 par OCT+), SLICER (la piste choisie ; OCT- / OCT+ sa longueur) et les autres effets tout de suite, par groupes : temps, filtres, son, coupures |
 | `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative (touches blanches) ; tenu + K1..K4, la boucle en lecture : **MOTION REC** (la piste de ce bouton, plus bas) ; tenu + 1re touche noire : **MOTION CLEAR** |
-| `B_GLO` | GLO | BT | — | couche scènes : 1–8 LOAD, 9–16 SAVE (roses) ; GLO + SEL : MAP CONTROL ; GLO + PLAY : chaîne |
+| `B_GLO` | GLO | BT | — | couche scènes : 1–8 LOAD (une scène vide : EMPTY en rouge, rien de fait), 9–16 SAVE (roses) ; une scène garde le son de chaque piste et les mutes, pas les boucles ; GLO + SEL : MAP CONTROL ; GLO + PLAY : chaîne |
 | `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (touche blanche 7), SOUNDS (touche blanche 8), LOOP EDIT (4e touche noire) : validés au relâché |
-| `B_SAVE` | SAVE | PARA | — (seul : rien) | validé au relâché : touches blanches 1–8 LOAD USER 1–8, 9–16 SAVE en USER 1–8, 6e touche noire, entre LOAD 8 et SAVE 1, **SAVE ALL** (le live set ; clignote quand il y a quelque chose à sauver) |
+| `B_SAVE` | SAVE | PARA | — (seul : rien) | titre « T1 SAVE SOUND » (la piste choisie, « A » sur A) ; validé au relâché : touches blanches 1–8 LOAD USER 1–8 dans cette piste, 9–16 SAVE son son en USER 1–8, 6e touche noire, entre LOAD 8 et SAVE 1, **SAVE ALL** (le live set : les quatre pistes, A, les boucles, les 8 scènes, les réglages ; clignote quand il y a quelque chose à sauver). Le live set se garde aussi tout seul : à l'arrêt, 3 s après le dernier changement (pas après un SAFE START tant qu'il n'y a pas eu de SAVE ALL) |
 | `B_ENV` / `B_LFO` | ENV / LFO | SCALE / CHORD | UNDO / REDO | — |
 | `B_EDIT` | EDIT | GLOBE | **tapé en lecture : LOOP REC** : la prise démarre sur la barre de mesure la plus proche de l'appui (tard dans une mesure : le « 1 » suivant ; tôt : le « 1 » de cette mesure, ce qui a été joué depuis est dedans ; une note une croche avant le « 1 » tombe dessus) ; la ligne se peint en vert à partir de là, ses mesures à droite avec le repère suivant, un multiple de la boucle de la piste (« 3/4 BARS » orange, « 4 BARS » menthe : la longueur qui tombe juste). **EDIT encore** (ou un bouton de menu, une autre ligne) la termine sur la barre la plus proche de cet appui : tard dans une mesure, la mesure est finie d'abord. N'importe quelle longueur de 1 à 12 mesures (à 12 elle se termine seule ; les pistes vides prennent sa longueur, les autres gardent la leur) ; sans note : rien (« NO NOTE ») ; « LOOP CAPTURED T1 5 BARS » ; ENV l'annule. De la prise armée à sa fin, l'ancienne boucle de la ligne se tait. **Tenu 0,4 s : GRAB** : la phrase qu'on vient de jouer (jusqu'à un silence d'une mesure) devient la boucle, de la barre de sa première note à la barre la plus proche de l'appui (rien à armer avant ; à l'arrêt : la dernière phrase, le transport part avec). Dans un menu : valeur par défaut de la ligne ; clignote pendant l'enregistrement | LOOP EDIT : EDIT + touches = accord |
 | `B_PLAY` / `B_REC` | PLAY / REC | PLAY / REC | transport / enregistrement (REC et LOOP REC seulement en lecture) | SEL + PLAY tap tempo, SEL + REC métronome ; **REC tenu + touches (n'importe laquelle, en lecture) : PUNCH** : l'ancienne boucle de la piste se tait et ce que la tête de lecture croise est remplacé par ce que tu joues, jusqu'à REC relâché (« PUNCH DONE » ; ENV l'annule ; REC n'allume alors pas l'enregistrement) **REC tenu + K1..K4** : MOTION REC (sans punch, sans allumer l'enregistrement) ; |
@@ -132,19 +132,19 @@ boucle tourne) ; disponible mais pas actif = faible, actif = allumé, quelques-u
 respire ; **EDIT** allumé en lecture (clignote pendant l'enregistrement) ; **SAVE** clignote pendant la sauvegarde
 (chaque partie seulement si elle a changé ; sur le SMK-37 tout d'un coup, le son coupé en fondu un instant) ; quelque
 chose à sauver : SAVE + sa 6e noire (SAVE ALL) clignote.
-Clavier à l'écran (et les touches du FM-1 quand elles le peuvent) : Couleurs : **jaune** appuyée ; **violet** quelque chose d'actif (une piste qui joue, un effet en cours…) ; **menthe** disponible, pas actif ; **rose** validé au relâché (lâcher le bouton en premier pour le prendre) ; **menthe / rose en alternance** validé au relâché et actif (A VOL en cours…) ; **bleu** les écrans de réglage (SOUNDS, LOOP EDIT, OPTIONS) ; **rouge** une piste coupée (SEL).
+Clavier à l'écran (et les touches du FM-1 quand elles le peuvent) : Couleurs : **jaune** appuyée ; **violet** quelque chose d'actif (une piste qui joue, un effet en cours…) ; **menthe** disponible, pas actif ; **rose** validé au relâché (lâcher le bouton en premier pour le prendre : le titre montre une flèche vers le haut et un bouton-poussoir) ; **menthe / rose en alternance** validé au relâché et actif (A VOL en cours…) ; **bleu** les écrans de réglage (SOUNDS, LOOP EDIT, OPTIONS) ; **rouge** une piste coupée (SEL).
 
-Noms des touches à l'écran (3 caractères au plus, 5x7 pixels, écrits de haut en bas ; blanches en bas, sous les noires, noires en haut ; un trait orange foncé de 2 pixels à gauche de chaque do) :
+Noms des touches à l'écran (3 caractères au plus, 5x7 pixels, écrits de haut en bas, un mot lu sur les premières lettres des touches ; blanches en bas, sous les noires, noires en haut ; un trait orange foncé de 2 pixels à gauche de chaque do) :
 
 | Couche | Touches blanches 1 → 16 | Touches noires |
 |---|---|---|
-| SEL | M1 M2 M3 M4 · — · AV QNT CKI CKO · E3 E4 E5 (jaune) E6 E7 E8 · MID | 1re MA · 3e LE (bleu, touche violette) · 4e CLR (rouge) |
+| SEL | M/1 U/2 T/3 E/4 (MUTE) · — · AV QNT CKI CKO · E3 E4 E5 (jaune) E6 E7 E8 · MID | 1re MA · 3e LE (bleu, touche violette) · 4e CLR (rouge) |
 | SEQ | L1 L2 L4 L8 L16 · SLC (violet) DLY (jaune) · FL- FL+ (orange) · DRV CRU (jaune) · BRK SOL DRM OUT (rouge) · OFF | — |
-| GLO | SC1–SC8 · SV1–SV8 (jaune) | — |
+| GLO | 1–8, LOAD sur 3–6 · 1–8, SAVE sur 3–6 (jaune) | — |
 | ARP | MUT HUM FIL SMP RO< RO> REV · T-1 (rouge) T+1 (vert) · EXP CON CHA RAT · O- (rouge) O+ (vert) | 1re MCL (rouge) |
 | HOME | PNC · RST (vert) · STP (rouge) · 7e OPT · 8e SND | 4e LE |
 | FX | RST (rouge) · 6e ORG · 7e GM · 14e PAN (SMK-37) | — |
-| SAVE | U1–U8 · SU1–SU8 | 6e ALL |
+| SAVE | 1–8, LOAD sur 3–6 · 1–8, SAVE sur 3–6 (jaune) | 6e ALL |
 | REC | RST | — |
 
 ## Seulement sur le SMK-37 (ses commandes en plus, rien dont le FM-1 a besoin)

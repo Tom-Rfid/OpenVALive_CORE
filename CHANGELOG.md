@@ -23,6 +23,15 @@
 
 # v0.4.0 — 4 December 2026 (with OpenVALive FM-1 and SMK-37 0.2.0)
 
+## 6 December 2026 — the live set kept by itself, clearer layer names
+
+- The live set is saved by itself (as SAVE ALL): stopped, 3 s after the last change, at most every 15 s; what was
+  made stopped is there at the next start. Not after a SAFE START (the set in the flash stays until SAVE ALL).
+- GLO + an empty scene: "SCENE n EMPTY" in red, nothing done (it said taken).
+- Key names: MUTE across SEL's keys 1–4 (M/1 U/2 T/3 E/4); GLO and SAVE: LOAD across keys 3–6 of the left eight,
+  SAVE (yellow) across keys 3–6 of the right eight, the numbers 1–8 below. SAVE's title: "T1 SAVE SOUND" (the
+  selected track, A on A). Let go to take it: an arrow up and a push button (was the button's name).
+
 ## 6 December 2026 — a loop's "1" at the left of the line
 
 - A LOOP REC take or a GRAB started on a bar that isn't a multiple of its length (a 3-bar loop from bar 5, a 2-bar
