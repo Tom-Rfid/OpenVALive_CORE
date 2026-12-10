@@ -82,6 +82,37 @@ static int drive_modes_test(void)
     return bad;
 }
 
+/* The one-shot sounds (no sustain: drums, animals, toys...) last when tapped: a 100 ms press of C4 still sounds 150 ms
+ * after it began (the envelope times run 1 ms .. 8 s, exponentially: a decay of 0.3 is only 15 ms, a click) */
+static int one_shots_test(void)
+{
+    static float l[48], r[48];
+    const float sr = 48000.0f;
+    int bad = 0, n = 0;
+    for (int p = 0; p < VA_PRESET_COUNT; p++) {
+        ols_synth_init(&s, sr, delay_ram, 48000);
+        ols_synth_load_preset(&s, (va_preset_t)p);
+        if (ols_synth_get_param(&s, VA_P_A_SUSTAIN) > 0.01f || ols_synth_get_param(&s, VA_P_A_ATTACK) > 0.3f)
+            continue;
+        n++;
+        ols_synth_note_on(&s, 60, 100);
+        int last = 0;
+        for (int done = 0; done < (int)(sr * 0.5f); done += 48) {
+            if (done == (int)(sr * 0.1f))
+                ols_synth_note_off(&s, 60);
+            ols_synth_render_f32(&s, l, r, 48);
+            for (int i = 0; i < 48; i++)
+                last = fabsf(l[i]) > 0.01f ? done + i : last;
+        }
+        if (last < (int)(sr * 0.15f)) {
+            printf("%s: a one-shot over after %d ms\n", VA_PRESET_NAMES[p], (int)(last * 1000.0f / sr));
+            bad++;
+        }
+    }
+    printf("one-shot sounds: %d, each lasts when tapped\n", n);
+    return bad;
+}
+
 int main(void)
 {
     static float l[256], r[256];
@@ -116,6 +147,7 @@ int main(void)
     }
     bad += drive_modes_test();
     bad += delay_sync_test();
+    bad += one_shots_test();
     printf("sounds: %d synth sounds play and end, DIST TUBE / HARD / FOLD, DELAY SYNC, %d failed\n", VA_PRESET_COUNT, bad);
     return bad != 0;
 }

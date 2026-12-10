@@ -2,6 +2,11 @@
 
 # Next (dev)
 
+- Kids sounds that were a click (TRIBAL, OINK, BUBBLES, BIRD, DUCK, XYLO, HANDCLAP, ZIP, SPLASH) or cut short (TOY PIANO,
+  MEOW, FROG, BOING, SPARKLE, JINGLE): their envelope times were read as if linear; the engine's run 1 ms .. 8 s,
+  exponentially (0.3 = 15 ms). Retimed to their real lengths (0.15 .. 0.9 s), the release as long as the decay (a
+  tap no longer cuts them). A test: every one-shot sound still sounds 150 ms after a 100 ms tap.
+
 - **STEP REC** (`app/src/step_rec.c`): REC at STOP on a track. Synth tracks: a note or a chord a step (a window of a
   1/16 at the tempo with the metronome, else 70 ms; a key held from the step before joins only if held through it;
   brushes under 25 ms dropped), SEL a rest or a tie, EDIT a step back. Drum tracks: the BEAT GRID, 16 steps on the
