@@ -797,8 +797,8 @@ static const va_change_t DROPS[] = {
 /* a hand drum (djembe, tom): the triangle and the sub fall a few semitones in 0.1 s (the filter envelope bends the
  * pitch), a slap of noise on the strike, a short skin; each hit a little apart (random pitch), softer played lighter */
 static const va_change_t TRIBAL[] = {
-    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(1.0f)}, {VA_P_MIX_NOISE, Q(0.2f)},
-    {VA_P_CUTOFF, Q(0.45f)}, {VA_P_RESO, Q(0.15f)}, {VA_P_FENV_AMT, Q(0.72f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.488f)},
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.15f)}, {VA_P_MIX_NOISE, Q(0.35f)},
+    {VA_P_CUTOFF, Q(0.62f)}, {VA_P_RESO, Q(0.25f)},       /* (little sub: a keyboard's speaker gives nothing under 150 Hz) */ {VA_P_FENV_AMT, Q(0.72f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.488f)},
     {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))},
     {VA_P_MOD1_AMT, Q(0.58f)}, {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_RANDOM))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))},
     {VA_P_MOD2_AMT, Q(0.52f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.652f)}, {VA_P_A_SUSTAIN, Q(0.0f)},
