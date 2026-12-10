@@ -9,6 +9,8 @@
  * knows whether chunk B belongs to it.
  */
 
+#include <stddef.h>                             /* (offsetof: a format that grew at its end) */
+
 #define CHUNK_A_DATA (PLAT_STORE_MAX - 2u)
 /* a full live set (every pattern full) must fit the two objects: more engine parameters need a third one */
 typedef char project_fits_two_objects[(OLS_PROJECT_ONE_LANE <= CHUNK_A_DATA + PLAT_STORE_MAX) ? 1 : -1];
@@ -165,6 +167,11 @@ static int settings_valid(int loaded_size)
     }
     if (set.live_sound < OLS_SOUND_TOTAL && !sound_built(set.live_sound)) {
         set.live_sound = LIVE_DEFAULT_SOUND;
+    }
+    for (uint32_t p = 0; p < APP_MIDI_PADS; p++) {
+        if (set.pad_ch[p] > 16u || set.pad_note[p] > 128u) {
+            set.pad_ch[p] = set.pad_note[p] = 0;   /* (one pad off its range: back to its default, the rest kept) */
+        }
     }
     return set.controller <= 1u && set.midi_ch <= MIDI_CH_CLOCK && set.arp_mode < ARP_MODES
            && live_sound_ok(set.live_sound) && set.drum_map <= DRUM_MAP_GM && set.drum_ds < DRUM_PERCS
@@ -699,11 +706,26 @@ static uint32_t bytes_hash(const void *p, uint32_t n)
 }
 
 /* At boot, before audio starts. */
+/* OLSI (0.3.0): the same up to `theme`, then the MIDI pads (their defaults: zeros) */
+static int settings_migrate_vi(void)
+{
+    const uint32_t old = ((uint32_t)offsetof(settings_t, pad_ch) + 3u) & ~3u;   /* (its size: padded to 4) */
+    ols_zero(&set, sizeof set);
+    int size = plat_store_load(OBJ_SETTINGS, &set, old);
+    if (size != (int)old || set.magic != SET_MAGIC_VI) {
+        return 0;
+    }
+    ols_zero(set.pad_ch, sizeof set - offsetof(settings_t, pad_ch));   /* (its padding bytes: not pads) */
+    set.magic = SET_MAGIC;
+    origins_migrated = 1;                       /* (the USER sounds' origins came with it) */
+    return settings_valid((int)sizeof set);
+}
+
 static void settings_load(void)
 {
     int size = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
     int as_stored = settings_valid(size);       /* (migrated or new: the next SAVE writes them) */
-    if (!as_stored && !settings_migrate_vh() && !settings_migrate_vfg() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
+    if (!as_stored && !settings_migrate_vi() && !settings_migrate_vh() && !settings_migrate_vfg() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
         && !settings_migrate_v3() && !settings_migrate_v2() && !settings_migrate_v1()) {
         settings_defaults();
     }

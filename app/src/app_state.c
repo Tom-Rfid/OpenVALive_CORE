@@ -229,7 +229,8 @@ static const uint8_t XFADE_BARS[4] = { 0, 1, 2, 4 };      /* a scene change: a c
 
 /* ------------------------------------------------------------ settings */
 
-#define SET_MAGIC 0x4F4C5349u                   /* "OLSI": settings format; any other value loads defaults */
+#define SET_MAGIC 0x4F4C534Au                   /* "OLSJ": settings format; any other value loads defaults */
+#define SET_MAGIC_VI 0x4F4C5349u                /* "OLSI" (0.3.0): the same without the MIDI pads (pad_ch, pad_note) */
 #define SET_MAGIC_VH 0x4F4C5348u                /* "OLSH" (dev-sons): 74 synth sounds, 7 kits, `hidden` 12 bytes, the
                                                  * sounds numbered in a row (the drum kits from 74, USER from 81) */
 #define SET_MAGIC_VG 0x4F4C5347u                /* "OLSG" (dev-tribal): 61 synth sounds, 5 kits, `hidden` 10 bytes */
@@ -253,6 +254,7 @@ static const uint8_t XFADE_BARS[4] = { 0, 1, 2, 4 };      /* a scene change: a c
 #define PERC_KEYS 6u                            /* D#3 G#3 D#4 G#4 D#5 G#5: the FM-1 has the middle four */
 #define EQ_BANDS 4u
 
+#define APP_MIDI_PADS 14u                       /* (pads a target may send as MIDI, each its channel and note) */
 typedef struct {
     uint32_t magic;
     int8_t octave[TRACKS + 1];                  /* -3 .. +3, per line: tracks 1..4, then A */
@@ -285,6 +287,9 @@ typedef struct {
     uint8_t scale;                              /* SCALE LOCK (OPTION CONTROL): SCALE_*, the keys snapped to it (0 off) */
     uint8_t theme;                              /* the theme that saved them (OLS_PROFILE_ID; 0 electro, as before themes):
                                                  * another theme's settings start with this theme's sounds and limits */
+    uint8_t pad_ch[APP_MIDI_PADS];              /* a target's MIDI pads (the SMK-37's MIDI mode): 0 the pad's default
+                                                 * channel, else 1..16 */
+    uint8_t pad_note[APP_MIDI_PADS];            /* 0 the pad's default note, else the note + 1 */
 } settings_t;
 #define QUANT_SET 0x80u
 #define UNMUTE_LOOP_BIT 0x40u                   /* (in set.quant, with QUANT_SET) UNMUTE ON LOOP: SEL + the 2nd black key */
