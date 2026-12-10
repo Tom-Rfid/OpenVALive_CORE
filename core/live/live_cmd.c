@@ -6,20 +6,6 @@
 #include "live_internal.h"
 
 /* LIVE_NOTE_EDIT: one note of a track's loop changed, taken out or added; the loop kept sorted by start */
-/* the loop sorted again by start (an insertion sort: the notes come in nearly in order) */
-OLS_COLD static void pattern_sort(ols_pattern_t *p)
-{
-    for (uint32_t i = 1; i < p->count; i++) {
-        ols_note_t k = p->n[i];
-        uint32_t j = i;
-        while (j > 0 && p->n[j - 1u].tick > k.tick) {
-            p->n[j] = p->n[j - 1u];
-            j--;
-        }
-        p->n[j] = k;
-    }
-}
-
 /* STEP REC and the beat grid (live.h NOTE_EDIT_SET_LENGTH ..): notes put in and taken out by step */
 OLS_COLD static void live_step_edit(ols_live_t *L, int t, uint8_t op, uint16_t id, float v)
 {
