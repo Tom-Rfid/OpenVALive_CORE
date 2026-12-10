@@ -23,11 +23,17 @@ static void send_note_on(uint8_t track, uint8_t note, uint8_t velocity)
         ledit.key = note;
         ledit.heard = 1;
     }
+    if (srec.open && track == srec.track) {     /* STEP REC: the note is the step's (the grid: its instrument) */
+        srec_heard(note, velocity);
+    }
     push_event(EV_NOTE_ON, track, note, velocity, 0, 0.0f);
 }
 
 static void send_note_off(uint8_t track, uint8_t note)
 {
+    if (srec.open && track == srec.track) {
+        srec_lifted(note);
+    }
     push_event(EV_NOTE_OFF, track, note, 0, 0, 0.0f);
 }
 

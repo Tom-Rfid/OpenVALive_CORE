@@ -43,6 +43,7 @@
 #include "src/control_map.c"
 #include "src/sound_edit.c"
 #include "src/loop_edit.c"
+#include "src/step_rec.c"
 #include "src/sound_fav.c"
 #include "src/ui_draw.c"
 #include "src/splash.c"
@@ -229,6 +230,10 @@ void app_frame(void)
     }
     if (ledit_is_open()) {                        /* and LOOP EDIT */
         ledit_draw();
+        return;
+    }
+    if (srec_is_open()) {                         /* and STEP REC */
+        srec_draw();
         return;
     }
     if (fav_is_open()) {                          /* and SOUNDS */

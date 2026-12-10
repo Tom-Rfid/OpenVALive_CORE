@@ -1792,7 +1792,7 @@ static void rec_released(void)
         return;
     }
     if (!live.clock.running && !live.recording) {
-        say_not_now("REC");
+        srec_open();                            /* at STOP: STEP REC (a note a step; a drum track: the beat grid) */
         return;
     }
     send_live(LIVE_RECORD_TOGGLE, 0, 0, 0.0f, 0);
@@ -2769,6 +2769,10 @@ static void input(void)
     }
     if (ledit_is_open()) {                  /* and LOOP EDIT */
         ledit_input();
+        return;
+    }
+    if (srec_is_open()) {                   /* and STEP REC */
+        srec_input();
         return;
     }
     if (fav_is_open()) {                    /* and SOUNDS */

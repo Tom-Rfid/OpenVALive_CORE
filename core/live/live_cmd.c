@@ -6,6 +6,80 @@
 #include "live_internal.h"
 
 /* LIVE_NOTE_EDIT: one note of a track's loop changed, taken out or added; the loop kept sorted by start */
+/* the loop sorted again by start (an insertion sort: the notes come in nearly in order) */
+OLS_COLD static void pattern_sort(ols_pattern_t *p)
+{
+    for (uint32_t i = 1; i < p->count; i++) {
+        ols_note_t k = p->n[i];
+        uint32_t j = i;
+        while (j > 0 && p->n[j - 1u].tick > k.tick) {
+            p->n[j] = p->n[j - 1u];
+            j--;
+        }
+        p->n[j] = k;
+    }
+}
+
+/* STEP REC and the beat grid (live.h NOTE_EDIT_SET_LENGTH ..): notes put in and taken out by step */
+OLS_COLD static void live_step_edit(ols_live_t *L, int t, uint8_t op, uint16_t id, float v)
+{
+    ols_pattern_t *p = &L->track[t].pat;
+    uint32_t u = v < 0.0f ? 0u : (uint32_t)v;           /* (exact: no rounding up, it may stand for two numbers) */
+    if (op == NOTE_EDIT_SET_LENGTH) {
+        live_sequencer_notes_off(L, &L->track[t]);
+        if (!p->count) {
+            p->phase = 0;                                /* a new loop (an empty track): its "1" on the bar's */
+        }
+        pattern_set_length(p, u);
+        L->changes++;
+        return;
+    }
+    if (!p->length) {
+        return;
+    }
+    if (op == NOTE_EDIT_STEP_CLEAR) {
+        uint32_t kept = 0;
+        for (uint32_t i = 0; i < p->count; i++) {
+            if (p->n[i].tick < u || p->n[i].tick >= u + id) {
+                p->n[kept++] = p->n[i];
+            }
+        }
+        p->count = (uint16_t)kept;
+        L->changes++;
+        return;
+    }
+    uint32_t tick = u % (uint32_t)NOTE_EDIT_LEN_UNIT, len = u / (uint32_t)NOTE_EDIT_LEN_UNIT;
+    uint8_t pitch = (uint8_t)(id & 127u), vel = (uint8_t)((id >> 7) & 127u);
+    if (tick >= p->length) {
+        return;
+    }
+    len = len < 1u ? 1u : (len > p->length ? p->length : len);
+    if (op == NOTE_EDIT_STEP_TOGGLE) {
+        for (uint32_t i = 0; i < p->count; i++) {
+            if (p->n[i].note == pitch && p->n[i].tick >= tick && p->n[i].tick < tick + OLS_TICKS_PER_STEP) {
+                for (uint32_t j = i; j + 1u < p->count; j++) {
+                    p->n[j] = p->n[j + 1u];
+                }
+                p->count--;
+                L->changes++;
+                return;
+            }
+        }
+    }
+    if (p->count >= OLS_PATTERN_NOTES) {
+        return;
+    }
+    ols_note_t *n = &p->n[p->count++];
+    n->tick = (uint16_t)tick;
+    n->len = (uint16_t)len;
+    n->note = pitch;
+    n->vel = vel ? vel : 100u;
+    n->chance = 100;
+    n->ratchet = 1;
+    pattern_sort(p);
+    L->changes++;
+}
+
 OLS_COLD static void live_note_edit(ols_live_t *L, uint8_t target, uint8_t op, uint16_t id, float v)
 {
     int t = live_track_index(L, target);
@@ -16,6 +90,10 @@ OLS_COLD static void live_note_edit(ols_live_t *L, uint8_t target, uint8_t op, u
     int32_t x = (int32_t)(v + 0.5f);
     if (op == NOTE_EDIT_BEGIN) {
         ols_live_undo_push(L, t);
+        return;
+    }
+    if (op >= NOTE_EDIT_SET_LENGTH) {
+        live_step_edit(L, t, op, id, v);
         return;
     }
     if (!p->length) {
@@ -59,15 +137,7 @@ OLS_COLD static void live_note_edit(ols_live_t *L, uint8_t target, uint8_t op, u
     default:
         break;
     }
-    for (uint32_t i = 1; i < p->count; i++) {    /* sorted again (one note moved) */
-        ols_note_t k = p->n[i];
-        uint32_t j = i;
-        while (j > 0 && p->n[j - 1u].tick > k.tick) {
-            p->n[j] = p->n[j - 1u];
-            j--;
-        }
-        p->n[j] = k;
-    }
+    pattern_sort(p);                             /* sorted again (one note moved) */
 }
 
 /* recording into a muted track: its old loop goes (undoable) and it plays again, so the new take is heard */

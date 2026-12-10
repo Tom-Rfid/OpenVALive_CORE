@@ -115,9 +115,17 @@ typedef enum {
 } ols_live_cmd_t;
 
 /* LIVE_NOTE_EDIT: BEGIN (one undo step for the edits that follow), the note's start (v = tick), length (ticks),
- * velocity, pitch; DELETE it; ADD one (id = pitch, v = tick; a 1/16, velocity 100). The loop stays sorted. */
+ * velocity, pitch; DELETE it; ADD one (id = pitch, v = tick; a 1/16, velocity 100). The loop stays sorted.
+ * STEP REC and the beat grid (no undo step of their own: BEGIN first):
+ *   SET_LENGTH   v = the loop's length in ticks (an empty track gets one), nothing repeated into new bars
+ *   STEP_CLEAR   the notes starting in [v, v + id ticks) out
+ *   STEP_ADD     a note: id = pitch | velocity << 7, v = tick + length * NOTE_EDIT_LEN_UNIT (length 1..2047 ticks)
+ *   STEP_TOGGLE  as STEP_ADD, but a note of that pitch starting within that step (a 1/16) already there: taken out
+ *                instead */
 typedef enum { NOTE_EDIT_BEGIN, NOTE_EDIT_TICK, NOTE_EDIT_LEN, NOTE_EDIT_VEL, NOTE_EDIT_PITCH, NOTE_EDIT_DELETE,
-               NOTE_EDIT_ADD } ols_note_edit_t;
+               NOTE_EDIT_ADD, NOTE_EDIT_SET_LENGTH, NOTE_EDIT_STEP_CLEAR, NOTE_EDIT_STEP_ADD,
+               NOTE_EDIT_STEP_TOGGLE } ols_note_edit_t;
+#define NOTE_EDIT_LEN_UNIT 8192.0f             /* (tick + length x 8192 stays an exact float: under 2^24) */
 
 typedef struct {
     uint8_t note;

@@ -187,6 +187,28 @@ static void ledit_open(void);
 static void ledit_input(void);
 static void ledit_draw(void);
 
+/* STEP REC (src/step_rec.c): REC at STOP on a track. A synth track: a note (or a chord) a step; a drum track: the
+ * beat grid, 16 steps on the white keys */
+#define SREC_NOTES 8u
+static struct {
+    uint8_t open, drawn, grid, track, grow;
+    uint8_t win, n;                             /* a step being played: the notes its window took */
+    uint8_t note[SREC_NOTES], vel[SREC_NOTES], flag[SREC_NOTES];
+    uint16_t down[SREC_NOTES];                  /* (each one's press, ms) */
+    uint8_t pn, pnote[SREC_NOTES], pvel[SREC_NOTES], plen;   /* the step before (a tie lengthens it) */
+    uint8_t held_n, held[SREC_NOTES];           /* the notes held on the track now */
+    uint8_t inst, page;                         /* the grid: its instrument, the bar shown */
+    uint16_t cursor, pstep, length;             /* steps (1/16); the loop's length in ticks as we made it */
+    uint32_t win_end, buttons, keys;
+} srec;
+static int srec_is_open(void);
+static void srec_open(void);
+static void srec_input(void);
+static void srec_draw(void);
+static void srec_heard(uint8_t note, uint8_t vel);
+static void srec_lifted(uint8_t note);
+static int srec_grid_key(uint32_t k, uint32_t vel);
+
 /* MACRO: one knob, many parameters on every track (50 = the sound as it is) */
 static const char *const MACRO_NAME[OLS_MACROS] = { "ENERGY", "SPACE", "TENSION", "DENSITY" };
 
