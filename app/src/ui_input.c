@@ -1460,18 +1460,21 @@ static void change_octave(int32_t delta)
 static void take_end(void);
 static void hover_cancel(void);                     /* (below) */
 
-/* a sound taken: the title as it was while it waited ("T1 BLEEP"), green and still, a check mark for +SEL */
+/* a sound taken: the title as it was while it waited ("T1 BLEEP"); taken = SEL took a waiting sound: green and still,
+ * a check mark. A sound changed at once (an empty or muted track) shows plainly: nothing was protected */
 static int map_align(uint32_t slot, int32_t turn);      /* control_map.c */
 static void map_align_reset(void);
 static void sound_align(uint32_t k);
 
-static void say_sound_taken(uint32_t t)
+static void say_sound_taken(uint32_t t, int taken)
 {
     char line[28] = "T1  ";                     /* two spaces: the track apart from the family, as in the title */
     line[1] = (char)('1' + t);
     text_cat(line, sound_label(set.preset[t]));
     app_say(line, "");
-    ui.msg_style = MSG_TAKEN;
+    if (taken) {
+        ui.msg_style = MSG_TAKEN;
+    }
 }
 
 static void button_pressed(uint32_t b, uint32_t buttons)
@@ -1503,7 +1506,7 @@ static void button_pressed(uint32_t b, uint32_t buttons)
             send_preset(mirror.track, set.preset[mirror.track]);
             ui.turned_at = 0;
             new_sound_page(mirror.track, set.preset[mirror.track]);
-            say_sound_taken(mirror.track);
+            say_sound_taken(mirror.track, 1);
             return;
         }
     }
@@ -2252,19 +2255,21 @@ static void preset_turn(int32_t step, int family)
     /* factory sounds, then the user sounds that hold something */
     int32_t sound = ui.pend_sound >= 0 ? ui.pend_sound : set.preset[t];
     sound = family ? family_step(sound, step, 0) : offered_step(sound, step, 0);
-    if (live.track[t].pat.count > 0u) {
-        /* the loop plays: the sound waits, red in the header, until SEL (another track gives it up) */
+    if (live.track[t].pat.count > 0u && !(live.track[t].mute && !live.track[t].unmute_bar)) {
+        /* the loop plays: the sound waits, red in the header, until SEL (another track gives it up). An empty track
+         * or a muted one (not one coming back on the next bar): the sound changes at once, no check mark */
         ui.pend_sound = (int16_t)(sound == set.preset[t] ? -1 : sound);
         ui.redraw = 1;
         return;
     }
+    ui.pend_sound = -1;                         /* (one waiting from before the mute: no longer) */
     set.preset[t] = (uint8_t)sound;
     sound_octave(t, (uint32_t)sound);
     mark_dirty();
     send_preset(t, set.preset[t]);
     ui.turned_at = 0;                           /* next knob turn re-reads the new sound */
     new_sound_page(t, sound);
-    say_sound_taken(t);
+    say_sound_taken(t, 0);
 }
 
 static void live_sound_knob(uint32_t k, int32_t turn)
