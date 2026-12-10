@@ -11,12 +11,12 @@
  *   GLO + SEL        MAP CONTROL: the pages, what the knobs of MACRO LIVE EQ USER control
  *   ARP + SEL        SOUND EDIT: every parameter of the track's sound, the modulation matrix (src/sound_edit.c)
  *   ARP tapped (A)   A's arpeggio: OFF, UP, DOWN, UP/DOWN, RANDOM
- *   PLAY             play / stop               REC            record into the track (starts playing)
+ *   PLAY             play / stop               REC            record into the track; at STOP: STEP REC (step_rec.c)
  *   EDIT tapped      CAPTURE: what you just played becomes the loop (on release)
  *   REC held + keys PUNCH (playing): records over the track, replacing what the playhead passes; REC let go stops
  *   ENV / LFO        UNDO / REDO of the selected track (lit when there is one; none on A)   SAVE   save (on release)
  *   SAVE + white key 1..8   keep the track's sound as USER 1..8 (then on PRESET, after the factory sounds)
- *   SEL + PLAY       tap tempo                 SEL + REC      metronome on / off (REC from stop then counts in)
+ *   SEL + PLAY       tap tempo                 SEL + REC      metronome on / off (also HOME + white key 4)
  *   SEL pressed      takes a sound waiting (PRESET on a track whose loop plays: red in the header, +SEL)
  *   SEL + SELECT     points at a line (violet); SEL let go selects it (from A, SEL lit: A swaps with that track)
  *   HOME held while switching on: safe start (the saved set is not loaded); HOME + white key 1 / 2 / 3: PANIC /

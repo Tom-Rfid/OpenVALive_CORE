@@ -2,6 +2,15 @@
 
 # Next (dev)
 
+- **STEP REC** (`app/src/step_rec.c`): REC at STOP on a track. Synth tracks: a note or a chord a step (a window of a
+  1/16 at the tempo with the metronome, else 70 ms; a key held from the step before joins only if held through it;
+  brushes under 25 ms dropped), SEL a rest or a tie, EDIT a step back. Drum tracks: the BEAT GRID, 16 steps on the
+  white keys. Live Core: `LIVE_NOTE_EDIT` gains `SET_LENGTH`, `STEP_CLEAR`, `STEP_ADD`, `STEP_TOGGLE`.
+- HOME + white key 4: the metronome (the Live Core's, as SEL + REC).
+- LOOP EDIT: PLAY from STOP plays the loop alone (the others held quiet); a red playhead.
+- The header's battery, for a target that defines `APP_BATTERY()` (and `APP_BATTERY_READING()` for OPTION CONTROL).
+- A theme may set `OLS_PROFILE_WAVE`, the boot light's colours (kids: the KIDS letters').
+
 # v0.4.0 — 7 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.0)
 
 In short: motion lanes (four a track), LOOP REC bar line to bar line, GRAB, PUNCH, a loop's "1" at the left of the
