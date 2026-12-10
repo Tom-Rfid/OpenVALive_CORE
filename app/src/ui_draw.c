@@ -110,17 +110,17 @@ static void draw_battery(void)
     if (fill > 0) {
         cv_rect(x + 2, y + 2 + in - fill, w - 4, fill, fc);
     }
-    if (charging) {                                      /* a bolt: a zigzag down the middle */
-        for (int32_t i = 0; i < 6; i++) {
-            cv_rect(x + 9 - i, y + 4 + i, 2, 1, C_YELLOW);
-            cv_rect(x + 4 + 6 - i, y + 13 + i, 2, 1, C_YELLOW);
+    if (charging) {                                      /* a bolt: down to the left, across, down to the left again */
+        for (int32_t i = 0; i < 9; i++) {
+            cv_rect(x + 9 - i * 5 / 8, y + 3 + i, 3, 1, C_YELLOW);
+            cv_rect(x + 9 - i * 5 / 8, y + 12 + i, 3, 1, C_YELLOW);
         }
-        cv_rect(x + 4, y + 10, 7, 2, C_YELLOW);
+        cv_rect(x + 4, y + 11, 8, 2, C_YELLOW);
         return;
     }
     char t[4];
     int_text(pct > 99 ? 99 : pct, t);                   /* (two figures fit: full reads 99, the battery full) */
-    cv_text(x + (w - text_w(&FONT_XS, t) + 1) / 2, y + 6, &FONT_XS, t, pct < 15 ? C_RED : C_WHITE);
+    cv_text(x + (w - text_w(&FONT_XS, t) + 1) / 2, y + 7, &FONT_XS, t, pct < 15 ? C_RED : C_WHITE);
 }
 #else
 static int32_t status_right(void) { return 232; }
