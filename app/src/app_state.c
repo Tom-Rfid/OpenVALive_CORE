@@ -167,6 +167,8 @@ static void sedit_draw(void);
 static struct {
     uint8_t open, drawn, cursor, want, heard, quiet, key, sounding, sound_note, add_note, want_note;
     uint8_t chord;                              /* EDIT held made a chord: its release adds nothing more */
+    uint8_t solo;                               /* PLAY from stop in LOOP EDIT: this loop alone (the others held quiet
+                                                 * until STOP or leaving) */
     uint16_t want_tick;
     uint32_t buttons, sound_off;
 } ledit;

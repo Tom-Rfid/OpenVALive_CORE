@@ -1174,6 +1174,14 @@ static void conf_draw_row(uint32_t c, int32_t y, int sel)
 
 static void map_draw(void)
 {
+#ifdef APP_BATTERY_READING
+    static int32_t bat_seen = -1;                        /* (OPTION CONTROL shows the battery's reading: drawn again
+                                                          * once it moves) */
+    if (mapui.screen != SCREEN_MAP && (int32_t)APP_BATTERY_READING() != bat_seen) {
+        bat_seen = (int32_t)APP_BATTERY_READING();
+        mapui.drawn = 0;
+    }
+#endif
     if (mapui.drawn) {
         return;
     }
@@ -1186,6 +1194,14 @@ static void map_draw(void)
         app_version_text(v + 11, sizeof v - 11u);
         cv_text(234 - text_w(&FONT_XS, v), 9, &FONT_XS, v, RGB(238, 90, 36));
     }
+#ifdef APP_BATTERY_READING
+    else {                                               /* OPTION CONTROL: the battery's own reading (to set its %
+                                                          * right: APP_BATTERY_READING(), the target's raw value) */
+        char v[16] = "BAT ";
+        int_text((int32_t)APP_BATTERY_READING(), v + 4);
+        cv_text(234 - text_w(&FONT_XS, v), 9, &FONT_XS, v, C_GRAY);
+    }
+#endif
     cv_rect(0, MAP_TOP - 2, 240, 1, C_LINE);
     cv_blit(0, 0);
     /* the rows in view (scrolled with the row), three at a time (the canvas is 240 x 80) */

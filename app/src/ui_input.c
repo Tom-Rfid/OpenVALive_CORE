@@ -77,6 +77,7 @@ static const uint8_t BLACK_KEY[BLACK_KEYS] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 2
 #define FX_RESET 0                              /* FX + the 3rd black key: FX RESET (its role's w), the 1st: the wheel */
 #define FX_WHEEL 13
 /* HOME + the five white keys on the right: the quick settings (valid on release) */
+#define HOME_METRO 3                            /* HOME + white key 4: the metronome on / off (valid on release) */
 #define HOME_CLOCK_IN 11
 #define HOME_CLOCK_OUT 12
 #define HOME_FULL_MIDI 13
@@ -261,6 +262,9 @@ static const char *armed_name(uint8_t role, int w)
         static const char *const QUICK[5] = { "CLOCK IN", "CLOCK OUT", "FULL MIDI", "DRUMS ORIGINAL", "DRUMS GM" };
         if (w >= HOME_CLOCK_IN && w <= HOME_DRUMS_GM) {
             return QUICK[w - HOME_CLOCK_IN];
+        }
+        if (w == HOME_METRO) {
+            return "METRONOME";
         }
         return w == 0 ? "PANIC" : (w == 1 ? "RESTART" : (w == 2 ? "STOP ALL" : (w == HOME_SOUNDS ? "SOUNDS"
                : (w == HOME_LOOP_EDIT ? "LOOP EDIT" : "OPTIONS"))));
@@ -716,6 +720,12 @@ static int8_t *line_octave(void);
  * from its start, now; with a MIDI clock in, the clock keeps them), STOP ALL */
 static void home_key(int w)
 {
+    if (w == HOME_METRO) {
+        ui.metronome = (uint8_t)!live.metronome;   /* (from the set: a loaded one may have it on) */  /* the same as SEL + REC (kept with the set; REC from stop counts in) */
+        send_live(LIVE_METRONOME, ui.metronome, 0, 0.0f, 0);
+        app_say("METRONOME", ui.metronome ? "ON" : "OFF");
+        return;
+    }
     if (w == HOME_CLOCK_IN) {
         mirror.clock_in = (uint8_t)!mirror.clock_in;
         send_live(LIVE_EXTERNAL_CLOCK, mirror.clock_in, 0, 0.0f, 0);
@@ -1345,7 +1355,7 @@ static void key_pressed(uint32_t k, uint32_t buttons)
     }
     if (button_held(held, B_HOME)) {            /* HOME + white key 1 / 2 / 3 / 16, HOME let go first: PANIC / RESTART /
                                                  * STOP / the settings */
-        if ((w >= 0 && w < 3) || w == HOME_SOUNDS || w == HOME_OPTIONS || w >= HOME_CLOCK_IN) {
+        if ((w >= 0 && w <= HOME_METRO) || w == HOME_SOUNDS || w == HOME_OPTIONS || w >= HOME_CLOCK_IN) {
             arm_key(k, w, KEY_ARMED_HOME);
         } else if (k == BLACK_KEY[3]) {
             arm_key(k, HOME_LOOP_EDIT, KEY_ARMED_HOME);
@@ -1514,7 +1524,7 @@ static void button_pressed(uint32_t b, uint32_t buttons)
         return;
     }
     if (button_held(buttons, BTN_TRACKS) && b == B_REC) {
-        ui.metronome = (uint8_t)!ui.metronome;
+        ui.metronome = (uint8_t)!live.metronome;   /* (from the set: a loaded one may have it on) */
         send_live(LIVE_METRONOME, ui.metronome, 0, 0.0f, 0);
         app_say("METRONOME", ui.metronome ? "ON" : "OFF");
         return;
@@ -2531,7 +2541,7 @@ static uint32_t keys_armable(uint32_t buttons)
                | 1u << KEY_SEL_CLEAR;
     }
     if (button_held(buttons, B_HOME)) {
-        return white_mask(0, 3) | HOME_SETUP_KEYS | white_mask(HOME_CLOCK_IN, 16);
+        return white_mask(0, HOME_METRO + 1) | HOME_SETUP_KEYS | white_mask(HOME_CLOCK_IN, 16);
     }
     if (button_held(buttons, BTN_PAGES)) {
         return 1u << BLACK_KEY[2] | (APP_WHEEL ? 1u << BLACK_KEY[0] : 0u);   /* (the pages: at once) */
@@ -2607,7 +2617,9 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         /* PANIC, RESTART, STOP and the three set-up screens (SOUNDS, LOOP EDIT, OPTIONS: blue on a screen keyboard)
          * offered (dim) */
         ui.keys_conf = HOME_SETUP_KEYS;
-        *dim = white_mask(0, 3) | ui.keys_conf | white_mask(HOME_CLOCK_IN, 16);   /* (the quick settings: lit on) */
+        *dim = white_mask(0, HOME_METRO + 1) | ui.keys_conf | white_mask(HOME_CLOCK_IN, 16);   /* (the quick settings and
+                                                 * the metronome: lit on) */
+        *lit |= live.metronome ? 1u << WHITE_KEY[HOME_METRO] : 0u;
         *lit |= (live.clock.external ? 1u << WHITE_KEY[HOME_CLOCK_IN] : 0u)
                 | (live.send_clock ? 1u << WHITE_KEY[HOME_CLOCK_OUT] : 0u)
                 | (set.controller ? 1u << WHITE_KEY[HOME_FULL_MIDI] : 0u)

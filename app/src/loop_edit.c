@@ -4,7 +4,7 @@
  *   K1 position (1/16)   K2 length   K3 velocity   K4 pitch (a semitone)
  *   REC          take the note out                          EDIT    a note one 1/16 after it
  *   EDIT held + a key: a note of that pitch at the same place (a chord), as many as wanted
- *   a menu button or SEL: back (one UNDO step)   PLAY    play / stop, still editing
+ *   a menu button or SEL: back (one UNDO step)   PLAY    play / stop, still editing (from stop: this loop alone)
  * The Live Core does the change (LIVE_NOTE_EDIT): it may be playing. */
 
 static int ledit_is_open(void) { return ledit.open; }
@@ -31,13 +31,37 @@ static void ledit_open(void)
     ledit.cursor = 0;
     ledit.want = 0;
     ledit.heard = 0;
+    ledit.solo = 0;
     ledit.buttons = plat_buttons();
     send_live(LIVE_NOTE_EDIT, NOTE_EDIT_BEGIN, 0, 0.0f, mirror.track);   /* one undo step for it all */
     lcd_fill(0, 0, 240, 240, C_BLACK);
 }
 
+/* PLAY from stop: this loop alone, the other tracks held quiet (not muted: their mutes stay as they were); STOP or
+ * leaving LOOP EDIT stops and gives them back. Playing already: PLAY stops, as anywhere. */
+static void ledit_play(void)
+{
+    if (!live.clock.running && !ledit.solo) {          /* (solo 1: asked, 2: playing) */
+        ledit.solo = 1;
+        send_live(LIVE_HOLD_MUTE, 1, (uint16_t)(0xFFu & ~(1u << mirror.track)), 0.0f, 0);
+        send_live(LIVE_PLAY, 0, 0, 0.0f, 0);
+        app_say("LOOP EDIT", "SOLO PLAY");
+        return;
+    }
+    send_live(LIVE_PLAY_TOGGLE, 0, 0, 0.0f, 0);
+    if (ledit.solo) {
+        ledit.solo = 0;
+        send_live(LIVE_HOLD_MUTE, 0, 0, 0.0f, 0);   /* (after the stop: they are back at once) */
+    }
+}
+
 static void ledit_close(void)
 {
+    if (ledit.solo) {
+        ledit.solo = 0;
+        send_live(LIVE_STOP, 0, 0, 0.0f, 0);
+        send_live(LIVE_HOLD_MUTE, 0, 0, 0.0f, 0);
+    }
     ledit.open = 0;
     ui.buttons = plat_buttons();
     lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -94,7 +118,13 @@ static void ledit_input(void)
     }
     menu_lights((1u << B_REC) | (1u << B_EDIT));         /* REC takes the note out, EDIT adds one */
     if (pressed & (1u << B_PLAY)) {
-        send_live(LIVE_PLAY_TOGGLE, 0, 0, 0.0f, 0);
+        ledit_play();
+    }
+    if (ledit.solo == 1u && live.clock.running) {
+        ledit.solo = 2;                                  /* (it plays now) */
+    } else if (ledit.solo == 2u && !live.clock.running) {
+        ledit.solo = 0;                                  /* stopped elsewhere (a MIDI stop): the others back */
+        send_live(LIVE_HOLD_MUTE, 0, 0, 0.0f, 0);
     }
     if (ledit.want) {                                    /* the note moved: where it is now */
         for (uint32_t i = 0; i < p->count; i++) {
@@ -201,9 +231,9 @@ static void ledit_draw(void)
         for (uint32_t b = 0; b * 384u < len; b++) {      /* the bars */
             cv_rect(4 + (int32_t)(b * 384u * 232u / len), 0, 1, LEDIT_ROLL, C_LINE);
         }
-        if (live.clock.running) {
-            cv_rect(4 + (int32_t)(((live.clock.tick % len + len - p->phase % len) % len) * 232u / len), 0, 1, LEDIT_ROLL,
-                    C_GRAY);                    /* (from the loop's "1") */
+        if (live.clock.running) {                        /* the playhead (from the loop's "1"): red, 2 px */
+            cv_rect(3 + (int32_t)(((live.clock.tick % len + len - p->phase % len) % len) * 232u / len), 0, 2, LEDIT_ROLL,
+                    C_RED);
         }
         for (uint32_t i = 0; i < p->count; i++) {
             const ols_note_t *n = &p->n[i];

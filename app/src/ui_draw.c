@@ -81,22 +81,70 @@ static void draw_inf(int32_t cx, int32_t cy, uint16_t c)
 
 /* the header's right: the BPM over the transport (PLAY, REC...), MASTER (dark orange) over the CPU load (dark blue, red
  * past 80 %); `bright`: the BPM in white, bold (the tempo turned) */
+/* The battery, top right, standing up: its level filled from the bottom (green, yellow under 40 %, red under 15 %), the
+ * % in it, a lightning bolt in place of the number on USB / charging. A target with a battery defines APP_BATTERY():
+ * 0..100 %, -1 not read (nothing drawn), | APP_BATTERY_CHARGING on USB or charging. Without it nothing, and the
+ * header's right column keeps its place (STATUS_R). */
+#define APP_BATTERY_CHARGING 0x100
+#ifdef APP_BATTERY
+static int32_t status_right(void) { return APP_BATTERY() < 0 ? 232 : 219; }
+
+static void draw_battery(void)
+{
+    int b = APP_BATTERY();
+    if (b < 0) {
+        return;
+    }
+    int charging = (b & APP_BATTERY_CHARGING) != 0;
+    int32_t pct = b & 0xFF;
+    pct = pct > 100 ? 100 : pct;
+    const int32_t x = 224, y = 4, w = 15, h = 25;        /* the body; its cap above, 6 wide */
+    uint16_t edge = charging ? C_GREEN : C_GRAY;
+    cv_rect(x + 4, y - 3, w - 8, 3, edge);
+    cv_rect(x, y, w, 1, edge);
+    cv_rect(x, y + h - 1, w, 1, edge);
+    cv_rect(x, y, 1, h, edge);
+    cv_rect(x + w - 1, y, 1, h, edge);
+    int32_t in = h - 4, fill = (pct * in + 50) / 100;
+    uint16_t fc = pct < 15 ? RGB(150, 24, 24) : (pct < 40 ? RGB(150, 120, 10) : RGB(26, 110, 50));
+    if (fill > 0) {
+        cv_rect(x + 2, y + 2 + in - fill, w - 4, fill, fc);
+    }
+    if (charging) {                                      /* a bolt: a zigzag down the middle */
+        for (int32_t i = 0; i < 6; i++) {
+            cv_rect(x + 9 - i, y + 4 + i, 2, 1, C_YELLOW);
+            cv_rect(x + 4 + 6 - i, y + 13 + i, 2, 1, C_YELLOW);
+        }
+        cv_rect(x + 4, y + 10, 7, 2, C_YELLOW);
+        return;
+    }
+    char t[4];
+    int_text(pct > 99 ? 99 : pct, t);                   /* (two figures fit: full reads 99, the battery full) */
+    cv_text(x + (w - text_w(&FONT_XS, t) + 1) / 2, y + 6, &FONT_XS, t, pct < 15 ? C_RED : C_WHITE);
+}
+#else
+static int32_t status_right(void) { return 232; }
+static void draw_battery(void) {}
+#endif
+
 static void draw_status(int bright)
 {
+    const int32_t r = status_right();                    /* (left of the battery) */
+    draw_battery();
     char bpm[16];
     int_text((int32_t)(clock_bpm(&live.clock) + 0.5f), bpm);
     text_cat(bpm, " BPM");
     if (bright) {
-        cv_text(233 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, C_WHITE);   /* (bold: twice, a pixel apart) */
+        cv_text(r + 1 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, C_WHITE);   /* (bold: twice, a pixel apart) */
         ui.redraw = 1;                          /* (the audio takes the tempo a block later: drawn again) */
     }
-    cv_text(232 - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, bright ? C_WHITE : C_GRAY);
+    cv_text(r - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, bright ? C_WHITE : C_GRAY);
     const char *word = transport_word();
     if (edit_loop_on()) {                   /* EDIT making a loop: a red infinity sign in place of PLAY */
-        draw_inf(224, 21, C_RED);
+        draw_inf(r - 8, 21, C_RED);
         ui.redraw = 1;
     } else {
-        cv_text(232 - text_w(&FONT_XS, word), 14, &FONT_XS, word, transport_colour());
+        cv_text(r - text_w(&FONT_XS, word), 14, &FONT_XS, word, transport_colour());
     }
 
     /* MASTER (dark orange) over the CPU load (dark blue, red past 80 %) */
@@ -108,11 +156,11 @@ static void draw_status(int bright)
     }
     int_text((int32_t)pct, vol);
     text_cat(vol, "%");
-    cv_text(184 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
+    cv_text(r - 48 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
     char cpu[12];
     int_text((int32_t)plat_cpu_pct(), cpu);
     text_cat(cpu, "%");
-    cv_text(184 - text_w(&FONT_XS, cpu), 14, &FONT_XS, cpu, plat_cpu_pct() > 80u ? RGB(235, 40, 40) : RGB(70, 100, 210));
+    cv_text(r - 48 - text_w(&FONT_XS, cpu), 14, &FONT_XS, cpu, plat_cpu_pct() > 80u ? RGB(235, 40, 40) : RGB(70, 100, 210));
 }
 
 static void draw_header(void)
@@ -174,7 +222,7 @@ static void draw_header(void)
             cv_text(x + 8, 6, &FONT_B, ui.msg[1], c1);
         }
         if (ui.msg_right) {                     /* the layer's black-key gesture, far right */
-            cv_text(232 - text_w(&FONT_B, ui.msg_right), 6, &FONT_B, ui.msg_right, avol.on ? C_GREEN : C_MINT);
+            cv_text(status_right() - text_w(&FONT_B, ui.msg_right), 6, &FONT_B, ui.msg_right, avol.on ? C_GREEN : C_MINT);
         } else if (ui.msg_status) {             /* TEMPO: MASTER, CPU and the BPM (bright, as it changes) stay */
             draw_status(1);
         }
@@ -431,6 +479,7 @@ static const struct {
     { NAMES_ARP, 10, NAME_RED, "O-" }, { NAMES_ARP, 11, NAME_GREEN, "O+" }, { NAMES_ARP, NB(0), NAME_RED, "MCL" },
     { NAMES_HOME, 0, 0, "PNC" }, { NAMES_HOME, 1, NAME_GREEN, "RST" }, { NAMES_HOME, 2, NAME_RED, "STP" },
     { NAMES_HOME, 6, 0, "OPT" }, { NAMES_HOME, 7, 0, "SND" }, { NAMES_HOME, NB(3), 0, "LE" },
+    { NAMES_HOME, 3, 0, "MET" },                 /* the metronome */
     { NAMES_HOME, 11, 0, "CKI" }, { NAMES_HOME, 12, 0, "CKO" }, { NAMES_HOME, 13, 0, "MID" },   /* the quick settings */
     { NAMES_HOME, 14, 0, "ORG" }, { NAMES_HOME, 15, 0, "GM" },
     { NAMES_FX, NB(2), NAME_RED, "RST" },       /* FX RESET (keys 1-7: the pages, named in key_name) */

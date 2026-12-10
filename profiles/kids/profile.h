@@ -10,3 +10,5 @@
 #define OLS_PROFILE_SPLASH "../../profiles/kids/splash_data.h"    /* from app/src/ */
 #define OLS_PROFILE_MAX_VOL 70u
 #define OLS_PROFILE_SCALE 3u                    /* SCALE_PENTA: C D E G A, every key sounds right */
+#define OLS_PROFILE_WAVE { 0xE63946, 0xFFBE0B, 0x3A86FF, 0x2BB24C }   /* the boot light round the pads (SMK-37): the
+                                                 * KIDS letters' colours, K red, I yellow, D blue, S green */
