@@ -305,7 +305,7 @@ enum { SCALE_OFF, SCALE_MAJOR, SCALE_MINOR, SCALE_PENTA, SCALE_PENTA_MIN, SCALE_
 #define REVERB_HALL_BIT 8u                      /* (in set.clock) REVERB SIZE: HALL; clear: ROOM */
 #define REVERB_SHIFT 5u                         /* (in set.clock, bits 5..7) REVERB: 0 off .. 7 (100 %) */
 #define REVERB_LEVELS 7u
-typedef char settings_size_kept[(sizeof(settings_t) == 80u) ? 1 : -1];   /* (a field more: a new format) */
+typedef char settings_size_kept[(sizeof(settings_t) == 108u) ? 1 : -1];   /* (a field more: a new format; OLSI was 80) */
 #define USER_FROM_NONE 0xFFu
 
 /* OLSH's settings (dev-sons): as now with `hidden` for 96 sounds (12 bytes: 81 factory sounds + USER), no spare */
