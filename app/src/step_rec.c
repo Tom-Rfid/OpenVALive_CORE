@@ -297,7 +297,9 @@ static void srec_open(void)
     srec.track = (uint8_t)t;
     srec.grid = live.track[t].kind == OLS_KIND_DRUM;
     srec.length = live.track[t].pat.length;
-    srec.grow = srec.length == 0u;
+    srec.grow = srec.length == 0u || live.track[t].pat.count == 0u;   /* an empty track: its loop grows from one
+                                                 * bar, as the steps go on */
+    srec.length = srec.grow ? 0u : srec.length;
     srec.win = srec.n = srec.pn = srec.held_n = 0;
     srec.cursor = 0;
     srec.page = 0;
@@ -318,6 +320,7 @@ static void srec_close(void)
     }
     srec.open = 0;
     ui.buttons = plat_buttons();
+    ui.rec_used = 1;                            /* (REC let go now: not a STEP REC again) */
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui.redraw = 1;
     app_say(srec.grid ? "BEAT GRID" : "STEP REC", "UNDO: ENV");

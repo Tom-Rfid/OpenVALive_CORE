@@ -302,6 +302,17 @@ int app_expect(const char *what, int *got)
         *got = live.recording;
     } else if (!strcmp(what, "notes")) {
         *got = tr->pat.count;               /* notes in the selected track's loop */
+    } else if (!strcmp(what, "srec")) {
+        *got = srec.open ? 1 + srec.grid : 0;     /* STEP REC open (2: the beat grid) */
+    } else if (!strcmp(what, "srec_cursor")) {
+        *got = srec.cursor;
+    } else if (!strcmp(what, "notes_t0")) {
+        *got = 0;                               /* the notes starting on the loop's first step (a chord's) */
+        for (uint32_t i = 0; i < tr->pat.count; i++) {
+            *got += tr->pat.n[i].tick < OLS_TICKS_PER_STEP;
+        }
+    } else if (!strcmp(what, "len_t0")) {
+        *got = tr->pat.count ? tr->pat.n[0].len : -1;   /* the first note's length, ticks */
     } else if (!strcmp(what, "bars")) {
         *got = (int)(tr->pat.length / OLS_TICKS_PER_BAR);
     } else if (!strcmp(what, "steps")) {
