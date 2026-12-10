@@ -9,6 +9,8 @@
 - HOME + white key 4: the metronome (the Live Core's, as SEL + REC).
 - LOOP EDIT: PLAY from STOP plays the loop alone (the others held quiet); a red playhead.
 - The header's battery, for a target that defines `APP_BATTERY()` (and `APP_BATTERY_READING()` for OPTION CONTROL).
+- Settings OLSJ: `pad_ch` / `pad_note` (`APP_MIDI_PADS`), a channel and a note per MIDI pad of a target (the
+  SMK-37's MIDI mode); OLSI read. A sound on an empty or muted track: at once, no check mark.
 - A theme may set `OLS_PROFILE_WAVE`, the boot light's colours (kids: the KIDS letters').
 
 # v0.4.0 — 7 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.0)
