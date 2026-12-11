@@ -84,7 +84,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <div class="app">
 <nav class="side" aria-label="Sons">
 <h1>Labo de sons</h1>
-<p>Le moteur du firmware (CORE <b class="num">v0.3.0-83-g308650f</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
+<p>Le moteur du firmware (CORE <b class="num">v0.3.0-84-gd9ae0b0</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
 <div class="seg" role="group" aria-label="Firmware"><button id="pN" aria-pressed="true">Normale</button><button id="pK" aria-pressed="false">Kids</button></div>
 <input type="search" id="q" placeholder="Chercher un son" aria-label="Chercher un son">
 <div class="legend" id="legend"></div>
@@ -220,7 +220,7 @@ function save(){const a=vals(),d={};a.forEach((v,i)=>{if(Math.abs(v-orig[i])>1e-
 const chan='BroadcastChannel' in self?new BroadcastChannel('openvalive-dev-sounds'):null;
 function devSet(){const sounds={};try{for(let k=0;k<localStorage.length;k++){const m=/^ovalab:(\d+)$/.exec(localStorage.key(k));if(!m||+m[1]>=300)continue;
   const d=store.get(localStorage.key(k));if(d&&Object.keys(d).length)sounds[m[1]]={name:nameOf(+m[1]),params:d}}}catch(_){}
- return{format:'openvalive-dev-sounds',version:1,core:'v0.3.0-83-g308650f',whole:true,sounds}}
+ return{format:'openvalive-dev-sounds',version:1,core:'v0.3.0-84-gd9ae0b0',whole:true,sounds}}
 const nameOf=id=>{const r=ROWS.find(x=>x.id===id);return r?r.n:''+id};
 function emuSay(t){$('emuTxt').textContent=t}
 function devSend(){const s=devSet(),n=Object.keys(s.sounds).length;if(!chan){emuSay('Ce navigateur ne peut pas parler à l’émulateur : enregistre le .json et charge-le dans l’émulateur.');return}
@@ -317,7 +317,11 @@ $('ab').onclick=()=>{ab=!ab;$('ab').setAttribute('aria-pressed',ab);if(ab){edite
 $('reset').onclick=()=>{orig.forEach((v,i)=>e.ova_pset(i,v));store.del('ovalab:'+cur.id);ab=false;$('ab').setAttribute('aria-pressed','false');refresh();if($('emuLive').checked)liveSend()};
 $('emuSend').onclick=devSend;
 $('emuShow').onclick=()=>{const f=$('emuFrame'),open=f.hidden;if(open&&!f.src)f.src='emu/';f.hidden=!open;$('emuShow').setAttribute('aria-expanded',open);$('emuShow').textContent=open?'Cacher l’émulateur':'Afficher l’émulateur ici';if(open)f.scrollIntoView({behavior:'smooth',block:'start'})};
-$('emuSave').onclick=()=>{const b=new Blob([JSON.stringify(devSet(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='openvalive-dev-sounds.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+/* the .json: in the published artifact through its downloads capability (a plain link does nothing there), elsewhere a link */
+let dl=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+$('emuSave').onclick=async()=>{const text=JSON.stringify(devSet(),null,1),name='openvalive-dev-sounds.json';
+ if(dl){try{await dl.save({filename:name,data:text});emuSay('Enregistré : '+name)}catch(_){emuSay('Enregistrement annulé.')}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('emuLive').onchange=()=>{if($('emuLive').checked)devSend()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').value);$('copy').textContent='Copiée'}catch(_){$('code').select();$('copy').textContent='Sélectionnée, fais Ctrl+C'}setTimeout(()=>$('copy').textContent='Copier la table C',1600)};
 $('cname').oninput=()=>code(vals());
