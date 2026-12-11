@@ -796,14 +796,16 @@ static const va_change_t DROPS[] = {
 };
 /* a hand drum (djembe, tom): the triangle and the sub fall a few semitones in 0.1 s (the filter envelope bends the
  * pitch), a slap of noise on the strike, a short skin; each hit a little apart (random pitch), softer played lighter */
-static const va_change_t TRIBAL[] = {
-    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.15f)}, {VA_P_MIX_NOISE, Q(0.35f)},
-    {VA_P_CUTOFF, Q(0.62f)}, {VA_P_RESO, Q(0.25f)},       /* (little sub: a keyboard's speaker gives nothing under 150 Hz) */ {VA_P_FENV_AMT, Q(0.72f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.488f)},
+static const va_change_t TRIBAL[] = {        /* a conga: noise and a triangle ringing through a resonant band-pass that
+                                                 * follows the key, a quick pitch drop (heard on a keyboard's speaker) */
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.0f)},
+    {VA_P_MIX_NOISE, Q(1.0f)}, {VA_P_FILTER_MODE, Q(FILTER_BP)}, {VA_P_CUTOFF, Q(0.55f)}, {VA_P_RESO, Q(0.72f)},
+    {VA_P_KEYTRACK, Q(1.0f)}, {VA_P_FENV_AMT, Q(0.62f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.41f)},
     {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))},
-    {VA_P_MOD1_AMT, Q(0.58f)}, {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_RANDOM))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))},
-    {VA_P_MOD2_AMT, Q(0.52f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.652f)}, {VA_P_A_SUSTAIN, Q(0.0f)},
-    {VA_P_A_RELEASE, Q(0.652f)}, {VA_P_VEL_SENS, Q(0.8f)}, {VA_P_DRIVE, Q(0.5f)}, {VA_P_DELAY_TIME, Q(0.35f)},
-    {VA_P_DELAY_FB, Q(0.25f)}, {VA_P_DELAY_MIX, Q(0.12f)}, {VA_P_VOLUME, Q(1.0f)},
+    {VA_P_MOD1_AMT, Q(0.56f)}, {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_RANDOM))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))},
+    {VA_P_MOD2_AMT, Q(0.51f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.627f)}, {VA_P_A_SUSTAIN, Q(0.0f)},
+    {VA_P_A_RELEASE, Q(0.627f)}, {VA_P_VEL_SENS, Q(0.8f)}, {VA_P_DRIVE, Q(0.8f)}, {VA_P_DELAY_TIME, Q(0.35f)},
+    {VA_P_DELAY_FB, Q(0.25f)}, {VA_P_DELAY_MIX, Q(0.08f)}, {VA_P_VOLUME, Q(1.0f)},
 };
 
 /* ---------------------------------------------------------------- added 1 Dec 2026 (dev-sons)

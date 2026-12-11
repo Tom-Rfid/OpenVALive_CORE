@@ -197,7 +197,7 @@ typedef enum {
     VA_PRESET_FLUTE,
     VA_PRESET_BAGPIPE,
     VA_PRESET_DROPS,
-    VA_PRESET_TRIBAL,       /* a hand drum: a tom's pitch drop, a slap of noise */
+    VA_PRESET_TRIBAL,       /* a hand drum: a conga (a resonant band-pass rung by noise) */
     /* added 1 Dec 2026 (dev-sons): inspired by the other FM-1 firmwares' colours, never copied */
     VA_PRESET_PWM_PAD,      /* the Juno pad: two squares whose width breathes */
     VA_PRESET_SYNTH_BASS,   /* synthwave bass, for octaves in eighths */
