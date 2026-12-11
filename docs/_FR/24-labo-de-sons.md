@@ -131,7 +131,8 @@ Un son changé dans le labo est un **son de dev** : un son du firmware avec tes 
 du FM-1 sait les jouer **sans nouveau firmware**. Il garde le firmware tel quel et pose les changements sur le son
 chaque fois qu'il se charge.
 
-1. Dans la carte **Émulateur FM-1** (en bas de la page), **Ouvrir l'émulateur**, puis **Switch on** dans l'émulateur.
+1. Dans la carte **Émulateur FM-1** (en bas de la page), **Afficher l'émulateur ici** : il s'ouvre dans la page,
+   sous la carte (ou **Dans un nouvel onglet**). Puis **Switch on** dans l'émulateur.
 2. Reviens au labo : **Envoyer mes sons de dev**. L'émulateur recharge les sons changés sur les pistes et sur A qui
    les jouent, et affiche « Dev sounds: 1 changed… ».
 3. Coche **En direct à chaque réglage** : chaque coup de curseur part vers l'émulateur. Joue sur l'émulateur
