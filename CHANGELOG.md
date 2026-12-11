@@ -1,6 +1,6 @@
 # Changelog
 
-# Next (dev)
+# v0.4.2 — 11 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.2)
 
 - Drums, every key of every kit checked: the four toms tuned up (80 / 105 / 150 / 210 Hz from 64..185, a boom on a
   small speaker), with a stick on the skin and the skin's second mode, brought down to the snare's level and shorter;
