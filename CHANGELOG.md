@@ -2,6 +2,14 @@
 
 # Next (dev)
 
+- Ten new synth sounds: PSY PLUCK, ACID 303 DIST, ROLLING BASS (ACID), TALKING DRUM (DRUMS), SUPERSAW (LEAD), SHIMMER PAD,
+  TAPE PAD, AAH PAD (SOFT), PSY FX (FX), SPACE DRONE (DARK), levelled by class. FLUTE moves to LEAD, BREATH to FX, SWEEP
+  to DARK (11 a family at most). TRIBAL: a round, fat hand drum that keeps its attack.
+- Drums: the kick rounded into a tanh as hard as its click (harmonics: punch, heard on a small speaker), a louder 6 ms
+  click; snare +4 dB, clap +3 dB, hats +6 dB, rim (they sat 6 to 15 dB under the kick); brighter hats get more noise
+  (sizzle). The kits retuned apart: 808 long round boom, 909 punchy and noisy, TIGHT short and dry, 606 small and
+  bright, PSY the hardest kick, driven. Kit volumes levelled (tools/levels --kits).
+
 - Kids sounds that were a click (TRIBAL, OINK, BUBBLES, BIRD, DUCK, XYLO, HANDCLAP, ZIP, SPLASH) or cut short (TOY PIANO,
   MEOW, FROG, BOING, SPARKLE, JINGLE): their envelope times were read as if linear; the engine's run 1 ms .. 8 s,
   exponentially (0.3 = 15 ms). Retimed to their real lengths (0.15 .. 0.9 s), the release as long as the decay (a

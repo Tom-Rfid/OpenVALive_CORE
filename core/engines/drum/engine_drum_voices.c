@@ -69,12 +69,12 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
         v->freq = (38.0f + 40.0f * param(e, DR_P_KICK_PITCH)) * tune;
         v->amp_coef = decay_coef((0.15f + 1.2f * param(e, DR_P_KICK_DECAY)) * decay);
         v->sweep_coef = decay_coef(0.02f + 0.08f * param(e, DR_P_KICK_SWEEP));
-        v->noise = param(e, DR_P_KICK_CLICK);                 /* the click: a 4 ms tick */
-        v->noise_coef = decay_coef(0.004f);
-        svf_set(&v->svf, 3000.0f, 0.2f);
+        v->noise = param(e, DR_P_KICK_CLICK);                 /* the click: a 6 ms tick, around 2.5 kHz */
+        v->noise_coef = decay_coef(0.006f);
+        svf_set(&v->svf, 2500.0f, 0.3f);
         break;
     case DR_SNARE:
-        v->level = velocity * param(e, DR_P_LEVEL_SNARE);
+        v->level = velocity * 1.6f * param(e, DR_P_LEVEL_SNARE);    /* (+4 dB: it sat far under the kick) */
         v->freq = (150.0f + 90.0f * param(e, DR_P_SNARE_TONE)) * tune;
         v->amp_coef = decay_coef(0.12f * decay);
         v->noise = 0.3f + 0.9f * param(e, DR_P_SNARE_SNAP);
@@ -82,7 +82,7 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
         svf_set(&v->svf, (2000.0f + 4000.0f * param(e, DR_P_SNARE_TONE)) * tune, 0.0f);   /* wide band */
         break;
     case DR_CLAP:
-        v->level = velocity * 1.04f * param(e, DR_P_LEVEL_PERC);   /* (-20 %: it stood out) */
+        v->level = velocity * 1.45f * param(e, DR_P_LEVEL_PERC);   /* (with the snare, +3 dB) */
         v->noise_coef = decay_coef((0.15f + 0.5f * param(e, DR_P_CLAP_DECAY)) * decay);
         v->amp_coef = decay_coef(0.012f);                      /* each burst */
         svf_set(&v->svf, 1100.0f * tune, 0.45f);
@@ -90,7 +90,7 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
     case DR_CH:
     case DR_OH: {
         int open = inst == DR_OH;
-        v->level = velocity * 2.2f * param(e, DR_P_LEVEL_HAT);
+        v->level = velocity * 4.4f * param(e, DR_P_LEVEL_HAT);     /* (+6 dB: 15 dB under the kick was lost) */
         v->freq = (0.8f + 0.5f * param(e, DR_P_HAT_TONE)) * tune; /* ratio for the metal */
         float t = open ? 0.15f + 0.9f * param(e, DR_P_HAT_DECAY) : 0.02f + 0.12f * param(e, DR_P_HAT_DECAY);
         v->amp_coef = decay_coef(t * decay);
@@ -112,7 +112,7 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
         break;
     }
     case DR_RIM:
-        v->level = velocity * 0.8f * param(e, DR_P_LEVEL_PERC);
+        v->level = velocity * 1.2f * param(e, DR_P_LEVEL_PERC);
         v->freq = 1700.0f * tune;
         v->amp_coef = decay_coef(0.025f);
         break;
@@ -139,15 +139,19 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
 
 /* ---------------------------------------------------------------- sound */
 
+/* the kick: a sine falling from its sweep, rounded into a tanh as hard as the click is strong (808: a clean boom; 909,
+ * PSY: harmonics a small speaker gives back, the punch), and the click on top */
 static void render_kick(engine_drum_t *e, dr_voice_t *v, float *mix, int n)
 {
     const float sweep_depth = 2.0f + 6.0f * e->p[DR_P_KICK_SWEEP];   /* starts 3..8x higher */
+    const float sat = 1.0f + 3.5f * e->p[DR_P_KICK_CLICK];
+    const float sat_comp = 1.0f / dsp_tanh(sat);
     for (int i = 0; i < n; i++) {
         float f = v->freq * (1.0f + sweep_depth * v->sweep);
         v->phase[0] = wrap01(v->phase[0] + f * DSP_INV_SR);
-        float body = sine01(v->phase[0]) * v->amp;
-        float click = svf_process(&v->svf, dsp_noise(&e->rng), SVF_HP) * v->noise;
-        mix[i] += (body + 0.5f * click) * v->level;
+        float body = dsp_tanh(sine01(v->phase[0]) * sat) * sat_comp * v->amp;
+        float click = svf_process(&v->svf, dsp_noise(&e->rng), SVF_BP) * v->noise;
+        mix[i] += (body + 1.1f * click) * v->level;
         v->amp *= v->amp_coef;
         v->sweep *= v->sweep_coef;
         v->noise *= v->noise_coef;
@@ -188,8 +192,11 @@ static void render_clap(engine_drum_t *e, dr_voice_t *v, float *mix, int n)
     v->active = v->age < 3u * (uint32_t)(0.010f / DSP_INV_SR) || v->noise > SILENT;
 }
 
+/* the hats: the six metal squares (808), more noise as the tone brightens (909, 606: a sizzle) */
 static void render_hat(engine_drum_t *e, dr_voice_t *v, float *mix, int n)
 {
+    const float bright = dsp_clampf(2.0f * e->p[DR_P_HAT_TONE] - 1.0f, 0.0f, 1.0f);
+    const float noise_mix = 0.05f + 0.55f * bright, metal_mix = (1.0f - 0.5f * bright) * (1.0f / 6.0f);
     float inc[6];
     for (int k = 0; k < 6; k++) {
         inc[k] = METAL_HZ[k] * v->freq * DSP_INV_SR;
@@ -200,7 +207,7 @@ static void render_hat(engine_drum_t *e, dr_voice_t *v, float *mix, int n)
             v->phase[k] = wrap01(v->phase[k] + inc[k]);
             metal += v->phase[k] < 0.5f ? 1.0f : -1.0f;
         }
-        float x = svf_process(&v->svf, metal * (1.0f / 6.0f) + 0.05f * dsp_noise(&e->rng), SVF_HP);
+        float x = svf_process(&v->svf, metal * metal_mix + noise_mix * dsp_noise(&e->rng), SVF_HP);
         mix[i] += x * v->amp * v->level;
         v->amp *= v->amp_coef;
     }
