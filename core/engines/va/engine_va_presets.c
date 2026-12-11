@@ -673,14 +673,14 @@ static const va_change_t DEEP_STAB[] = {
     {VA_P_DELAY_FB, Q(0.45f)}, {VA_P_DELAY_TONE, Q(0.3f)}, {VA_P_VOLUME, Q(0.986f)},
 };
 
-/* Boom: a big 808-style bass: a round triangle and its sub, the pitch falling a little on the attack, a long hold,
- * a touch of drive. */
+/* Boom: a big 808-style bass: a round triangle and its sub, the pitch falling on the attack (120 ms: the "dooown",
+ * 15 ms before, unheard: the same as DEEP SUB), a long hold, drive. */
 static const va_change_t BOOM[] = {
     {VA_P_MONO, Q(1.0f)}, {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.9f)},
-    {VA_P_CUTOFF, Q(0.3f)}, {VA_P_RESO, Q(0.05f)}, {VA_P_FENV_AMT, Q(0.5f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.3f)},
+    {VA_P_CUTOFF, Q(0.3f)}, {VA_P_RESO, Q(0.05f)}, {VA_P_FENV_AMT, Q(0.5f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.53f)},
     {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))},
-    {VA_P_MOD1_AMT, Q(0.62f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.85f)}, {VA_P_A_SUSTAIN, Q(0.6f)},
-    {VA_P_A_RELEASE, Q(0.45f)}, {VA_P_GLIDE, Q(0.25f)}, {VA_P_DRIVE, Q(0.35f)}, {VA_P_VOLUME, Q(0.535f)},
+    {VA_P_MOD1_AMT, Q(0.68f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.85f)}, {VA_P_A_SUSTAIN, Q(0.6f)},
+    {VA_P_A_RELEASE, Q(0.45f)}, {VA_P_GLIDE, Q(0.25f)}, {VA_P_DRIVE, Q(0.5f)}, {VA_P_VOLUME, Q(0.486f)},
 };
 
 /* Rumble: the techno rumble under the kick: a dark sub and a little noise, the filter low, a dark echo feeding back
