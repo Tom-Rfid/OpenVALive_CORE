@@ -199,16 +199,16 @@ static void kit_piggy(engine_drum_t *e)
 }
 
 #ifdef OLS_DEV_SOUNDS
-static float dev_value[DR_KIT_COUNT][DR_P_COUNT];
-static uint8_t dev_on[DR_KIT_COUNT][DR_P_COUNT];
+static float dr_dev_value[DR_KIT_COUNT][DR_P_COUNT];
+static uint8_t dr_dev_on[DR_KIT_COUNT][DR_P_COUNT];
 
 void engine_drum_dev_set(int kit, uint16_t id, float value01)
 {
     if (kit < 0 || kit >= DR_KIT_COUNT || id >= DR_P_COUNT) {
         return;
     }
-    dev_on[kit][id] = value01 >= 0.0f;
-    dev_value[kit][id] = value01 > 1.0f ? 1.0f : value01;
+    dr_dev_on[kit][id] = value01 >= 0.0f;
+    dr_dev_value[kit][id] = value01 > 1.0f ? 1.0f : value01;
 }
 
 void engine_drum_dev_clear(int kit)
@@ -216,7 +216,7 @@ void engine_drum_dev_clear(int kit)
     for (int k = 0; k < DR_KIT_COUNT; k++) {
         if (kit < 0 || k == kit) {
             for (int i = 0; i < DR_P_COUNT; i++) {
-                dev_on[k][i] = 0;
+                dr_dev_on[k][i] = 0;
             }
         }
     }
@@ -244,8 +244,8 @@ void engine_drum_load_kit(engine_drum_t *e, dr_kit_t kit)
 #ifdef OLS_DEV_SOUNDS
     if ((unsigned)kit < DR_KIT_COUNT) {
         for (int i = 0; i < DR_P_COUNT; i++) {
-            if (dev_on[kit][i]) {
-                engine_drum_set_param(e, (uint16_t)i, dev_value[kit][i]);
+            if (dr_dev_on[kit][i]) {
+                engine_drum_set_param(e, (uint16_t)i, dr_dev_value[kit][i]);
             }
         }
     }
