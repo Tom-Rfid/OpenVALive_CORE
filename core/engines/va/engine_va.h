@@ -372,6 +372,14 @@ typedef struct {
 void engine_va_init(engine_va_t *e, int16_t *delay_buf, uint32_t delay_len);
 void engine_va_load_preset(engine_va_t *e, va_preset_t preset);
 
+#ifdef OLS_DEV_SOUNDS
+/* Dev sounds (the sound lab and the browser emulator only: never in a firmware). A factory sound's parameters
+ * changed without a new firmware: engine_va_load_preset() lays them over the sound's own. id VA_P_*, value 0..1;
+ * a value < 0 takes the change away. engine_va_dev_clear(preset) forgets a sound's changes (-1: every sound's). */
+void engine_va_dev_set(int preset, uint16_t id, float value01);
+void engine_va_dev_clear(int preset);
+#endif
+
 /* Jumps every smoothed value to its target at once (after a preset load). */
 void engine_va_snap(engine_va_t *e);
 

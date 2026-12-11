@@ -54,6 +54,13 @@ else
     echo "$out"
     fail "synth sounds"
 fi
+# 1d. The dev sounds of the sound lab and the browser emulator (OLS_DEV_SOUNDS: never in a firmware)
+if $CC $STRICT -DOLS_DEV_SOUNDS -o $B/dev_sounds_test tests/dev_sounds_test.c $CORE -lm && out=$($B/dev_sounds_test); then
+    pass "$out"
+else
+    echo "$out"
+    fail "dev sounds"
+fi
 # ... and the same with each theme's sounds built (profiles/: a theme builds sounds electro leaves out)
 for theme in kids; do
     T=$(echo $theme | tr a-z A-Z)
