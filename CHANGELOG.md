@@ -1,5 +1,12 @@
 # Changelog
 
+# Next (dev)
+
+- Drums, every key of every kit checked: the four toms tuned up (80 / 105 / 150 / 210 Hz from 64..185, a boom on a
+  small speaker), with a stick on the skin and the skin's second mode, brought down to the snare's level and shorter;
+  the second snare (E, GM 40) its own sound, higher, drier and snappier than the first (D); PIGGY's and LOFI's hats
+  heard again through their dark filter.
+
 # v0.4.1 — 11 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.1)
 
 - **Sound lab** (`tools/sound_lab`, online at https://tom-rfid.github.io/OpenVALive_CORE/lab/): the firmware's engines in WebAssembly in one page that opens

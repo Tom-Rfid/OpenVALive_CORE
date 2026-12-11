@@ -111,7 +111,8 @@ static void kit_lofi(engine_drum_t *e)
     engine_drum_set_param(e, DR_P_CUTOFF, 0.55f);
     engine_drum_set_param(e, DR_P_RESO, 0.3f);
     engine_drum_set_param(e, DR_P_DRIVE, 0.6f);
-    engine_drum_set_param(e, DR_P_HAT_TONE, 0.35f);
+    engine_drum_set_param(e, DR_P_HAT_TONE, 0.2f);       /* low metal: the hats through the dark filter */
+    engine_drum_set_param(e, DR_P_LEVEL_HAT, 1.0f);
     engine_drum_set_param(e, DR_P_KICK_DECAY, 0.7f);
     engine_drum_set_param(e, DR_P_VOLUME, 0.684f);
 }
@@ -204,10 +205,12 @@ static void kit_piggy(engine_drum_t *e)
     engine_drum_set_param(e, DR_P_KICK_SWEEP, 1.0f);
     engine_drum_set_param(e, DR_P_SNARE_TONE, 0.3f);
     engine_drum_set_param(e, DR_P_SNARE_SNAP, 0.2f);
-    engine_drum_set_param(e, DR_P_CUTOFF, 0.6f);
+    engine_drum_set_param(e, DR_P_CUTOFF, 0.72f);       /* (0.6 hid the hats) */
     engine_drum_set_param(e, DR_P_RESO, 0.7f);
     engine_drum_set_param(e, DR_P_TOM_DECAY, 0.7f);
-    engine_drum_set_param(e, DR_P_HAT_DECAY, 0.15f);
+    engine_drum_set_param(e, DR_P_HAT_DECAY, 0.25f);
+    engine_drum_set_param(e, DR_P_HAT_TONE, 0.2f);       /* the hats heard through the closed filter */
+    engine_drum_set_param(e, DR_P_LEVEL_HAT, 1.0f);
     engine_drum_set_param(e, DR_P_CLAP_DECAY, 0.6f);
     engine_drum_set_param(e, DR_P_VOLUME, 0.66f);
 }
@@ -364,6 +367,7 @@ static dr_inst_t gm_instrument(uint8_t note, float *pitch)
     *pitch = 1.0f;
     switch (note) {
     case 35: return DR_KICK;
+    case 40: *pitch = 1.3f; return DR_SNARE;      /* electric snare: the second snare, higher and drier */
     case 41: *pitch = 0.92f; return DR_FTOM;      /* low floor tom */
     case 43: *pitch = 1.12f; return DR_FTOM;      /* high floor tom */
     case 47: *pitch = 0.9f; return DR_MTOM;       /* low-mid tom */
@@ -384,6 +388,8 @@ static dr_inst_t gm_instrument(uint8_t note, float *pitch)
         *pitch = note % 12 == 5 ? 0.92f : 1.12f;
     } else if (inst == DR_MTOM) {
         *pitch = 0.9f;
+    } else if (note % 12 == 4) {
+        *pitch = 1.3f;                            /* the second snare */
     }
     return inst;
 }

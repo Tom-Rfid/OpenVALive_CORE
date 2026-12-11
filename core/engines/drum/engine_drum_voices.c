@@ -74,12 +74,16 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
         svf_set(&v->svf, 2500.0f, 0.3f);
         break;
     case DR_SNARE:
+    {
+        /* the second snare (GM 40, hit_pitch > 1): higher, drier and snappier than the first (38), not the same */
+        const int second = e->hit_pitch > 1.01f;
         v->level = velocity * 1.6f * param(e, DR_P_LEVEL_SNARE);    /* (+4 dB: it sat far under the kick) */
-        v->freq = (150.0f + 90.0f * param(e, DR_P_SNARE_TONE)) * tune;
-        v->amp_coef = decay_coef(0.12f * decay);
-        v->noise = 0.3f + 0.9f * param(e, DR_P_SNARE_SNAP);
-        v->noise_coef = decay_coef((0.08f + 0.4f * param(e, DR_P_SNARE_DECAY)) * decay);
-        svf_set(&v->svf, (2000.0f + 4000.0f * param(e, DR_P_SNARE_TONE)) * tune, 0.0f);   /* wide band */
+        v->freq = (150.0f + 90.0f * param(e, DR_P_SNARE_TONE)) * tune * (second ? 1.3f : 1.0f);
+        v->amp_coef = decay_coef((second ? 0.07f : 0.12f) * decay);
+        v->noise = 0.3f + 0.9f * param(e, DR_P_SNARE_SNAP) + (second ? 0.25f : 0.0f);
+        v->noise_coef = decay_coef((0.08f + 0.4f * param(e, DR_P_SNARE_DECAY)) * decay * (second ? 0.55f : 1.0f));
+        svf_set(&v->svf, (2000.0f + 4000.0f * param(e, DR_P_SNARE_TONE)) * tune * (second ? 1.35f : 1.0f), 0.0f);
+    }
         break;
     case DR_CLAP:
         v->level = velocity * 1.45f * param(e, DR_P_LEVEL_PERC);   /* (with the snare, +3 dB) */
@@ -101,14 +105,16 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
     case DR_MTOM:
     case DR_HTOM:
     case DR_FTOM: {
-        static const float TOM_HZ[4] = { 90.0f, 130.0f, 185.0f, 64.0f };
-        v->level = velocity * param(e, DR_P_LEVEL_PERC);
+        /* tuned up from 64..185 Hz, where a small speaker gives nothing but a boom; a stick on the skin (the noise)
+         * and the skin's second mode (x1.59, dying first) so a tom is heard as a tom, not as a soft kick */
+        static const float TOM_HZ[4] = { 105.0f, 150.0f, 210.0f, 80.0f };
+        v->level = velocity * 0.8f * param(e, DR_P_LEVEL_PERC);
         v->freq = TOM_HZ[inst - DR_LTOM] * tune * (e->hit_pitch > 0.0f ? e->hit_pitch : 1.0f);
-        v->amp_coef = decay_coef((0.15f + 0.6f * param(e, DR_P_TOM_DECAY)) * decay);
-        v->sweep_coef = decay_coef(0.06f);
-        v->noise = 0.15f;
-        v->noise_coef = decay_coef(0.02f);
-        svf_set(&v->svf, 800.0f, 0.1f);
+        v->amp_coef = decay_coef((0.12f + 0.5f * param(e, DR_P_TOM_DECAY)) * decay);
+        v->sweep_coef = decay_coef(0.05f);
+        v->noise = 0.5f;
+        v->noise_coef = decay_coef(0.012f);
+        svf_set(&v->svf, 2200.0f, 0.2f);
         break;
     }
     case DR_RIM:
@@ -218,9 +224,10 @@ static void render_hat(engine_drum_t *e, dr_voice_t *v, float *mix, int n)
 static void render_tom(engine_drum_t *e, dr_voice_t *v, float *mix, int n)
 {
     for (int i = 0; i < n; i++) {
-        float f = v->freq * (1.0f + 0.4f * v->sweep);
+        float f = v->freq * (1.0f + 0.5f * v->sweep);
         v->phase[0] = wrap01(v->phase[0] + f * DSP_INV_SR);
-        float body = sine01(v->phase[0]) * v->amp;
+        v->phase[1] = wrap01(v->phase[1] + f * 1.59f * DSP_INV_SR);
+        float body = (sine01(v->phase[0]) + 0.35f * sine01(v->phase[1]) * v->amp) * v->amp;
         float skin = svf_process(&v->svf, dsp_noise(&e->rng), SVF_BP) * v->noise;
         mix[i] += (body + skin) * v->level;
         v->amp *= v->amp_coef;
