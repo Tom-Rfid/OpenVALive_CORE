@@ -152,6 +152,10 @@ Ce que le FM-1 y ajoute pour les sons de dev :
 | `targets/fm1/web/emu/app_worklet.js` | côté worklet : reçoit les sons de dev de la page et appelle les exports |
 | `targets/fm1/web/emu/app.js` | côté page : écoute le labo, charge un `.json`, garde les sons de dev, les boutons **Dev sounds** et **Forget dev sounds** |
 
+La cible Kids (`targets/fm1-kids`, faite par `scripts/profile.sh kids`) reprend ces fichiers : son émulateur a les
+mêmes sons de dev. Dans le labo, il est servi dans `emu-kids/`, avec ses réglages sauvés à part de ceux de
+l'émulateur normal (`build.py` renomme leurs clés).
+
 fm1-base prend ces fichiers de lui-même : `app.js` et `app_worklet.js` d'un dossier `web/emu/` de la cible deviennent
 la partie propre de l'app sur la page et dans le worklet.
 
@@ -213,8 +217,11 @@ cd OpenVALive_FM-1
 # 1. l'émulateur, avec les sons de dev
 python3 ~/fm1-base/tools/build.py targets/fm1 --web
 
-# 2. le labo (dans le CORE du sous-module va/), avec l'émulateur à côté
-python3 va/tools/sound_lab/build.py --emu targets/fm1/build/emu
+# 1b. l'émulateur Kids (son dossier est fait par scripts/profile.sh)
+sh scripts/profile.sh kids && python3 ~/fm1-base/tools/build.py targets/fm1-kids --web
+
+# 2. le labo (dans le CORE du sous-module va/), avec les deux émulateurs à côté
+python3 va/tools/sound_lab/build.py --emu targets/fm1/build/emu --emu-kids targets/fm1-kids/build/emu
 
 # 3. les deux, servis ensemble
 cd va/tools/sound_lab/site && python3 -m http.server 8000
