@@ -2248,7 +2248,9 @@ static void preset_turn(int32_t step, int family)
         send_preset(T_LIVE, set.live_sound);
         ui.turned_at = 0;
         new_sound_page(TRACKS, sound);
-        app_say("A SOUND", sound_label(set.live_sound));
+        char line[28] = "A  ";                  /* as a track's: "A  LEAD" (no "SOUND") */
+        text_cat(line, sound_label(set.live_sound));
+        app_say(line, "");
         return;
     }
     uint8_t t = mirror.track;
