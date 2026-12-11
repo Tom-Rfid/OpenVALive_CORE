@@ -66,7 +66,7 @@ static const float KIT_808[DR_P_COUNT] = {
 };
 
 /* 909: a punchy kick (higher, short, a strong click, a fast deep sweep, saturated), a noisy cracking snare, bright
- * sizzling hats, some drive */
+ * sizzling hats, a light drive (the kick has its own: more crushed the cymbals) */
 static void kit_909(engine_drum_t *e)
 {
     engine_drum_set_param(e, DR_P_KICK_PITCH, 0.5f);
@@ -80,10 +80,10 @@ static void kit_909(engine_drum_t *e)
     engine_drum_set_param(e, DR_P_HAT_DECAY, 0.3f);
     engine_drum_set_param(e, DR_P_CLAP_DECAY, 0.45f);
     engine_drum_set_param(e, DR_P_TOM_DECAY, 0.45f);
-    engine_drum_set_param(e, DR_P_DRIVE, 0.3f);
+    engine_drum_set_param(e, DR_P_DRIVE, 0.1f);
     engine_drum_set_param(e, DR_P_TREBLE, 0.6f);
     engine_drum_set_param(e, DR_P_LEVEL_HAT, 0.5f);
-    engine_drum_set_param(e, DR_P_VOLUME, 0.681f);
+    engine_drum_set_param(e, DR_P_VOLUME, 0.635f);
 }
 
 /* tight: everything short and dry (a short kick, a clipped snare, closed ticking hats): for fast and busy lines */
@@ -119,7 +119,7 @@ static void kit_lofi(engine_drum_t *e)
 static void kit_iron(engine_drum_t *e)
 {
     engine_drum_set_param(e, DR_P_TUNE, 0.35f);
-    engine_drum_set_param(e, DR_P_DRIVE, 0.9f);
+    engine_drum_set_param(e, DR_P_DRIVE, 0.68f);
     engine_drum_set_param(e, DR_P_CUTOFF, 0.75f);
     engine_drum_set_param(e, DR_P_RESO, 0.55f);
     engine_drum_set_param(e, DR_P_KICK_CLICK, 1.0f);
@@ -129,7 +129,7 @@ static void kit_iron(engine_drum_t *e)
     engine_drum_set_param(e, DR_P_HAT_DECAY, 0.85f);
     engine_drum_set_param(e, DR_P_LEVEL_HAT, 0.4f);
     engine_drum_set_param(e, DR_P_CLAP_DECAY, 0.8f);
-    engine_drum_set_param(e, DR_P_VOLUME, 0.678f);
+    engine_drum_set_param(e, DR_P_VOLUME, 0.665f);
 }
 
 /* 606: small and bright (a high little kick, a light click, a snappy high snare, thin ticking hats), less low end:
@@ -153,7 +153,8 @@ static void kit_606(engine_drum_t *e)
 }
 
 /* psytrance: the hardest kick (short, the most click and sweep, driven: the bass rolls between the kicks), a tight
- * snare and clap, crisp off-beat hats, drive on the whole kit */
+ * snare and clap, crisp off-beat hats; a light drive on the whole kit (the kick has its own: more crushed the
+ * cymbals and hats) */
 static void kit_psy(engine_drum_t *e)
 {
     engine_drum_set_param(e, DR_P_KICK_PITCH, 0.4f);
@@ -166,9 +167,9 @@ static void kit_psy(engine_drum_t *e)
     engine_drum_set_param(e, DR_P_CLAP_DECAY, 0.35f);
     engine_drum_set_param(e, DR_P_HAT_TONE, 0.85f);
     engine_drum_set_param(e, DR_P_HAT_DECAY, 0.35f);
-    engine_drum_set_param(e, DR_P_DRIVE, 0.55f);
+    engine_drum_set_param(e, DR_P_DRIVE, 0.18f);
     engine_drum_set_param(e, DR_P_BASS, 0.6f);
-    engine_drum_set_param(e, DR_P_VOLUME, 0.6f);
+    engine_drum_set_param(e, DR_P_VOLUME, 0.62f);
     engine_drum_set_param(e, DR_P_LEVEL_HAT, 0.5f);
 }
 
