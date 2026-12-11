@@ -10,7 +10,7 @@
    COLOUR and TYPE: the sound bank's panel grey and five version colours; Archivo; tabular figures for every number.
    LAYOUT: the sounds down the left, the editor on the right: transport and meter, the curves, then the parameter groups. */
 :root{color-scheme:light dark;--bg:light-dark(#eceef1,#14171b);--panel:light-dark(#fff,#1d2127);--ink:light-dark(#14181d,#e9ecef);--mute:light-dark(#5c6470,#9aa3ad);--line:light-dark(#d5d9df,#2c323a);
---v003:#8a94a3;--v01:#3a7bd5;--v03:#159a84;--vst:#e8971a;--vnew:#d6337a;--vcand:#7a4fd6;--hot:#e8971a}
+--v003:#8a94a3;--v01:#3a7bd5;--v03:#159a84;--vst:#e8971a;--vnew:#d6337a;--v031:#c2410c;--vcand:#7a4fd6;--hot:#e8971a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
@@ -135,7 +135,7 @@ const ROWS=__ROWS__;
 const FAM=__FAM__;
 const VA_ENUM=__VA_ENUM__, DR_ENUM=__DR_ENUM__;
 const WASM="__WASM__";
-const V={'0.0.3':['--v003','0.0.3'],'0.1':['--v01','0.1'],'0.3.0':['--v03','0.3.0'],'studio':['--vst','modifié (studio)'],'new':['--vnew','nouveau (studio)'],'cand':['--vcand','candidat']};
+const V={'0.0.3':['--v003','0.0.3'],'0.1':['--v01','0.1'],'0.3.0':['--v03','0.3.0'],'0.3.1':['--v031','0.3.1'],'studio':['--vst','modifié (studio)'],'new':['--vnew','nouveau (studio)'],'cand':['--vcand','candidat']};
 const DEMOS={acid:['Ligne acid',130],bass:['Riff de basse',120],line:['Ligne de basse',120],lead:['Mélodie',124],keys:['Accords',110],pad:['Nappes',90],dark:['Sombre',90],perc:['Percussions',110],fx:['Effets',100],hits:['Coups',100],tune:['Comptine',110],drums:['Rythme',110],none:['Rien (clavier seul)',120]};
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}},del(k){try{localStorage.removeItem(k)}catch(_){}}};

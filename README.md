@@ -15,6 +15,12 @@ a browser.
 
 The device repositories include this one as a git submodule (`va/`), pinned to a commit or a release tag.
 
+🎛️ **[Sound lab](https://tom-rfid.github.io/OpenVALive_CORE/lab/)**: these engines in the browser. Every sound of the
+release plays in a loop while every parameter turns, with real units, curves, a spectrum and a meter; the sound comes
+out as a C table, and goes live to the FM-1 emulator as a dev sound, without a new firmware
+([use it](docs/_EN/24-sound-lab.md), [how it is made](docs/_EN/25-sound-lab-inside.md); en français :
+[24](docs/_FR/24-labo-de-sons.md), [25](docs/_FR/25-labo-de-sons-interieur.md)).
+
 ## What is inside
 
 | | |

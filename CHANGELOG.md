@@ -2,7 +2,7 @@
 
 # Next (dev)
 
-- **Sound lab** (`tools/sound_lab`, branch sound-lab): the firmware's engines in WebAssembly in one page that opens
+- **Sound lab** (`tools/sound_lab`, online at https://tom-rfid.github.io/OpenVALive_CORE/lab/): the firmware's engines in WebAssembly in one page that opens
   without a server. A sound loops while every parameter turns, with real units, the filter and envelope curves, a live
   spectrum, a peak / RMS meter, an A/B with the original, the keyboard's reverb, and the sound written as a C table for
   `engine_va_presets.c`. Candidates: AQUA BASS v2 (wetter, still dynamic), ACID BASS. Docs 24 and 25 (EN, FR).
