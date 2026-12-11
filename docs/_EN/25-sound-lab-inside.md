@@ -193,7 +193,7 @@ the `openvalive-dev-sounds` channel, the emulator listens. So they must be serve
 
 | Where | The lab | The emulator | They talk? |
 |---|---|---|---|
-| the "Labo de sons" artifact | `index.html` | `emu/` in the same artifact | yes |
+| the "Labo de sons" artifact | `index.html` | `emu/`, shown inside the lab's page | yes (in a new tab the browser may partition them: use the emulator shown in the page) |
 | a folder served locally | `site/index.html` | `site/emu/` (`build.py --emu …`) | yes: `cd tools/sound_lab/site && python3 -m http.server 8000` |
 | the lab as a file, the emulator online | `file://…` | `tom-rfid.github.io/…/emu/` | no: use the `.json` |
 
