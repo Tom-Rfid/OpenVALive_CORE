@@ -2,6 +2,14 @@
 
 # Next (dev)
 
+- **Sound lab** (`tools/sound_lab`, online at https://tom-rfid.github.io/OpenVALive_CORE/lab/): the firmware's engines in WebAssembly in one page that opens
+  without a server. A sound loops while every parameter turns, with real units, the filter and envelope curves, a live
+  spectrum, a peak / RMS meter, an A/B with the original, the keyboard's reverb, and the sound written as a C table for
+  `engine_va_presets.c`. Candidates: AQUA BASS v2 (wetter, still dynamic), ACID BASS. Docs 24 and 25 (EN, FR).
+- **Dev sounds** (`OLS_DEV_SOUNDS`, the lab and the browser emulator only, never in a firmware): factory sounds changed
+  without a new firmware, laid over a sound or a kit as it loads (`engine_va_dev_set`, `engine_drum_dev_set`,
+  `app/src/dev_sounds.c`); the FM-1 emulator takes them from the lab. Test: `tests/dev_sounds_test.c`.
+
 # v0.4.0 — 7 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.0)
 
 In short: motion lanes (four a track), LOOP REC bar line to bar line, GRAB, PUNCH, a loop's "1" at the left of the
