@@ -6,6 +6,8 @@
   small speaker), with a stick on the skin and the skin's second mode, brought down to the snare's level and shorter;
   the second snare (E, GM 40) its own sound, higher, drier and snappier than the first (D); PIGGY's and LOFI's hats
   heard again through their dark filter.
+- The kicks no longer saturate: a rounder body (its tanh 1 + 1.8 x click, from 3.5) at a lower level (x1.15, from
+  1.54), and the punch kept with a faster pitch drop and a louder click.
 
 # v0.4.1 — 11 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.1)
 

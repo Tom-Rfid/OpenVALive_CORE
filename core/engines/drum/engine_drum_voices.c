@@ -65,10 +65,10 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
 
     switch (inst) {
     case DR_KICK:
-        v->level = velocity * 1.54f * param(e, DR_P_LEVEL_KICK);     /* (+10 %: the kit's floor) */
+        v->level = velocity * 1.15f * param(e, DR_P_LEVEL_KICK);     /* (1.54 drove the kit's mix into saturation) */
         v->freq = (38.0f + 40.0f * param(e, DR_P_KICK_PITCH)) * tune;
         v->amp_coef = decay_coef((0.15f + 1.2f * param(e, DR_P_KICK_DECAY)) * decay);
-        v->sweep_coef = decay_coef(0.02f + 0.08f * param(e, DR_P_KICK_SWEEP));
+        v->sweep_coef = decay_coef(0.014f + 0.06f * param(e, DR_P_KICK_SWEEP));   /* (a faster drop: the punch) */
         v->noise = param(e, DR_P_KICK_CLICK);                 /* the click: a 6 ms tick, around 2.5 kHz */
         v->noise_coef = decay_coef(0.006f);
         svf_set(&v->svf, 2500.0f, 0.3f);
@@ -150,14 +150,14 @@ DR_COLD void dr_trigger(engine_drum_t *e, dr_inst_t inst, float velocity)
 static void render_kick(engine_drum_t *e, dr_voice_t *v, float *mix, int n)
 {
     const float sweep_depth = 2.0f + 6.0f * e->p[DR_P_KICK_SWEEP];   /* starts 3..8x higher */
-    const float sat = 1.0f + 3.5f * e->p[DR_P_KICK_CLICK];
+    const float sat = 1.0f + 1.8f * e->p[DR_P_KICK_CLICK];        /* (3.5 squared the body: it sounded clipped) */
     const float sat_comp = 1.0f / dsp_tanh(sat);
     for (int i = 0; i < n; i++) {
         float f = v->freq * (1.0f + sweep_depth * v->sweep);
         v->phase[0] = wrap01(v->phase[0] + f * DSP_INV_SR);
         float body = dsp_tanh(sine01(v->phase[0]) * sat) * sat_comp * v->amp;
         float click = svf_process(&v->svf, dsp_noise(&e->rng), SVF_BP) * v->noise;
-        mix[i] += (body + 1.1f * click) * v->level;
+        mix[i] += (body + 1.5f * click) * v->level;                 /* (the click up: the attack heard) */
         v->amp *= v->amp_coef;
         v->sweep *= v->sweep_coef;
         v->noise *= v->noise_coef;
