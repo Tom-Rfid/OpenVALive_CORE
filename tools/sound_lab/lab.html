@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Labo de sons OpenVALive</title>
+<meta name="claude:search" content="Un labo de sons pour le firmware OpenVALive : le vrai moteur du firmware compilé en WebAssembly joue chaque son en boucle pendant qu'on tourne tous ses paramètres (oscillateurs, filtre, enveloppes, LFO, matrice de modulation, effets, delay, réverbe), avec les vraies unités, les courbes des enveloppes et du filtre, un spectre en direct, un vumètre et l'export du son en table C pour le firmware.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a workbench, plain and exact: hear the sound, turn a parameter, read what it really is.
+   IDEA: the keyboard's SOUND EDIT page, opened up: every parameter at once, with its curve.
+   PICTURE: the live spectrum and the envelope curves, drawn from the engine's own numbers.
+   COLOUR and TYPE: the sound bank's panel grey and five version colours; Archivo; tabular figures for every number.
+   LAYOUT: the sounds down the left, the editor on the right: transport and meter, the curves, then the parameter groups. */
+:root{color-scheme:light dark;--bg:light-dark(#eceef1,#14171b);--panel:light-dark(#fff,#1d2127);--ink:light-dark(#14181d,#e9ecef);--mute:light-dark(#5c6470,#9aa3ad);--line:light-dark(#d5d9df,#2c323a);
+--v003:#8a94a3;--v01:#3a7bd5;--v03:#159a84;--vst:#e8971a;--vnew:#d6337a;--vcand:#7a4fd6;--hot:#e8971a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--v01);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.num{font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:290px 1fr;min-height:100vh}
+@media (max-width:860px){.app{grid-template-columns:1fr}.side{max-height:44vh;position:static!important}}
+/* sound list */
+.side{position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:16px 14px 40px}
+.side h1{font-size:22px;line-height:1.1;margin:0 0 4px;font-weight:800}
+.side p{margin:0 0 12px;color:var(--mute);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-bottom:10px}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.side input[type=search]{width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:16px;margin-bottom:8px}
+.fam{margin:14px 0 4px;font-weight:700;font-size:13px;color:var(--mute)}
+.snd{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:7px;cursor:pointer;min-height:34px}
+.snd:hover{background:var(--bg)}
+.snd[aria-current=true]{background:var(--ink);color:var(--bg)}
+.snd i{width:12px;height:12px;border-radius:3px;flex:none}
+.snd small{margin-left:auto;opacity:.65;font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute);margin:4px 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:5px}.legend i{width:10px;height:10px;border-radius:3px}
+/* editor */
+main{padding:18px clamp(14px,2.5vw,32px) 60px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.top h2{margin:0;font-size:clamp(24px,3vw,34px);font-weight:800;line-height:1.05;margin-right:auto}
+.top h2 small{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:8px 14px;min-height:42px;cursor:pointer;font-weight:600}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:110px}
+.btn[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#111}
+.top select,.top input[type=number]{min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:4px 8px}
+.top input[type=number]{width:74px}
+.meter{display:grid;grid-template-columns:auto 150px;gap:2px 8px;align-items:center;font-size:12px;color:var(--mute)}
+.meter .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;position:relative}
+.meter .bar b{position:absolute;inset:0 auto 0 0;background:var(--v03)}
+.meter .bar.clip b{background:#d6336c}
+.meter output{grid-column:2;font-size:12px}
+.viz{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.card h3{margin:0 0 4px;font-size:13px;font-weight:700;color:var(--mute)}
+.card canvas{width:100%;height:130px;display:block}
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:12px}
+@media (max-width:520px){.groups{grid-template-columns:1fr}}
+.grp h3{display:flex;justify-content:space-between;align-items:baseline}
+.prm{display:grid;grid-template-columns:76px minmax(120px,1fr) 42px 72px 20px;gap:6px;align-items:center;min-height:32px}
+.prm label{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prm input[type=range]{width:100%;accent-color:var(--ink)}
+.prm select{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:30px;font-size:13px}
+.prm output{font-size:13px;text-align:right}
+.prm .u{color:var(--mute);font-size:12px}
+.prm button{border:0;background:none;cursor:pointer;color:var(--hot);font-size:15px;padding:0;visibility:hidden;min-height:28px}
+.prm.chg label{color:var(--hot)}.prm.chg button{visibility:visible}
+.mods .prm{grid-template-columns:76px 1fr 1fr 42px 20px}
+.out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media (max-width:900px){.out{grid-template-columns:1fr}}
+.out textarea{width:100%;height:210px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px;resize:vertical}
+.out ul{margin:0;padding-left:18px;font-size:13px;max-height:210px;overflow:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.tog{display:inline-flex;align-items:center;gap:8px;min-height:42px}.tog input{width:20px;height:20px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.row input[type=text]{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:4px 10px;font-size:15px}
+.kb{display:flex;height:90px;margin:12px 0 0;user-select:none;touch-action:none;position:relative}
+.kb div{flex:1;border:1px solid var(--line);border-radius:0 0 6px 6px;background:var(--panel);margin-right:-1px}
+.kb div.k{position:absolute;top:0;height:56%;background:var(--ink);border-radius:0 0 4px 4px;z-index:1}
+.kb div.on{background:var(--hot)!important}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+</style></head><body>
+<div class="app">
+<nav class="side" aria-label="Sons">
+<h1>Labo de sons</h1>
+<p>Le moteur du firmware (CORE <b class="num">__CORE__</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
+<div class="seg" role="group" aria-label="Firmware"><button id="pN" aria-pressed="true">Normale</button><button id="pK" aria-pressed="false">Kids</button></div>
+<input type="search" id="q" placeholder="Chercher un son" aria-label="Chercher un son">
+<div class="legend" id="legend"></div>
+<div id="list"></div>
+</nav>
+<main>
+<div class="top">
+<h2 id="title">…<small id="sub"></small></h2>
+<button class="btn main" id="play">Jouer</button>
+<label>Démo <select id="demo"></select></label>
+<label>BPM <input type="number" id="bpm" min="60" max="180" step="1" class="num"></label>
+<button class="btn" id="ab" aria-pressed="false" title="Écouter le son d'origine, sans tes changements">Original</button>
+<div class="meter num"><span>Crête</span><div class="bar" id="mPk"><b></b></div><span>RMS</span><div class="bar" id="mRms"><b></b></div><output id="mTxt">–</output></div>
+</div>
+<div class="viz">
+<div class="card"><h3>Spectre en direct</h3><canvas id="cSpec"></canvas></div>
+<div class="card"><h3>Filtre <span id="fTxt" class="num"></span></h3><canvas id="cFilt"></canvas></div>
+<div class="card"><h3>Enveloppe d'amplitude <span id="aTxt" class="num"></span></h3><canvas id="cAenv"></canvas></div>
+<div class="card"><h3>Enveloppe du filtre <span id="feTxt" class="num"></span></h3><canvas id="cFenv"></canvas></div>
+</div>
+<div class="groups" id="groups"></div>
+<div class="card" style="margin-top:12px"><h3>Clavier</h3>
+<div class="kb" id="kb" aria-label="Clavier : clique ou tape Q S D F G H J K (Z E T Y U pour les noires)"></div>
+<p class="note">Joue le son à la souris ou avec les touches Q S D F G H J K (noires Z E T Y U), W / X pour changer d'octave. Arrête la démo pour l'entendre seul.</p></div>
+<div class="out">
+<div class="card"><h3>Pour le firmware</h3>
+<div class="row"><input type="text" id="cname" aria-label="Nom de la table" class="num"><button class="btn" id="copy">Copier la table C</button></div>
+<textarea id="code" readonly aria-label="Table C du son"></textarea>
+<p class="note" id="codeNote"></p></div>
+<div class="card"><h3>Tes changements <span id="nChg"></span></h3><ul id="chg"></ul>
+<div class="row"><button class="btn" id="reset">Revenir au son d'origine</button></div>
+<p class="note">Tes réglages restent dans ce navigateur, son par son. La réverbe est celle du clavier (réglage global), elle ne va pas dans le son.</p></div>
+</div>
+<div class="card" style="margin-top:12px"><h3>Émulateur FM-1</h3>
+<p class="note" style="margin-top:0">Les sons que tu as changés ici (les sons de dev) jouent aussi dans l'émulateur du FM-1, sans refaire de firmware : ouvre l'émulateur, puis envoie-les. Seulement les sons du firmware : les candidats n'y sont pas encore.</p>
+<div class="row"><a class="btn" id="emuOpen" href="emu/" target="_blank" rel="noopener">Ouvrir l'émulateur</a>
+<button class="btn" id="emuSend">Envoyer mes sons de dev</button>
+<label class="tog"><input type="checkbox" id="emuLive"> En direct à chaque réglage</label>
+<button class="btn" id="emuSave">Enregistrer en .json</button></div>
+<p class="note num" id="emuTxt"></p></div>
+</main></div>
+<script>
+{
+const ROWS=__ROWS__;
+const FAM=__FAM__;
+const VA_ENUM=__VA_ENUM__, DR_ENUM=__DR_ENUM__;
+const WASM="__WASM__";
+const V={'0.0.3':['--v003','0.0.3'],'0.1':['--v01','0.1'],'0.3.0':['--v03','0.3.0'],'studio':['--vst','modifié (studio)'],'new':['--vnew','nouveau (studio)'],'cand':['--vcand','candidat']};
+const DEMOS={acid:['Ligne acid',130],bass:['Riff de basse',120],line:['Ligne de basse',120],lead:['Mélodie',124],keys:['Accords',110],pad:['Nappes',90],dark:['Sombre',90],perc:['Percussions',110],fx:['Effets',100],hits:['Coups',100],tune:['Comptine',110],drums:['Rythme',110],none:['Rien (clavier seul)',120]};
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}},del(k){try{localStorage.removeItem(k)}catch(_){}}};
+
+/* ---------- the engine */
+let e,F32L,F32R;
+const bytes=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
+const str=p=>{const b=new Uint8Array(e.memory.buffer);let t='';for(let i=p;b[i];i++)t+=String.fromCharCode(b[i]);return t};
+let SR=48000;
+function engineInit(sr){SR=sr;e.ova_init(sr);F32L=new Float32Array(e.memory.buffer,e.ova_left(),512);F32R=new Float32Array(e.memory.buffer,e.ova_right(),512)}
+
+/* ---------- the catalog: every row gets its sound number from the engine's names */
+const ids={};
+function mapIds(){const n=e.ova_count();for(let i=0;i<n;i++)ids[str(e.ova_name(i))]=i;for(let k=0;k<16;k++){const t=str(e.ova_name(192+k));if(t)ids['DRUMS '+t]=192+k}}
+const CANDS=[{n:'AQUA BASS v2',id:300,v:'cand',dm:'line',note:'plus aquatique : résonance, phaser qui bulle, delay sombre, petit « bloop » de hauteur'},
+{n:'AQUA BASS v1',id:302,v:'cand',dm:'line',note:'la première version, pour comparer'},{n:'ACID BASS',id:301,v:'cand',dm:'acid',note:'carré façon 303, l’accent ouvre le filtre'}];
+let profile='normal',cur=null;
+
+function renderList(){const q=$('q').value.trim().toUpperCase(),L=$('list');L.textContent='';
+ const add=(title,items)=>{if(!items.length)return;const h=document.createElement('div');h.className='fam';h.textContent=title;L.append(h);
+  for(const r of items){const b=document.createElement('button');b.className='snd';b.innerHTML='<i></i><span></span><small></small>';
+   b.querySelector('i').style.background='var('+V[r.v][0]+')';b.querySelector('span').textContent=r.n;b.querySelector('small').textContent=r.id;
+   b.onclick=()=>select(r);if(cur&&cur.id===r.id)b.setAttribute('aria-current','true');L.append(b)}};
+ add('CANDIDATS',CANDS.filter(r=>!q||r.n.includes(q)));
+ const fams=FAM[profile==='normal'?'normale':'kids'];
+ for(const f of fams)add(f,ROWS.filter(r=>r.b[profile]&&r.b[profile][0]===f&&r.b[profile][1]!=='-'&&r.id!=null&&(!q||r.n.includes(q))));}
+function legend(){$('legend').innerHTML=Object.values(V).map(([c,t])=>'<span><i style="background:var('+c+')"></i>'+t+'</span>').join('')}
+
+/* ---------- parameters: groups, units, the SOUND EDIT value */
+const VA_GROUPS=[['Oscillateurs',/^(OSC|PW$)/],['Mélange',/^MIX_/],['Filtre',/^(CUTOFF|RESO|FILTER_MODE|FENV_AMT|KEYTRACK|VEL_FILTER)$/],
+ ['Enveloppe du filtre',/^F_/],['Enveloppe d’amplitude',/^(A_|VEL_SENS)/],['LFO 1',/^LFO1_/],['LFO 2',/^LFO2_/],['Jeu',/^(GLIDE|MONO)$/],
+ ['Matrice de modulation',/^MOD/],['Saturation et grain',/^(DRIVE|DRIVE_MODE|CRUSH)$/],['Chorus et phaser',/^(CHORUS|PHASER)_/],['Delay',/^DELAY_/],['Niveau',/^VOLUME$/]];
+const DR_GROUPS=[['Kit',/^(TUNE|DECAY)$/],['Grosse caisse',/^KICK_/],['Caisse claire',/^SNARE_/],['Charley',/^HAT_/],['Clap et toms',/^(CLAP|TOM)_/],['Niveaux',/^LEVEL_/],['Sortie du kit',/^(CUTOFF|RESO|DRIVE|BASS|TREBLE|VOLUME)$/]];
+const BIP=/^(FENV_AMT|OSC2_FINE|MOD\d_AMT)$/;
+const ex=(v,lo,hi)=>lo*Math.pow(hi/lo,v);
+const ms=s=>s<1?(s*1000<10?(s*1000).toFixed(1):Math.round(s*1000))+' ms':s.toFixed(2)+' s';
+const hz=f=>f<1000?(f<10?f.toFixed(2):Math.round(f))+' Hz':(f/1000).toFixed(f<10000?2:1)+' kHz';
+function unit(n,v){if(drum()){
+  if(n==='TUNE')return fmtSign(Math.round((v-.5)*24))+' dt';if(n==='DECAY')return '×'+ex(v,.25,4).toFixed(2);if(n==='CUTOFF')return '';return ''}
+ switch(n){case'F_ATTACK':case'F_DECAY':case'F_RELEASE':case'A_ATTACK':case'A_DECAY':case'A_RELEASE':return ms(ex(v,.001,8));
+ case'LFO1_RATE':case'LFO2_RATE':return hz(ex(v,.05,30));case'PHASER_RATE':return hz(ex(v,.03,6));
+ case'GLIDE':return v<.01?'off':ms(ex(v,.005,2));case'DELAY_TIME':return ms(ex(v,.02,16384/44117.647));
+ case'CUTOFF':return hz(440*Math.pow(2,(20+115*v-69)/12));case'FENV_AMT':{const s=(v-.5)*144;return fmtSign(Math.round(s))+' dt'}
+ case'OSC2_FINE':return fmtSign(Math.round((v-.5)*100))+' ct';case'PW':return Math.round(50+90*(v-.5))+' %';default:return ''}}
+const fmtSign=n=>n>0?'+'+n:''+n;
+function kbVal(id,n,v){const c=e.ova_choices(id);if(c&&c!==49)return null;if(c===49)return fmtSign(Math.min(48,Math.floor(v*49))-24);
+ if(!drum()&&BIP.test(n))return fmtSign(Math.round(v*200)-100);return ''+Math.round(v*100)}
+const drum=()=>e.ova_is_drum();
+const ENUM=()=>drum()?DR_ENUM:VA_ENUM;
+
+let orig=[],rows={};
+function buildParams(){const G=$('groups');G.textContent='';rows={};const en=ENUM(),n=e.ova_pcount();
+ const used=new Set();
+ for(const [title,re] of (drum()?DR_GROUPS:VA_GROUPS)){const ids=[];for(let i=0;i<n;i++)if(!used.has(i)&&re.test(en[i])){ids.push(i);used.add(i)}if(!ids.length)continue;
+  const c=document.createElement('section');c.className='card grp'+(title.startsWith('Matrice')?' mods':'');c.innerHTML='<h3></h3>';c.querySelector('h3').textContent=title;
+  if(title.startsWith('Matrice')){for(let m=1;m<=4;m++){const s=en.indexOf('MOD'+m+'_SRC'),d=en.indexOf('MOD'+m+'_DST'),a=en.indexOf('MOD'+m+'_AMT');
+    const r=document.createElement('div');r.className='prm';r.innerHTML='<label>Mod '+m+'</label>';r.append(ctl(s),ctl(d),ctl(a));const o=document.createElement('output');o.className='num';r.append(o);
+    const b=document.createElement('button');b.textContent='↺';b.title='Remettre';b.onclick=()=>{for(const i of[s,d,a])setP(i,orig[i]);refresh()};r.append(b);c.append(r);
+    rows[s]=rows[d]=rows[a]={el:r,ids:[s,d,a],out:o,mod:true}}}
+  else for(const i of ids){const r=document.createElement('div');r.className='prm';const l=document.createElement('label');l.textContent=str(e.ova_pname(i));l.title=(drum()?'DR_P_':'VA_P_')+en[i];
+   const o=document.createElement('output');o.className='num';const u=document.createElement('span');u.className='u num';
+   const b=document.createElement('button');b.textContent='↺';b.title='Remettre la valeur du son';b.onclick=()=>{setP(i,orig[i]);refresh()};
+   r.append(l,ctl(i),o,u,b);c.append(r);rows[i]={el:r,ids:[i],out:o,u}}
+  if(title==='Delay'||title==='Sortie du kit')c.append(reverbRow());
+  G.append(c)}}
+function ctl(i){const c=e.ova_choices(i);let x;
+ if(c&&c!==49){x=document.createElement('select');for(let k=0;k<c;k++){const o=document.createElement('option');o.value=k;o.textContent=str(e.ova_choice(i,k));x.append(o)}
+  x.onchange=()=>{setP(i,(+x.value+.5)/c);refresh()}}
+ else{x=document.createElement('input');x.type='range';x.min=0;x.max=1;x.step=c===49?1/48:1/256;x.oninput=()=>{setP(i,c===49?(Math.round(x.value*48)+.5)/49:+x.value);refresh()}}
+ x.dataset.id=i;x.setAttribute('aria-label',str(e.ova_pname(i)));return x}
+function reverbRow(){const r=document.createElement('div');r.className='prm';r.innerHTML='<label title="la réverbe du clavier">Réverbe</label>';
+ const lv=document.createElement('input');lv.type='range';lv.min=0;lv.max=7;lv.step=1;lv.value=rev.l;lv.setAttribute('aria-label','Réverbe');
+ const sz=document.createElement('select');sz.innerHTML='<option value=0>ROOM</option><option value=1>HALL</option>';sz.value=rev.h;sz.setAttribute('aria-label','Taille de la réverbe');
+ const o=document.createElement('output');o.className='num';const f=()=>{rev.l=+lv.value;rev.h=+sz.value;e.ova_reverb(rev.l,rev.h);o.textContent=rev.l?Math.round(rev.l/7*100)+' %':'off';store.set('ovalab:rev',rev)};
+ lv.oninput=f;sz.onchange=f;f();r.append(lv,o,sz);return r}
+const rev=store.get('ovalab:rev')||{l:0,h:0};
+
+function setP(i,v){e.ova_pset(i,v);if(!ab)save()}
+function vals(){const n=e.ova_pcount(),a=[];for(let i=0;i<n;i++)a.push(e.ova_pget(i));return a}
+function save(){const a=vals(),d={};a.forEach((v,i)=>{if(Math.abs(v-orig[i])>1e-6)d[i]=v});if(Object.keys(d).length)store.set('ovalab:'+cur.id,d);else store.del('ovalab:'+cur.id);if($('emuLive').checked&&cur.id<300)liveSend()}
+
+/* ---------- the dev sounds for the FM-1 emulator: every factory sound changed here, its changes (parameter id: value) */
+const chan='BroadcastChannel' in self?new BroadcastChannel('openvalive-dev-sounds'):null;
+function devSet(){const sounds={};try{for(let k=0;k<localStorage.length;k++){const m=/^ovalab:(\d+)$/.exec(localStorage.key(k));if(!m||+m[1]>=300)continue;
+  const d=store.get(localStorage.key(k));if(d&&Object.keys(d).length)sounds[m[1]]={name:nameOf(+m[1]),params:d}}}catch(_){}
+ return{format:'openvalive-dev-sounds',version:1,core:'__CORE__',whole:true,sounds}}
+const nameOf=id=>{const r=ROWS.find(x=>x.id===id);return r?r.n:''+id};
+function emuSay(t){$('emuTxt').textContent=t}
+function devSend(){const s=devSet(),n=Object.keys(s.sounds).length;if(!chan){emuSay('Ce navigateur ne peut pas parler à l’émulateur : enregistre le .json et charge-le dans l’émulateur.');return}
+ chan.postMessage(s);emuSay(n?n+' son(s) de dev envoyé(s) : '+Object.values(s.sounds).map(x=>x.name).join(', ')+'. L’émulateur doit être ouvert dans ce navigateur.':'Aucun son de dev : l’émulateur reprend les sons du firmware.')}
+let liveT=0;function liveSend(){clearTimeout(liveT);liveT=setTimeout(devSend,150)}
+
+function refresh(){const a=vals(),en=ENUM();let nchg=0;const L=$('chg');L.textContent='';
+ for(const k in rows){const i=+k,R=rows[i];if(R.mod&&R.ids[0]!==i)continue;
+  const changed=R.ids.some(j=>Math.abs(a[j]-orig[j])>1e-6);R.el.classList.toggle('chg',changed);
+  for(const j of R.ids){const x=R.el.querySelector('[data-id="'+j+'"]');const c=e.ova_choices(j);
+   if(x.tagName==='SELECT')x.value=Math.min(c-1,Math.floor(a[j]*c));else if(document.activeElement!==x)x.value=c===49?Math.min(48,Math.floor(a[j]*49))/48:a[j]}
+  if(R.mod){R.out.textContent=fmtSign(Math.round(a[R.ids[2]]*200)-100)}else{const kv=kbVal(i,en[i],a[i]);R.out.textContent=kv==null?'':kv;R.u.textContent=unit(en[i],a[i])}
+  for(const j of R.ids)if(Math.abs(a[j]-orig[j])>1e-6){nchg++;const li=document.createElement('li');li.className='num';
+   li.textContent=str(e.ova_pname(j))+' : '+show(j,orig[j])+' ⟶ '+show(j,a[j]);L.append(li)}}
+ $('nChg').textContent=nchg?'('+nchg+')':'';if(!nchg)L.innerHTML='<li>Aucun : c’est le son tel qu’il est dans le firmware.</li>';
+ code(a);curves(a)}
+function show(j,v){const c=e.ova_choices(j);if(c&&c!==49)return str(e.ova_choice(j,Math.min(c-1,Math.floor(v*c))));const en=ENUM()[j];const u=unit(en,v);const k=kbVal(j,en,v);return k+(u?' ('+u+')':'')}
+
+/* the sound as the firmware writes it: its changes over INIT (a kit: its parameters) */
+function code(a){const nm=($('cname').value||'MY_SOUND').toUpperCase().replace(/[^A-Z0-9_]/g,'_');let out=[];
+ if(drum()){a.forEach((v,i)=>out.push('['+'DR_P_'+DR_ENUM[i]+'] = '+v.toFixed(4)+'f'));$('code').value='/* '+cur.n+' */\n'+chunk(out,2).join(',\n')+',';
+  $('codeNote').textContent='Les valeurs du kit, une par paramètre (le format des kits dans engine_drum.c).';return}
+ a.forEach((v,i)=>{if(Math.abs(v-e.ova_init_value(i))>1e-6)out.push('{VA_P_'+VA_ENUM[i]+', Q('+(+v.toFixed(4))+(Number.isInteger(+v.toFixed(4))?'.0':'')+'f)}')});
+ $('code').value='static const va_change_t '+nm+'[] = {\n'+chunk(out,3).join(',\n')+',\n};';
+ $('codeNote').textContent=out.length+' changements par rapport à INIT, à coller dans engine_va_presets.c (le volume se recale ensuite avec tools/levels).'}
+const chunk=(a,n)=>{const r=[];for(let i=0;i<a.length;i+=n)r.push('    '+a.slice(i,i+n).join(', '));return r};
+
+/* ---------- curves */
+function cv(id){const c=$(id),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==w*r){c.width=w*r;c.height=h*r}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+ const cs=getComputedStyle(document.body);return{g,w,h,ink:cs.color,mute:cs.getPropertyValue('--mute'),line:cs.getPropertyValue('--line'),hot:cs.getPropertyValue('--hot')}}
+function grid(C,xs){const{g,w,h,line,mute}=C;g.strokeStyle=line;g.fillStyle=mute;g.font='11px Archivo, system-ui, sans-serif';g.lineWidth=1;for(const[x,t]of xs){g.beginPath();g.moveTo(x,0);g.lineTo(x,h-14);g.stroke();g.fillText(t,x+2,h-3)}}
+function env(id,A,D,S,R,sign,label){const C=cv(id),{g,w,h}=C,hold=Math.max(.15*(A+D+R),.08),T=A+D+hold+R,X=t=>t/T*(w-4)+2,Y=v=>(h-18)-(v*(h-26));
+ grid(C,[[X(0),'0'],[X(A+D),ms(A+D)],...(X(A+D+hold)<w-52?[[X(A+D+hold),'relâche']]:[])]);
+ g.strokeStyle=sign<0?C.hot:C.ink;g.lineWidth=2;g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(A),Y(1));
+ for(let k=1;k<=40;k++){const t=k/40;g.lineTo(X(A+t*D),Y(S+(1-S)*Math.exp(-5*t)))}g.lineTo(X(A+D+hold),Y(S));
+ for(let k=1;k<=40;k++){const t=k/40;g.lineTo(X(A+D+hold+t*R),Y(S*Math.exp(-5*t)))}g.stroke();$(label[0]).textContent=label[1]}
+function filt(a){const en=VA_ENUM,C=cv('cFilt'),{g,w,h}=C;const P=n=>a[en.indexOf(n)];
+ const lo=Math.log(20),hi=Math.log(20000),X=f=>(Math.log(f)-lo)/(hi-lo)*w,Y=db=>(h-16)*(1-(db+36)/(36+30));
+ grid(C,[[X(100),'100'],[X(1000),'1k'],[X(10000),'10k']]);
+ const fc=440*Math.pow(2,(20+115*P('CUTOFF')-69)/12),k=2-1.96*P('RESO'),mode=Math.min(3,Math.floor(P('FILTER_MODE')*4));
+ const draw=(f0,col,wd)=>{g.strokeStyle=col;g.lineWidth=wd;g.beginPath();for(let x=0;x<=w;x+=2){const f=Math.exp(lo+x/w*(hi-lo)),u=f/f0,re=1-u*u,im=k*u,den=Math.hypot(re,im);
+  const num=[1,u*u,k*u,Math.abs(1-u*u)][mode===0?0:mode===2?1:mode===1?2:3],db=20*Math.log10(Math.max(1e-6,num/den));x?g.lineTo(x,Y(Math.max(-36,Math.min(30,db)))):g.moveTo(x,Y(Math.max(-36,db)))}g.stroke()};
+ const amt=(P('FENV_AMT')-.5)*144;if(Math.abs(amt)>.5){const f2=fc*Math.pow(2,amt/12);draw(Math.min(30000,Math.max(10,f2)),C.mute,1)}
+ draw(fc,C.ink,2);$('fTxt').textContent=' '+['LP','BP','HP','NOTCH'][mode]+' · '+hz(fc)+' · Q '+(1/k).toFixed(1)+(Math.abs(amt)>.5?' · gris : enveloppe au sommet':'')}
+function curves(a){if(drum()){for(const id of['cFilt','cAenv','cFenv'])cv(id);$('fTxt').textContent=' (le filtre du kit : CUTOFF et Reso dans « Sortie du kit »)';$('aTxt').textContent=$('feTxt').textContent='';return}
+ const en=VA_ENUM,P=n=>a[en.indexOf(n)],t=n=>ex(P(n),.001,8);filt(a);
+ env('cAenv',t('A_ATTACK'),t('A_DECAY'),P('A_SUSTAIN'),t('A_RELEASE'),1,['aTxt',' A '+ms(t('A_ATTACK'))+' · D '+ms(t('A_DECAY'))+' · S '+Math.round(P('A_SUSTAIN')*100)+' % · R '+ms(t('A_RELEASE'))]);
+ const amt=(P('FENV_AMT')-.5)*144;env('cFenv',t('F_ATTACK'),t('F_DECAY'),P('F_SUSTAIN'),t('F_RELEASE'),amt,['feTxt',' '+fmtSign(Math.round(amt))+' dt · D '+ms(t('F_DECAY'))+' · S '+Math.round(P('F_SUSTAIN')*100)+' %'])}
+
+/* ---------- audio: the demo phrase in a loop, sample-exact */
+let ctx,node,an,seq={ev:[],len:1,pos:0,idx:0},playing=false,held=new Set(),meter={pk:0,ss:0,n:0,hold:0,clip:0};
+function phrase(dm,bpm){const E=[],add=(at,len,n,v)=>E.push([at,len,n,v]);let steps=32;
+ if(dm==='acid'){const n=[45,45,57,45,48,45,52,55,45,45,57,45,50,52,55,45];for(let r=0;r<2;r++)for(let i=0;i<16;i++)add(r*16+i,i%3===2?1.2:.6,n[i],i%4===0||i===7?127:80)}
+ else if(dm==='bass'){const n=[40,40,52,40,43,40,47,45];for(let r=0;r<4;r++)for(let i=0;i<8;i++)add(r*8+i,.8,n[i],i%4===0?120:95)}
+ else if(dm==='line'){const L=[[0,1.5,40,120],[2,.8,40,80],[3,.8,52,100],[4,1.2,43,120],[6,.8,40,80],[7,1.3,47,110],[8,.8,40,120],[9,.8,40,80],[10,1.3,45,100],[12,.8,40,120],[13,1.4,43,90],[14,.8,47,110],[15,.8,52,80]];for(let r=0;r<2;r++)for(const[a,l,n,v]of L)add(r*16+a,l,n,v)}
+ else if(dm==='lead'){const n=[69,0,72,74,76,0,74,72,69,0,67,69,72,0,0,0];for(let r=0;r<2;r++)for(let i=0;i<16;i++)if(n[i])add(r*16+i,1.6,n[i],105)}
+ else if(dm==='keys'){const c=[[60,64,67],[57,60,64],[53,57,60],[55,59,62]];for(let k=0;k<4;k++)for(const v of c[k]){add(k*8,3.5,v,95);add(k*8+4,1.5,v,80);add(k*8+6,1.5,v,80)}}
+ else if(dm==='pad'){const c=[[57,60,64,71],[53,57,60,64]];for(let k=0;k<2;k++)for(const v of c[k])add(k*16,15,v,90)}
+ else if(dm==='dark'){add(0,30,45,95);add(0,30,52,85);add(16,14,48,80)}
+ else if(dm==='perc'){const p='L.MML.H.LLM.H.MH';for(let r=0;r<2;r++)for(let i=0;i<16;i++)if(p[i]!=='.')add(r*16+i,1,p[i]==='L'?50:p[i]==='M'?57:64,i%4===0?120:85)}
+ else if(dm==='fx'){add(0,6,60,110);add(8,6,67,110);add(16,3,72,110);add(24,6,55,110)}
+ else if(dm==='hits'){[60,64,67,72,67,60].forEach((n,i)=>add(i*4,1,n,110));steps=24}
+ else if(dm==='tune'){[60,60,67,67,69,69,67,0,65,65,64,64,62,60].forEach((n,i)=>{if(n)add(i*2,1.6,n,100)});steps=28}
+ else if(dm==='drums'){for(let r=0;r<2;r++)for(let i=0;i<16;i++){const t=r*16+i;if(i%4===0)add(t,.5,36,120);if(i===4||i===12)add(t,.5,38,110);if(i%2===0)add(t,.5,42,i%4===2?95:70);if(i===14)add(t,.5,46,90);if(i===10&&r)add(t,.5,39,100);if(i===7)add(t,.5,45,80)}}
+ const st=60/bpm/4*SR,len=Math.round(steps*st),ev=[];
+ for(const[a,l,n,v]of E){ev.push({t:Math.round(a*st),n,v});ev.push({t:(Math.round((a+l)*st)-1)%len,n,v:0})}
+ ev.sort((x,y)=>x.t-y.t||(x.v?1:-1));return{ev,len,pos:0,idx:0}}
+function setPhrase(){const p=phrase($('demo').value,+$('bpm').value||120);e.ova_panic();seq=p}
+function process(ev){const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1),n=L.length;let i=0;const loop=playing&&$('demo').value!=='none';
+ while(i<n){if(loop)while(seq.idx<seq.ev.length&&seq.ev[seq.idx].t<=seq.pos){const x=seq.ev[seq.idx++];e.ova_note(x.n,x.v)}
+  let c=Math.min(n-i,512);if(loop){const nt=seq.idx<seq.ev.length?seq.ev[seq.idx].t:seq.len;c=Math.max(1,Math.min(c,nt-seq.pos))}
+  e.ova_render(c);for(let k=0;k<c;k++){const l=F32L[k],r=F32R[k];L[i+k]=l;R[i+k]=r;const a=Math.max(Math.abs(l),Math.abs(r));if(a>meter.pk)meter.pk=a;meter.ss+=l*l;}meter.n+=c;i+=c;
+  if(loop){seq.pos+=c;if(seq.pos>=seq.len){seq.pos=0;seq.idx=0}}}}
+async function audio(){if(ctx)return;ctx=new AudioContext({latencyHint:'interactive'});if(ctx.sampleRate!==SR){const keep=vals();engineInit(ctx.sampleRate);e.ova_load(cur.id);keep.forEach((v,i)=>e.ova_pset(i,v));e.ova_reverb(rev.l,rev.h);setPhrase()}
+ node=ctx.createScriptProcessor(1024,0,2);node.onaudioprocess=process;an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=.75;node.connect(an);an.connect(ctx.destination);requestAnimationFrame(frame)}
+async function toggle(){await audio();await ctx.resume();playing=!playing;if(playing)setPhrase();else e.ova_panic();$('play').textContent=playing?'Arrêter':'Jouer';$('play').setAttribute('aria-pressed',playing)}
+const spec=new Float32Array(2048);
+function frame(){requestAnimationFrame(frame);
+ if(meter.n>SR*.12){const pkdb=20*Math.log10(meter.pk+1e-9),rms=10*Math.log10(meter.ss/meter.n+1e-12);meter.hold=Math.max(pkdb,meter.hold-0.6);if(meter.pk>=.99)meter.clip=performance.now();
+  const w=d=>Math.max(0,Math.min(100,(d+48)/48*100))+'%';$('mPk').firstChild.style.width=w(meter.hold);$('mRms').firstChild.style.width=w(rms);$('mPk').classList.toggle('clip',performance.now()-meter.clip<1500);
+  $('mTxt').textContent=(meter.hold>-90?meter.hold.toFixed(1):'–')+' dB crête · '+(rms>-90?rms.toFixed(1):'–')+' dB RMS';meter.pk=meter.ss=meter.n=0}
+ const C=cv('cSpec'),{g,w,h}=C;an.getFloatFrequencyData(spec);const lo=Math.log(20),hi=Math.log(20000),bin=ctx.sampleRate/an.fftSize;
+ grid(C,[[(Math.log(100)-lo)/(hi-lo)*w,'100'],[(Math.log(1000)-lo)/(hi-lo)*w,'1k'],[(Math.log(10000)-lo)/(hi-lo)*w,'10k']]);
+ g.fillStyle=C.ink;g.globalAlpha=.85;g.beginPath();g.moveTo(0,h-14);for(let x=0;x<=w;x+=2){const f=Math.exp(lo+x/w*(hi-lo)),b=Math.min(2047,Math.round(f/bin));const d=spec[b];g.lineTo(x,(h-14)*(1-Math.max(0,Math.min(1,(d+100)/90))))}g.lineTo(w,h-14);g.fill();g.globalAlpha=1}
+
+/* ---------- choosing a sound */
+function select(r){cur=r;e.ova_panic();e.ova_load(r.id);orig=vals();const saved=store.get('ovalab:'+r.id);if(saved)for(const k in saved)e.ova_pset(+k,saved[k]);
+ $('title').firstChild.textContent=r.n+' ';$('sub').textContent=(r.note?r.note+' · ':'')+'son n° '+r.id+' · '+V[r.v][1]+(saved?' · avec tes réglages':'');
+ $('cname').value=(r.f||r.n).toUpperCase().replace(/[^A-Z0-9]+/g,'_');
+ const dm=r.id>=192&&r.id<300?'drums':r.dm;$('demo').value=dm;$('bpm').value=DEMOS[dm][1];ab=false;$('ab').setAttribute('aria-pressed','false');
+ buildParams();refresh();if(playing)setPhrase();renderList();store.set('ovalab:last',r.id)}
+let ab=false,edited=null;
+$('ab').onclick=()=>{ab=!ab;$('ab').setAttribute('aria-pressed',ab);if(ab){edited=vals();orig.forEach((v,i)=>e.ova_pset(i,v))}else{edited.forEach((v,i)=>e.ova_pset(i,v))}refresh()};
+$('reset').onclick=()=>{orig.forEach((v,i)=>e.ova_pset(i,v));store.del('ovalab:'+cur.id);ab=false;$('ab').setAttribute('aria-pressed','false');refresh();if($('emuLive').checked)liveSend()};
+$('emuSend').onclick=devSend;
+$('emuSave').onclick=()=>{const b=new Blob([JSON.stringify(devSet(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='openvalive-dev-sounds.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('emuLive').onchange=()=>{if($('emuLive').checked)devSend()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').value);$('copy').textContent='Copiée'}catch(_){$('code').select();$('copy').textContent='Sélectionnée, fais Ctrl+C'}setTimeout(()=>$('copy').textContent='Copier la table C',1600)};
+$('cname').oninput=()=>code(vals());
+$('play').onclick=toggle;$('demo').onchange=()=>{$('bpm').value=DEMOS[$('demo').value][1];if(playing)setPhrase()};$('bpm').onchange=()=>{if(playing)setPhrase()};
+$('q').oninput=renderList;
+for(const[b,p]of[['pN','normal'],['pK','kids']])$(b).onclick=()=>{profile=p;$('pN').setAttribute('aria-pressed',p==='normal');$('pK').setAttribute('aria-pressed',p==='kids');renderList()};
+for(const k in DEMOS){const o=document.createElement('option');o.value=k;o.textContent=DEMOS[k][0];$('demo').append(o)}
+
+/* ---------- the little keyboard */
+let oct=4;const WH=[0,2,4,5,7,9,11,12],BK={1:0,3:1,6:3,8:4,10:5},KEYS={q:0,z:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12};
+function kb(){const K=$('kb');K.textContent='';const keys=[];for(let o=0;o<2;o++)for(const s of WH.slice(0,7)){const d=document.createElement('div');d.dataset.n=12*o+s;K.append(d);keys.push(d)}
+ const top=document.createElement('div');top.dataset.n=24;K.append(top);
+ const ww=100/15;for(let o=0;o<2;o++)for(const s in BK){const d=document.createElement('div');d.className='k';d.dataset.n=12*o+(+s);d.style.left=((o*7+BK[s]+1)*ww-ww*.3)+'%';d.style.width=ww*.6+'%';K.append(d)}
+ const on=(n,el)=>{if(held.has(n))return;held.add(n);audio().then(()=>ctx.resume());e.ova_note(n,105);el&&el.classList.add('on')},off=(n,el)=>{held.delete(n);e.ova_note(n,0);el&&el.classList.remove('on')};
+ K.onpointerdown=ev=>{const d=ev.target.closest('[data-n]');if(!d)return;K.setPointerCapture(ev.pointerId);const n=12*oct+ +d.dataset.n;d._n=n;on(n,d);K._last=d};
+ K.onpointerup=K.onpointercancel=()=>{const d=K._last;if(d){off(d._n,d);K._last=null}};
+ addEventListener('keydown',ev=>{if(ev.repeat||ev.target.matches('input[type=text],input[type=search],input[type=number],textarea'))return;const k=ev.key.toLowerCase();
+  if(k==='w'){oct=Math.max(1,oct-1);return}if(k==='x'){oct=Math.min(7,oct+1);return}if(k in KEYS){on(12*oct+KEYS[k],K.querySelector('[data-n="'+KEYS[k]+'"]'))}});
+ addEventListener('keyup',ev=>{const k=ev.key.toLowerCase();if(k in KEYS)off(12*oct+KEYS[k],K.querySelector('[data-n="'+KEYS[k]+'"]'))})}
+
+/* ---------- start */
+WebAssembly.instantiate(bytes,{}).then(({instance})=>{e=instance.exports;e._initialize&&e._initialize();engineInit(48000);mapIds();
+ for(const r of ROWS)r.id=ids[r.n];legend();kb();e.ova_reverb(rev.l,rev.h);
+ const last=store.get('ovalab:last');select(CANDS.find(r=>r.id===last)||ROWS.find(r=>r.id===last)||CANDS[0]);
+ addEventListener('resize',()=>curves(vals()))}).catch(err=>{$('title').firstChild.textContent='Le moteur ne démarre pas : '+err.message+'. Recharge la page.'});
+}
+</script></body></html>
