@@ -62,6 +62,8 @@ def main():
     ap.add_argument("--emcc", default=os.environ.get("EMCC", "emcc"))
     ap.add_argument("--emu", help="a built FM-1 emulator (targets/fm1/build/emu) to copy into site/emu/")
     ap.add_argument("--emu-kids", help="the kids one (targets/fm1-kids/build/emu) to copy into site/emu-kids/")
+    ap.add_argument("--emu-url", default="emu/", help="where the page finds the emulator (the site: ../emu/)")
+    ap.add_argument("--emu-kids-url", default="emu-kids/", help="where it finds the kids one (the site: ../emu-kids/)")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
     SITE.mkdir(exist_ok=True)
@@ -76,8 +78,11 @@ def main():
            *sorted(str(p.relative_to(CORE)) for p in (CORE / "core/engines/drum").glob("*.c"))]
     cmd = [a.emcc, "-O3", "-I.", "-Icore/api", f'-DOLS_VA_BUILT="{OUT / "va_all.h"}"', "--no-entry",
            "-s", "STANDALONE_WASM=1", "-s", "ERROR_ON_UNDEFINED_SYMBOLS=1", "-s", "INITIAL_MEMORY=4194304",
-           "-s", "TOTAL_STACK=65536", str(HERE / "ova_web.c"), *src, "-o", str(OUT / "ova.wasm")]
+           "-s", "STACK_SIZE=65536", str(HERE / "ova_web.c"), *src, "-o", str(OUT / "ova.wasm")]
     r = subprocess.run(cmd, cwd=CORE, capture_output=True, text=True)
+    if r.returncode and "STACK_SIZE" in r.stderr:      # an Emscripten before 3.1.25 calls it TOTAL_STACK
+        cmd = [c.replace("STACK_SIZE=", "TOTAL_STACK=") for c in cmd]
+        r = subprocess.run(cmd, cwd=CORE, capture_output=True, text=True)
     if r.returncode:
         sys.stderr.write(r.stderr)
         raise SystemExit("build: the engine did not compile (emcc)")
@@ -113,7 +118,8 @@ def main():
     page = (HERE / "lab.html").read_text()
     for k, v in {"__ROWS__": json.dumps(rows, ensure_ascii=False), "__FAM__": json.dumps({"normale": fam_n, "kids": fam_k}),
                  "__VA_ENUM__": json.dumps(va_enum), "__DR_ENUM__": json.dumps(dr_enum),
-                 "__WASM__": base64.b64encode(wasm).decode(), "__CORE__": core}.items():
+                 "__WASM__": base64.b64encode(wasm).decode(), "__CORE__": core,
+                 "__EMU__": a.emu_url, "__EMU_KIDS__": a.emu_kids_url}.items():
         page = page.replace(k, v)
     (SITE / "index.html").write_text(page)
     print(f"sound lab: {len(rows)} sounds, {len(va_enum)} + {len(dr_enum)} parameters, engine {len(wasm)} B, CORE {core}"

@@ -84,7 +84,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <div class="app">
 <nav class="side" aria-label="Sons">
 <h1>Labo de sons</h1>
-<p>Le moteur du firmware (CORE <b class="num">v0.3.0-85-g266195c</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
+<p>Le moteur du firmware (CORE <b class="num">v0.3.0-86-g471a944</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
 <div class="seg" role="group" aria-label="Firmware"><button id="pN" aria-pressed="true">Normale</button><button id="pK" aria-pressed="false">Kids</button></div>
 <input type="search" id="q" placeholder="Chercher un son" aria-label="Chercher un son">
 <div class="legend" id="legend"></div>
@@ -221,7 +221,7 @@ function save(){const a=vals(),d={};a.forEach((v,i)=>{if(Math.abs(v-orig[i])>1e-
 const chan='BroadcastChannel' in self?new BroadcastChannel('openvalive-dev-sounds'):null;
 function devSet(){const sounds={};try{for(let k=0;k<localStorage.length;k++){const m=/^ovalab:(\d+)$/.exec(localStorage.key(k));if(!m||+m[1]>=300)continue;
   const d=store.get(localStorage.key(k));if(d&&Object.keys(d).length)sounds[m[1]]={name:nameOf(+m[1]),params:d}}}catch(_){}
- return{format:'openvalive-dev-sounds',version:1,core:'v0.3.0-85-g266195c',whole:true,sounds}}
+ return{format:'openvalive-dev-sounds',version:1,core:'v0.3.0-86-g471a944',whole:true,sounds}}
 const nameOf=id=>{const r=ROWS.find(x=>x.id===id);return r?r.n:''+id};
 function emuSay(t){$('emuTxt').textContent=t}
 function devSend(){const s=devSet(),n=Object.keys(s.sounds).length;if(!chan){emuSay('Ce navigateur ne peut pas parler à l’émulateur : enregistre le .json et charge-le dans l’émulateur.');return}
@@ -329,7 +329,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').va
 $('cname').oninput=()=>code(vals());
 $('play').onclick=toggle;$('demo').onchange=()=>{$('bpm').value=DEMOS[$('demo').value][1];if(playing)setPhrase()};$('bpm').onchange=()=>{if(playing)setPhrase()};
 $('q').oninput=renderList;
-for(const[b,p]of[['pN','normal'],['pK','kids']])$(b).onclick=()=>{profile=p;$('pN').setAttribute('aria-pressed',p==='normal');$('pK').setAttribute('aria-pressed',p==='kids');renderList();const w=$('emuWhich'),u=p==='kids'?'emu-kids/':'emu/';if(w.value!==u){w.value=u;w.onchange()}};
+for(const[b,p]of[['pN','normal'],['pK','kids']])$(b).onclick=()=>{profile=p;$('pN').setAttribute('aria-pressed',p==='normal');$('pK').setAttribute('aria-pressed',p==='kids');renderList();const w=$('emuWhich'),u=w.options[p==='kids'?1:0].value;if(w.value!==u){w.value=u;w.onchange()}};
 for(const k in DEMOS){const o=document.createElement('option');o.value=k;o.textContent=DEMOS[k][0];$('demo').append(o)}
 
 /* ---------- the little keyboard */
