@@ -151,6 +151,10 @@ What the FM-1 adds to it for dev sounds:
 | `targets/fm1/web/emu/app_worklet.js` | worklet side: takes the page's dev sounds and calls the exports |
 | `targets/fm1/web/emu/app.js` | page side: listens to the lab, loads a `.json`, keeps the dev sounds, the **Dev sounds** and **Forget dev sounds** buttons |
 
+The kids target (`targets/fm1-kids`, made by `scripts/profile.sh kids`) takes these files too: its emulator has the
+same dev sounds. In the lab it is served in `emu-kids/`, its saved settings kept apart from the normal emulator's
+(`build.py` renames their keys).
+
 fm1-base picks these files up by itself: `app.js` and `app_worklet.js` in a target's `web/emu/` folder become the app's
 own part of the page and of the worklet.
 
@@ -210,8 +214,11 @@ cd OpenVALive_FM-1
 # 1. the emulator, with dev sounds
 python3 ~/fm1-base/tools/build.py targets/fm1 --web
 
-# 2. the lab (in the va/ submodule's CORE), with the emulator next to it
-python3 va/tools/sound_lab/build.py --emu targets/fm1/build/emu
+# 1b. the kids emulator (its folder made by scripts/profile.sh)
+sh scripts/profile.sh kids && python3 ~/fm1-base/tools/build.py targets/fm1-kids --web
+
+# 2. the lab (in the va/ submodule's CORE), with both emulators next to it
+python3 va/tools/sound_lab/build.py --emu targets/fm1/build/emu --emu-kids targets/fm1-kids/build/emu
 
 # 3. both, served together
 cd va/tools/sound_lab/site && python3 -m http.server 8000

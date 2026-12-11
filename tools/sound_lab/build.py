@@ -5,6 +5,7 @@
     python3 tools/sound_lab/build.py              (from the CORE checkout; needs emcc, Emscripten)
     python3 tools/sound_lab/build.py --emu DIR    also copies a built FM-1 emulator (DIR: the fm1 target's build/emu)
                                                   into site/emu/, where the page's "Open the emulator" goes
+    ... --emu-kids DIR                            the kids emulator (targets/fm1-kids/build/emu) into site/emu-kids/
 
 What it does, in order (docs/_EN/25-sound-lab-inside.md tells it at length):
   1. va_all.h: core/engines/va/va_built.h with every sound built (the lab plays them all, built or not)
@@ -60,6 +61,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--emcc", default=os.environ.get("EMCC", "emcc"))
     ap.add_argument("--emu", help="a built FM-1 emulator (targets/fm1/build/emu) to copy into site/emu/")
+    ap.add_argument("--emu-kids", help="the kids one (targets/fm1-kids/build/emu) to copy into site/emu-kids/")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
     SITE.mkdir(exist_ok=True)
@@ -117,16 +119,21 @@ def main():
     print(f"sound lab: {len(rows)} sounds, {len(va_enum)} + {len(dr_enum)} parameters, engine {len(wasm)} B, CORE {core}"
           f" -> {SITE / 'index.html'}")
 
-    if a.emu:
-        emu = Path(a.emu)
+    for src, dst in ((a.emu, "emu"), (a.emu_kids, "emu-kids")):
+        if not src:
+            continue
+        emu = Path(src)
         if not (emu / "app.wasm").exists():
             raise SystemExit(f"build: no emulator in {emu} (build it: fm1-base tools/build.py targets/fm1 --web)")
-        shutil.rmtree(SITE / "emu", ignore_errors=True)
-        shutil.copytree(emu, SITE / "emu", ignore=shutil.ignore_patterns("o2", "web", "*.o"))
+        shutil.rmtree(SITE / dst, ignore_errors=True)
+        shutil.copytree(emu, SITE / dst, ignore=shutil.ignore_patterns("o2", "web", "*.o"))
+        if dst == "emu-kids":                  # its saved settings apart from the normal one's (same site, same keys)
+            page = SITE / dst / "index.html"
+            page.write_text(page.read_text().replace('"openvalive-emu-store"', '"openvalive-kids-emu-store"')
+                            .replace('"openvalive-emu-prefs"', '"openvalive-kids-emu-prefs"'))
         if (emu.parent / "fonts").is_dir():
             shutil.copytree(emu.parent / "fonts", SITE / "fonts", dirs_exist_ok=True)
-        print(f"sound lab: the emulator copied -> {SITE / 'emu'}")
-
+        print(f"sound lab: the emulator copied -> {SITE / dst}")
 
 if __name__ == "__main__":
     main()
