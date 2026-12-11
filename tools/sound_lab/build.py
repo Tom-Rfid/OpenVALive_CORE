@@ -52,6 +52,8 @@ def families(conf):
             order.append(fam)
             continue
         name = line.strip()
+        if "=" in name:                         # the sounds at start (T1 = ACID 303...), not a family's sound
+            continue
         mark = name[0] if name[0] in "~-" else ""
         out[name.lstrip("~-").strip()] = [fam, mark]
     return out, order
