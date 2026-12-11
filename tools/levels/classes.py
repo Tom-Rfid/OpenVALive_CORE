@@ -31,6 +31,11 @@ SOUND_CLASS = {
     'FALL': 'sustained', 'SLIDE': 'sustained', 'HONK': 'sustained', 'ZIP': 'impulsive', 'SPLASH': 'texture',
     'JINGLE': 'percussive', 'XMAS BELLS': 'percussive', 'ELF': 'sustained', 'CRYSTAL': 'percussive', 'HANDCLAP': 'impulsive',
     'OINK': 'impulsive',
+    # added 11 Dec 2026 (acid, psy, pads)
+    'PSY PLUCK': 'percussive', 'ACID 303 DIST': 'percussive', 'ROLLING BASS': 'bass', 'TALKING DRUM': 'percussive',
+    'TRIBAL': 'percussive',
+    'SUPERSAW': 'sustained', 'SHIMMER PAD': 'sustained', 'TAPE PAD': 'sustained', 'AAH PAD': 'sustained',
+    'PSY FX': 'texture', 'SPACE DRONE': 'sustained',
     # sustained: held tones, pads, leads, drones
     'LEAD': 'sustained', 'BRASS': 'sustained', 'ORGAN': 'sustained', 'PAD': 'sustained', 'STRINGS': 'sustained',
     'SWEEP': 'sustained', 'DRONE': 'sustained', 'HOLD': 'sustained', 'WHALE': 'sustained', 'INIT': 'sustained',
@@ -47,7 +52,6 @@ SOUND_CLASS = {
     'HARP': 'percussive', 'GLASS': 'percussive', 'MUSIC BOX': 'percussive',
     # impulsive: under about 80 ms
     'ZAP': 'impulsive', 'LASER': 'impulsive', 'BLIP': 'impulsive', 'CLICK': 'impulsive', 'DROPS': 'impulsive',
-    'TRIBAL': 'impulsive',
     # bass: most of the weight under 90 Hz
     'BASS': 'bass', 'SUB': 'bass', 'DEEP SUB': 'bass', 'BOOM': 'bass', 'RUBBER': 'bass', 'WOBBLE': 'bass',
     'PSY BASS': 'bass', 'REESE': 'bass', 'RUMBLE': 'bass', 'SYNTH BASS': 'bass', 'FAT MONO': 'bass',

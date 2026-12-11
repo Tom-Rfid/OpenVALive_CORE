@@ -197,7 +197,7 @@ typedef enum {
     VA_PRESET_FLUTE,
     VA_PRESET_BAGPIPE,
     VA_PRESET_DROPS,
-    VA_PRESET_TRIBAL,       /* a hand drum: a conga (a resonant band-pass rung by noise) */
+    VA_PRESET_TRIBAL,       /* a hand drum, round and fat, a quick pitch drop */
     /* added 1 Dec 2026 (dev-sons): inspired by the other FM-1 firmwares' colours, never copied */
     VA_PRESET_PWM_PAD,      /* the Juno pad: two squares whose width breathes */
     VA_PRESET_SYNTH_BASS,   /* synthwave bass, for octaves in eighths */
@@ -240,6 +240,16 @@ typedef enum {
     VA_PRESET_CRYSTAL,     /* crystal: two glassy triangles two octaves apart, a shimmering echo */
     VA_PRESET_HANDCLAP,    /* hands that clap, in tune with the keys (higher keys: smaller hands) */
     VA_PRESET_OINK,        /* a pig: a short snorting grunt */
+    VA_PRESET_PSY_PLUCK,    /* a goa pluck, its echo on 3/16 */
+    VA_PRESET_SUPERSAW,     /* detuned saws, chorus: the trance lead */
+    VA_PRESET_ACID_303_DIST,/* acid with drive and echo, accents by velocity */
+    VA_PRESET_PSY_FX,       /* resonant noise swept and chirping */
+    VA_PRESET_ROLLING_BASS, /* the psy rolling bass */
+    VA_PRESET_TALKING_DRUM, /* a hand drum bending down */
+    VA_PRESET_SHIMMER_PAD,  /* octave saws, long echo */
+    VA_PRESET_TAPE_PAD,     /* a worn pad, wow and crush */
+    VA_PRESET_AAH_PAD,      /* a vowel pad */
+    VA_PRESET_SPACE_DRONE,  /* a drone moving by itself */
     VA_PRESET_COUNT
 } va_preset_t;
 

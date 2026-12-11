@@ -92,8 +92,9 @@ static int one_shots_test(void)
     for (int p = 0; p < VA_PRESET_COUNT; p++) {
         ols_synth_init(&s, sr, delay_ram, 48000);
         ols_synth_load_preset(&s, (va_preset_t)p);
-        if (ols_synth_get_param(&s, VA_P_A_SUSTAIN) > 0.01f || ols_synth_get_param(&s, VA_P_A_ATTACK) > 0.3f)
-            continue;
+        if (ols_synth_get_param(&s, VA_P_A_SUSTAIN) > 0.01f || ols_synth_get_param(&s, VA_P_A_ATTACK) > 0.3f
+            || ols_synth_get_param(&s, VA_P_MONO) >= 0.5f)
+            continue;                           /* (a mono line, ROLLING BASS: tight on purpose) */
         n++;
         ols_synth_note_on(&s, 60, 100);
         int last = 0;

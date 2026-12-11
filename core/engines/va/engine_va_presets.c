@@ -56,6 +56,9 @@ const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_HONK] = "HONK", [VA_PRESET_ZIP] = "ZIP", [VA_PRESET_SPLASH] = "SPLASH",
     [VA_PRESET_JINGLE] = "JINGLE", [VA_PRESET_XMAS_BELLS] = "XMAS BELLS", [VA_PRESET_ELF] = "ELF",
     [VA_PRESET_CRYSTAL] = "CRYSTAL", [VA_PRESET_HANDCLAP] = "HANDCLAP", [VA_PRESET_OINK] = "OINK",
+    [VA_PRESET_PSY_PLUCK] = "PSY PLUCK", [VA_PRESET_SUPERSAW] = "SUPERSAW", [VA_PRESET_ACID_303_DIST] = "ACID 303 DIST",
+    [VA_PRESET_PSY_FX] = "PSY FX", [VA_PRESET_ROLLING_BASS] = "ROLLING BASS", [VA_PRESET_TALKING_DRUM] = "TALKING DRUM",
+    [VA_PRESET_SHIMMER_PAD] = "SHIMMER PAD", [VA_PRESET_TAPE_PAD] = "TAPE PAD", [VA_PRESET_AAH_PAD] = "AAH PAD", [VA_PRESET_SPACE_DRONE] = "SPACE DRONE",
 };
 
 /* Choices are spread over 0..1: these values land in the middle of each one. */
@@ -794,18 +797,17 @@ static const va_change_t DROPS[] = {
     {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.5f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.4f)},
     {VA_P_DELAY_TIME, Q(0.45f)}, {VA_P_DELAY_FB, Q(0.45f)}, {VA_P_DELAY_MIX, Q(0.35f)}, {VA_P_VOLUME, Q(1.0f)},
 };
-/* a hand drum (djembe, tom): the triangle and the sub fall a few semitones in 0.1 s (the filter envelope bends the
- * pitch), a slap of noise on the strike, a short skin; each hit a little apart (random pitch), softer played lighter */
-static const va_change_t TRIBAL[] = {        /* a conga: noise and a triangle ringing through a resonant band-pass that
-                                                 * follows the key, a quick pitch drop (heard on a keyboard's speaker) */
-    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC1, Q(1.0f)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.0f)},
-    {VA_P_MIX_NOISE, Q(1.0f)}, {VA_P_FILTER_MODE, Q(FILTER_BP)}, {VA_P_CUTOFF, Q(0.55f)}, {VA_P_RESO, Q(0.72f)},
-    {VA_P_KEYTRACK, Q(1.0f)}, {VA_P_FENV_AMT, Q(0.62f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.41f)},
-    {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))},
-    {VA_P_MOD1_AMT, Q(0.56f)}, {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_RANDOM))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))},
-    {VA_P_MOD2_AMT, Q(0.51f)}, {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.627f)}, {VA_P_A_SUSTAIN, Q(0.0f)},
-    {VA_P_A_RELEASE, Q(0.627f)}, {VA_P_VEL_SENS, Q(0.8f)}, {VA_P_DRIVE, Q(0.8f)}, {VA_P_DELAY_TIME, Q(0.35f)},
-    {VA_P_DELAY_FB, Q(0.25f)}, {VA_P_DELAY_MIX, Q(0.08f)}, {VA_P_VOLUME, Q(1.0f)},
+static const va_change_t TRIBAL[] = {        /* a hand drum, round and fat: a triangle and some sub, a quick pitch drop
+                                                 * (the filter envelope, 60 ms: the attack), warm tube drive, a slap of
+                                                 * noise, a full skin; each hit a little apart */
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_MIX_SUB, Q(0.35f)}, {VA_P_MIX_NOISE, Q(0.22f)},
+    {VA_P_CUTOFF, Q(0.5f)}, {VA_P_RESO, Q(0.15f)}, {VA_P_KEYTRACK, Q(0.5f)}, {VA_P_FENV_AMT, Q(0.7f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.456f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.62f)},
+    {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_RANDOM))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD2_AMT, Q(0.51f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.642f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.642f)},
+    {VA_P_VEL_SENS, Q(0.8f)}, {VA_P_DRIVE, Q(0.68f)}, {VA_P_DRIVE_MODE, Q(0.167f)}, {VA_P_DELAY_TIME, Q(0.35f)},
+    {VA_P_DELAY_FB, Q(0.2f)}, {VA_P_DELAY_MIX, Q(0.08f)}, {VA_P_VOLUME, Q(0.608f)},
 };
 
 /* ---------------------------------------------------------------- added 1 Dec 2026 (dev-sons)
@@ -1104,6 +1106,114 @@ static const va_change_t SPLASH[] = {
     {VA_P_DELAY_TIME, Q(0.35f)}, {VA_P_DELAY_FB, Q(0.3f)}, {VA_P_DELAY_MIX, Q(0.25f)}, {VA_P_VOLUME, Q(1.0f)},
 };
 
+/* --- added 11 Dec 2026 (acid, psy, pads: tools/sound_demos/new_sounds_2026-12.c has their demos) --- */
+
+/* Psy Pluck: the goa riff: two saws a hair apart, a resonant filter snapped shut, an echo on the dotted 1/8 (3/16 at
+ * 145 BPM) */
+static const va_change_t PSY_PLUCK[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_WAVE, Q(WAVE_SAW)}, {VA_P_MIX_OSC2, Q(0.7f)},
+    {VA_P_OSC2_FINE, Q(0.56f)}, {VA_P_CUTOFF, Q(0.4f)}, {VA_P_RESO, Q(0.6f)}, {VA_P_FENV_AMT, Q(0.82f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.5327f)}, {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_KEYTRACK, Q(0.5f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.6144f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.5895f)},
+    {VA_P_DELAY_TIME, Q(0.9665f)}, {VA_P_DELAY_FB, Q(0.55f)}, {VA_P_DELAY_MIX, Q(0.35f)}, {VA_P_VEL_SENS, Q(0.5f)},
+    {VA_P_VOLUME, Q(0.95f)},
+};
+
+/* Supersaw: the trance and psy lead: two detuned saws and a sub through the chorus I+II, open, a touch of echo */
+static const va_change_t SUPERSAW[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_WAVE, Q(WAVE_SAW)}, {VA_P_MIX_OSC2, Q(0.9f)},
+    {VA_P_OSC2_FINE, Q(0.64f)}, {VA_P_MIX_SUB, Q(0.25f)}, {VA_P_CUTOFF, Q(0.8f)}, {VA_P_RESO, Q(0.1f)},
+    {VA_P_FENV_AMT, Q(0.5f)}, {VA_P_A_ATTACK, Q(0.2562f)}, {VA_P_A_DECAY, Q(0.7686f)}, {VA_P_A_SUSTAIN, Q(0.85f)},
+    {VA_P_A_RELEASE, Q(0.6667f)}, {VA_P_CHORUS_MODE, Q(0.875f)}, {VA_P_CHORUS_MIX, Q(0.65f)},
+    {VA_P_DELAY_TIME, Q(0.9545f)}, {VA_P_DELAY_FB, Q(0.35f)}, {VA_P_DELAY_MIX, Q(0.2f)}, {VA_P_VOLUME, Q(0.551f)},
+};
+
+/* Acid 303 Dist: "Acid Tracks": a mono saw, high resonance, the velocity opens the filter (accents), glide on tied
+ * notes, hard drive, an echo on 3/16 */
+static const va_change_t ACID_303_DIST[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_MIX_OSC2, Q(0.0f)}, {VA_P_CUTOFF, Q(0.24f)}, {VA_P_RESO, Q(0.84f)},
+    {VA_P_FENV_AMT, Q(0.76f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.5778f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_KEYTRACK, Q(0.3f)}, {VA_P_VEL_FILTER, Q(0.85f)}, {VA_P_VEL_SENS, Q(0.4f)}, {VA_P_A_ATTACK, Q(0.0f)},
+    {VA_P_A_DECAY, Q(0.6667f)}, {VA_P_A_SUSTAIN, Q(0.6f)}, {VA_P_A_RELEASE, Q(0.3333f)}, {VA_P_MONO, Q(1.0f)},
+    {VA_P_GLIDE, Q(0.3f)}, {VA_P_DRIVE, Q(0.85f)}, {VA_P_DRIVE_MODE, Q(0.5f)}, {VA_P_DELAY_TIME, Q(1.005f)},
+    {VA_P_DELAY_FB, Q(0.4f)}, {VA_P_DELAY_MIX, Q(0.22f)}, {VA_P_VOLUME, Q(0.445f)},
+};
+
+/* Psy Fx: noise through a very resonant band-pass, swept slowly (LFO2) and chirping at random (LFO1 S&H on the
+ * cutoff): breaks */
+static const va_change_t PSY_FX[] = {
+    {VA_P_MIX_OSC1, Q(0.0f)}, {VA_P_MIX_NOISE, Q(1.0f)}, {VA_P_FILTER_MODE, Q(0.375f)}, {VA_P_CUTOFF, Q(0.55f)},
+    {VA_P_RESO, Q(0.92f)}, {VA_P_KEYTRACK, Q(1.0f)}, {VA_P_LFO2_RATE, Q(0.3251f)}, {VA_P_LFO2_WAVE, Q(0.125f)},
+    {VA_P_LFO2_CUTOFF, Q(0.8f)}, {VA_P_LFO1_RATE, Q(0.8118f)}, {VA_P_LFO1_WAVE, Q(0.875f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_LFO1))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_CUTOFF))}, {VA_P_MOD1_AMT, Q(0.72f)},
+    {VA_P_A_ATTACK, Q(0.4353f)}, {VA_P_A_SUSTAIN, Q(1.0f)}, {VA_P_A_RELEASE, Q(0.7438f)},
+    {VA_P_DELAY_TIME, Q(0.9661f)}, {VA_P_DELAY_FB, Q(0.6f)}, {VA_P_DELAY_MIX, Q(0.3f)}, {VA_P_DRIVE, Q(0.3f)},
+    {VA_P_VOLUME, Q(0.331f)},
+};
+
+/* Rolling Bass: the psy rolling bass: a dry mono saw and sub, a tight filter snap, for three 16ths after each beat */
+static const va_change_t ROLLING_BASS[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_MIX_SUB, Q(0.45f)}, {VA_P_CUTOFF, Q(0.3f)}, {VA_P_RESO, Q(0.35f)},
+    {VA_P_FENV_AMT, Q(0.72f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.4556f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.5007f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.3784f)},
+    {VA_P_MONO, Q(1.0f)}, {VA_P_DRIVE, Q(0.45f)}, {VA_P_VEL_SENS, Q(0.3f)}, {VA_P_VOLUME, Q(1.0f)},
+};
+
+/* Talking Drum: a hand drum whose pitch glides down at each hit (the filter envelope bends a triangle) */
+static const va_change_t TALKING_DRUM[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_NOISE, Q(0.15f)}, {VA_P_CUTOFF, Q(0.6f)}, {VA_P_RESO, Q(0.2f)},
+    {VA_P_FENV_AMT, Q(0.6f)}, {VA_P_F_DECAY, Q(0.5778f)}, {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_KEYTRACK, Q(0.5f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.7f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.6518f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.6518f)},
+    {VA_P_DRIVE, Q(0.5f)}, {VA_P_VEL_SENS, Q(0.8f)}, {VA_P_DELAY_TIME, Q(0.8903f)}, {VA_P_DELAY_FB, Q(0.25f)},
+    {VA_P_DELAY_MIX, Q(0.1f)}, {VA_P_VOLUME, Q(0.666f)},
+};
+
+/* Shimmer Pad: psychill: two saws an octave apart, a slow swell, chorus I+II, a long echo feeding back */
+static const va_change_t SHIMMER_PAD[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_COARSE, Q(0.75f)},
+    {VA_P_OSC2_FINE, Q(0.53f)}, {VA_P_MIX_OSC2, Q(0.6f)}, {VA_P_CUTOFF, Q(0.56f)}, {VA_P_RESO, Q(0.2f)},
+    {VA_P_KEYTRACK, Q(0.5f)}, {VA_P_A_ATTACK, Q(0.7889f)}, {VA_P_A_DECAY, Q(0.8457f)}, {VA_P_A_SUSTAIN, Q(1.0f)},
+    {VA_P_A_RELEASE, Q(0.8706f)}, {VA_P_LFO2_RATE, Q(0.1717f)}, {VA_P_LFO2_CUTOFF, Q(0.3f)},
+    {VA_P_CHORUS_MODE, Q(0.875f)}, {VA_P_CHORUS_MIX, Q(0.7f)}, {VA_P_DELAY_TIME, Q(1.0f)}, {VA_P_DELAY_FB, Q(0.78f)},
+    {VA_P_DELAY_MIX, Q(0.42f)}, {VA_P_VOLUME, Q(0.671f)},
+};
+
+/* Tape Pad: a worn pad: a saw and a square, a slow wow on the pitch (LFO1), crushed a little, chorus I */
+static const va_change_t TAPE_PAD[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_FINE, Q(0.54f)},
+    {VA_P_MIX_OSC2, Q(0.5f)}, {VA_P_CUTOFF, Q(0.46f)}, {VA_P_RESO, Q(0.15f)}, {VA_P_A_ATTACK, Q(0.7118f)},
+    {VA_P_A_DECAY, Q(0.8457f)}, {VA_P_A_SUSTAIN, Q(0.9f)}, {VA_P_A_RELEASE, Q(0.7889f)}, {VA_P_LFO1_RATE, Q(0.3435f)},
+    {VA_P_LFO1_WAVE, Q(0.125f)}, {VA_P_LFO1_PITCH, Q(0.05f)}, {VA_P_CRUSH, Q(0.35f)}, {VA_P_CHORUS_MODE, Q(0.375f)},
+    {VA_P_CHORUS_MIX, Q(0.45f)}, {VA_P_DELAY_TIME, Q(0.9545f)}, {VA_P_DELAY_FB, Q(0.3f)}, {VA_P_DELAY_MIX, Q(0.15f)},
+    {VA_P_VOLUME, Q(0.766f)},
+};
+
+/* Aah Pad: a choir "aah": two saws through a fixed band-pass (a vowel), slow movement, a light vibrato, chorus I+II
+ * */
+static const va_change_t AAH_PAD[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_FINE, Q(0.55f)},
+    {VA_P_MIX_OSC2, Q(0.8f)}, {VA_P_FILTER_MODE, Q(0.375f)}, {VA_P_CUTOFF, Q(0.62f)}, {VA_P_RESO, Q(0.55f)},
+    {VA_P_KEYTRACK, Q(0.0f)}, {VA_P_A_ATTACK, Q(0.7438f)}, {VA_P_A_DECAY, Q(0.8457f)}, {VA_P_A_SUSTAIN, Q(1.0f)},
+    {VA_P_A_RELEASE, Q(0.8137f)}, {VA_P_LFO2_RATE, Q(0.2167f)}, {VA_P_LFO2_CUTOFF, Q(0.15f)},
+    {VA_P_LFO1_RATE, Q(0.7199f)}, {VA_P_LFO1_PITCH, Q(0.02f)}, {VA_P_CHORUS_MODE, Q(0.875f)},
+    {VA_P_CHORUS_MIX, Q(0.6f)}, {VA_P_DELAY_TIME, Q(1.0f)}, {VA_P_DELAY_FB, Q(0.5f)}, {VA_P_DELAY_MIX, Q(0.25f)},
+    {VA_P_DRIVE, Q(0.3f)}, {VA_P_VOLUME, Q(0.835f)},
+};
+
+/* Space Drone: a drone that moves by itself: saws a fifth apart and a sub, a slow sweep (LFO2), random steps (LFO1
+ * S&H), phaser, long echo */
+static const va_change_t SPACE_DRONE[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_COARSE, Q(0.6458f)},
+    {VA_P_OSC2_FINE, Q(0.52f)}, {VA_P_MIX_OSC2, Q(0.7f)}, {VA_P_MIX_SUB, Q(0.3f)}, {VA_P_MIX_NOISE, Q(0.08f)},
+    {VA_P_CUTOFF, Q(0.4f)}, {VA_P_RESO, Q(0.5f)}, {VA_P_LFO2_RATE, Q(0.0735f)}, {VA_P_LFO2_WAVE, Q(0.375f)},
+    {VA_P_LFO2_CUTOFF, Q(0.7f)}, {VA_P_LFO1_RATE, Q(0.2801f)}, {VA_P_LFO1_WAVE, Q(0.875f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_LFO1))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_CUTOFF))}, {VA_P_MOD1_AMT, Q(0.6f)},
+    {VA_P_PHASER_RATE, Q(0.15f)}, {VA_P_PHASER_DEPTH, Q(0.6f)}, {VA_P_PHASER_MIX, Q(0.4f)},
+    {VA_P_A_ATTACK, Q(0.8457f)}, {VA_P_A_SUSTAIN, Q(1.0f)}, {VA_P_A_RELEASE, Q(0.8909f)}, {VA_P_DELAY_TIME, Q(1.0f)},
+    {VA_P_DELAY_FB, Q(0.7f)}, {VA_P_DELAY_MIX, Q(0.35f)}, {VA_P_VOLUME, Q(0.665f)},
+};
+
 /* a synth sound left out (sounds.conf "-", va_built.h VA_ON_x 0): no changes, its table unused and dropped; a theme
  * (profiles/) brings its own list */
 #include "../../../profiles/select.h"
@@ -1276,6 +1386,16 @@ static const struct {
     [VA_PRESET_CRYSTAL] = CHANGES(CRYSTAL),
     [VA_PRESET_HANDCLAP] = CHANGES(HANDCLAP),
     [VA_PRESET_OINK] = CHANGES(OINK),
+    [VA_PRESET_PSY_PLUCK] = CHANGES(PSY_PLUCK),
+    [VA_PRESET_SUPERSAW] = CHANGES(SUPERSAW),
+    [VA_PRESET_ACID_303_DIST] = CHANGES(ACID_303_DIST),
+    [VA_PRESET_PSY_FX] = CHANGES(PSY_FX),
+    [VA_PRESET_ROLLING_BASS] = CHANGES(ROLLING_BASS),
+    [VA_PRESET_TALKING_DRUM] = CHANGES(TALKING_DRUM),
+    [VA_PRESET_SHIMMER_PAD] = CHANGES(SHIMMER_PAD),
+    [VA_PRESET_TAPE_PAD] = CHANGES(TAPE_PAD),
+    [VA_PRESET_AAH_PAD] = CHANGES(AAH_PAD),
+    [VA_PRESET_SPACE_DRONE] = CHANGES(SPACE_DRONE),
 };
 
 void engine_va_load_preset(engine_va_t *e, va_preset_t preset)
