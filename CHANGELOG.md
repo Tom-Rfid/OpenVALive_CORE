@@ -1,6 +1,6 @@
 # Changelog
 
-# Next (dev)
+# v0.4.1 — 11 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.1)
 
 - **Sound lab** (`tools/sound_lab`, online at https://tom-rfid.github.io/OpenVALive_CORE/lab/): the firmware's engines in WebAssembly in one page that opens
   without a server. A sound loops while every parameter turns, with real units, the filter and envelope curves, a live
