@@ -200,6 +200,7 @@ labo envoie sur le canal `openvalive-dev-sounds`, l'émulateur l'écoute. Il fau
 | Où | Le labo | L'émulateur | Ça se parle ? |
 |---|---|---|---|
 | l'artifact « Labo de sons » | `index.html` | `emu/`, affiché dans la page du labo | oui (dans un nouvel onglet, le navigateur peut cloisonner : utilise l'émulateur affiché dans la page) |
+| le site du FM-1 (GitHub Pages) | `tom-rfid.github.io/OpenVALive_FM-1/lab/` | `/emu/`, `/emu-kids/` | oui : la CI du FM-1 (`build.yml`) construit le labo et l'émulateur Kids à chaque déploiement du site (push sur `main`) |
 | un dossier servi en local | `site/index.html` | `site/emu/` (`build.py --emu …`) | oui : `cd tools/sound_lab/site && python3 -m http.server 8000` |
 | le labo ouvert en fichier, l'émulateur en ligne | `file://…` | `tom-rfid.github.io/…/emu/` | non : passe par le `.json` |
 
