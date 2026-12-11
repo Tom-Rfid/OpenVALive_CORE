@@ -84,7 +84,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <div class="app">
 <nav class="side" aria-label="Sons">
 <h1>Labo de sons</h1>
-<p>Le moteur du firmware (CORE <b class="num">569c017</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
+<p>Le moteur du firmware (CORE <b class="num">9ed5233</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
 <div class="seg" role="group" aria-label="Firmware"><button id="pN" aria-pressed="true">Normale</button><button id="pK" aria-pressed="false">Kids</button></div>
 <input type="search" id="q" placeholder="Chercher un son" aria-label="Chercher un son">
 <div class="legend" id="legend"></div>
@@ -221,7 +221,7 @@ function save(){const a=vals(),d={};a.forEach((v,i)=>{if(Math.abs(v-orig[i])>1e-
 const chan='BroadcastChannel' in self?new BroadcastChannel('openvalive-dev-sounds'):null;
 function devSet(){const sounds={};try{for(let k=0;k<localStorage.length;k++){const m=/^ovalab:(\d+)$/.exec(localStorage.key(k));if(!m||+m[1]>=300)continue;
   const d=store.get(localStorage.key(k));if(d&&Object.keys(d).length)sounds[m[1]]={name:nameOf(+m[1]),params:d}}}catch(_){}
- return{format:'openvalive-dev-sounds',version:1,core:'569c017',whole:true,sounds}}
+ return{format:'openvalive-dev-sounds',version:1,core:'9ed5233',whole:true,sounds}}
 const nameOf=id=>{const r=ROWS.find(x=>x.id===id);return r?r.n:''+id};
 function emuSay(t){$('emuTxt').textContent=t}
 function devSend(){const s=devSet(),n=Object.keys(s.sounds).length;if(!chan){emuSay('Ce navigateur ne peut pas parler à l’émulateur : enregistre le .json et charge-le dans l’émulateur.');return}
