@@ -1399,16 +1399,16 @@ static const struct {
 };
 
 #ifdef OLS_DEV_SOUNDS
-static float dev_value[VA_PRESET_COUNT][VA_P_COUNT];
-static uint8_t dev_on[VA_PRESET_COUNT][VA_P_COUNT];
+static float va_dev_value[VA_PRESET_COUNT][VA_P_COUNT];
+static uint8_t va_dev_on[VA_PRESET_COUNT][VA_P_COUNT];
 
 void engine_va_dev_set(int preset, uint16_t id, float value01)
 {
     if (preset < 0 || preset >= VA_PRESET_COUNT || id >= VA_P_COUNT) {
         return;
     }
-    dev_on[preset][id] = value01 >= 0.0f;
-    dev_value[preset][id] = value01 > 1.0f ? 1.0f : value01;
+    va_dev_on[preset][id] = value01 >= 0.0f;
+    va_dev_value[preset][id] = value01 > 1.0f ? 1.0f : value01;
 }
 
 void engine_va_dev_clear(int preset)
@@ -1416,7 +1416,7 @@ void engine_va_dev_clear(int preset)
     for (int p = 0; p < VA_PRESET_COUNT; p++) {
         if (preset < 0 || p == preset) {
             for (int i = 0; i < VA_P_COUNT; i++) {
-                dev_on[p][i] = 0;
+                va_dev_on[p][i] = 0;
             }
         }
     }
@@ -1436,8 +1436,8 @@ void engine_va_load_preset(engine_va_t *e, va_preset_t preset)
         }
 #ifdef OLS_DEV_SOUNDS
         for (int i = 0; i < VA_P_COUNT; i++) {
-            if (dev_on[preset][i]) {
-                engine_va_set_param(e, (uint16_t)i, dev_value[preset][i]);
+            if (va_dev_on[preset][i]) {
+                engine_va_set_param(e, (uint16_t)i, va_dev_value[preset][i]);
             }
         }
 #endif
