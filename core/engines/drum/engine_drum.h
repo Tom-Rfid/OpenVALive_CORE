@@ -104,6 +104,13 @@ typedef struct {
 void engine_drum_init(engine_drum_t *e);
 void engine_drum_load_kit(engine_drum_t *e, dr_kit_t kit);
 
+#ifdef OLS_DEV_SOUNDS
+/* Dev sounds (the sound lab and the browser emulator only), as engine_va_dev_set(): a kit's parameters changed
+ * without a new firmware, laid over the kit's own when it loads. */
+void engine_drum_dev_set(int kit, uint16_t id, float value01);
+void engine_drum_dev_clear(int kit);
+#endif
+
 void  engine_drum_note_on(void *ctx, uint8_t note, uint8_t velocity);
 void  engine_drum_note_off(void *ctx, uint8_t note);
 void  engine_drum_all_notes_off(void *ctx);

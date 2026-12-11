@@ -16,6 +16,7 @@
  *   src/sound_edit.c    SOUND EDIT: every parameter of the selected track's sound (the modulation matrix too)
  *   src/ui_draw.c       screen
  *   src/splash.c        the boot screen (logo and version), for a target that defines APP_SPLASH
+ *   src/dev_sounds.c    the browser emulator's dev sounds from the sound lab (PLAT_WEB with OLS_DEV_SOUNDS only)
  *
  * The DSP and the Live Core (core/) are compiled separately at -O2: see ols_dsp.c.
  */
@@ -47,6 +48,9 @@
 #include "src/sound_fav.c"
 #include "src/ui_draw.c"
 #include "src/splash.c"
+#if defined(PLAT_WEB) && defined(OLS_DEV_SOUNDS)
+#include "src/dev_sounds.c"             /* the browser emulator's dev sounds (the sound lab) */
+#endif
 
 /* Boot: four engines, the Live Core, MIDI mapping, the saved live set. Audio is not running yet. */
 void app_init(void)
