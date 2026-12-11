@@ -317,7 +317,11 @@ $('ab').onclick=()=>{ab=!ab;$('ab').setAttribute('aria-pressed',ab);if(ab){edite
 $('reset').onclick=()=>{orig.forEach((v,i)=>e.ova_pset(i,v));store.del('ovalab:'+cur.id);ab=false;$('ab').setAttribute('aria-pressed','false');refresh();if($('emuLive').checked)liveSend()};
 $('emuSend').onclick=devSend;
 $('emuShow').onclick=()=>{const f=$('emuFrame'),open=f.hidden;if(open&&!f.src)f.src='emu/';f.hidden=!open;$('emuShow').setAttribute('aria-expanded',open);$('emuShow').textContent=open?'Cacher l’émulateur':'Afficher l’émulateur ici';if(open)f.scrollIntoView({behavior:'smooth',block:'start'})};
-$('emuSave').onclick=()=>{const b=new Blob([JSON.stringify(devSet(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='openvalive-dev-sounds.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+/* the .json: in the published artifact through its downloads capability (a plain link does nothing there), elsewhere a link */
+let dl=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+$('emuSave').onclick=async()=>{const text=JSON.stringify(devSet(),null,1),name='openvalive-dev-sounds.json';
+ if(dl){try{await dl.save({filename:name,data:text});emuSay('Enregistré : '+name)}catch(_){emuSay('Enregistrement annulé.')}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('emuLive').onchange=()=>{if($('emuLive').checked)devSend()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').value);$('copy').textContent='Copiée'}catch(_){$('code').select();$('copy').textContent='Sélectionnée, fais Ctrl+C'}setTimeout(()=>$('copy').textContent='Copier la table C',1600)};
 $('cname').oninput=()=>code(vals());
