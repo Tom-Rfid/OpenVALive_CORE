@@ -128,8 +128,8 @@ A sound changed in the lab is a **dev sound**: a firmware sound with your change
 play them **without a new firmware**: it keeps the firmware as it is and lays the changes over the sound each time it
 loads.
 
-1. In the **Émulateur FM-1** card (bottom of the page), pick the firmware (Normale or Kids: it follows the tab on the
-   left), then **Afficher l'émulateur ici** (show the emulator here): it
+1. In the **Émulateurs FM-1 et SMK-37** card (bottom of the page), pick the keyboard (FM-1, FM-1 Kids, SMK-37,
+   SMK-37 Kids: normal / kids follows the tab on the left), then **Afficher l'émulateur ici** (show the emulator here): it
    opens in the page, under the card (or **Dans un nouvel onglet**, in a new tab). Then **Switch on** in the emulator.
 2. Back in the lab: **Envoyer mes sons de dev** (send my dev sounds). The emulator reloads the changed sounds on the
    tracks and on A that play them, and shows "Dev sounds: 1 changed…".

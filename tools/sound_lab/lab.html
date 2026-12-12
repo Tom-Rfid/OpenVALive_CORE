@@ -118,9 +118,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <div class="row"><button class="btn" id="reset">Revenir au son d'origine</button></div>
 <p class="note">Tes réglages restent dans ce navigateur, son par son. La réverbe est celle du clavier (réglage global), elle ne va pas dans le son.</p></div>
 </div>
-<div class="card" style="margin-top:12px"><h3>Émulateur FM-1</h3>
-<p class="note" style="margin-top:0">Les sons que tu as changés ici (les sons de dev) jouent aussi dans l'émulateur du FM-1, sans refaire de firmware : affiche l'émulateur, allume-le (Switch on), puis envoie-les. Seulement les sons du firmware : les candidats n'y sont pas encore.</p>
-<div class="row"><label>Firmware <select id="emuWhich" class="btn" style="min-height:42px"><option value="__EMU__">Normale</option><option value="__EMU_KIDS__">Kids</option></select></label>
+<div class="card" style="margin-top:12px"><h3>Émulateurs FM-1 et SMK-37</h3>
+<p class="note" style="margin-top:0">Les sons que tu as changés ici (les sons de dev) jouent aussi dans les émulateurs du FM-1 et du SMK-37, sans refaire de firmware : affiche l'émulateur, allume-le (Switch on), puis envoie-les. Seulement les sons du firmware : les candidats n'y sont pas encore.</p>
+<div class="row"><label>Clavier <select id="emuWhich" class="btn" style="min-height:42px"><option value="__EMU__">FM-1</option><option value="__EMU_KIDS__">FM-1 Kids</option><option value="__EMU_SMK__">SMK-37</option><option value="__EMU_SMK_KIDS__">SMK-37 Kids</option></select></label>
 <button class="btn" id="emuShow" aria-expanded="false">Afficher l'émulateur ici</button>
 <a class="btn" id="emuOpen" href="__EMU__" target="_blank" rel="noopener">Dans un nouvel onglet</a>
 <button class="btn" id="emuSend">Envoyer mes sons de dev</button>
@@ -329,7 +329,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').va
 $('cname').oninput=()=>code(vals());
 $('play').onclick=toggle;$('demo').onchange=()=>{$('bpm').value=DEMOS[$('demo').value][1];if(playing)setPhrase()};$('bpm').onchange=()=>{if(playing)setPhrase()};
 $('q').oninput=renderList;
-for(const[b,p]of[['pN','normal'],['pK','kids']])$(b).onclick=()=>{profile=p;$('pN').setAttribute('aria-pressed',p==='normal');$('pK').setAttribute('aria-pressed',p==='kids');renderList();const w=$('emuWhich'),u=w.options[p==='kids'?1:0].value;if(w.value!==u){w.value=u;w.onchange()}};
+for(const[b,p]of[['pN','normal'],['pK','kids']])$(b).onclick=()=>{profile=p;$('pN').setAttribute('aria-pressed',p==='normal');$('pK').setAttribute('aria-pressed',p==='kids');renderList();const w=$('emuWhich'),smk=w.selectedIndex>=2,u=w.options[(smk?2:0)+(p==='kids'?1:0)].value;if(w.value!==u){w.value=u;w.onchange()}};
 for(const k in DEMOS){const o=document.createElement('option');o.value=k;o.textContent=DEMOS[k][0];$('demo').append(o)}
 
 /* ---------- the little keyboard */

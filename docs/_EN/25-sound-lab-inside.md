@@ -158,6 +158,20 @@ same dev sounds. In the lab it is served in `emu-kids/`, its saved settings kept
 fm1-base picks these files up by itself: `app.js` and `app_worklet.js` in a target's `web/emu/` folder become the app's
 own part of the page and of the worklet.
 
+### The SMK-37 emulator
+
+It lives in the SMK-37 repository (GPL-3.0), `targets/smk37/web/`:
+
+| File | Job |
+|---|---|
+| `smk_web.c` | the SMK-37's app (`smk37_app.c`, the Live Core, the engines) on a fake SDK and panel, as the host test (`tests/host_test.c`); its exports: the panel (`web_key`, `web_pad`, `web_enc`, `web_fader`, `web_buttons`), the sound (`web_render`, which also runs the control loop once a millisecond of sound), the screen, the LEDs, the pads, the flash, and the dev sounds (`web_dev_*`) |
+| `worklet.js` | the AudioWorklet: the sound, and ~30 times a second the screen, the lights and the flash sectors written |
+| `index.html` | the panel: Felucca SMK's SMK-37 simulator (Chance Roth, GPL-3.0) as FMini-1 (Guilherme Ruppert, GPL-3.0) restyled it, with OpenVALive's labels and wiring; the dev sounds as on the FM-1 |
+
+`python3 targets/smk37/build.py --web [--profile kids]` (emcc, with smk37_open and fm1-base) → `targets/smk37/build/web/`
+(`web-kids/`). The SMK-37's CI builds it at each push, tests it (`tests/emu_test.mjs`) and, on `main`, puts it on the
+site: `tom-rfid.github.io/OpenVALive_SMK-37/emu/` and `/emu-kids/`.
+
 ## 6. A dev sound's path through the firmware's code
 
 ```

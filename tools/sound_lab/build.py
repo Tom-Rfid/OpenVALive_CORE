@@ -66,6 +66,8 @@ def main():
     ap.add_argument("--emu-kids", help="the kids one (targets/fm1-kids/build/emu) to copy into site/emu-kids/")
     ap.add_argument("--emu-url", default="emu/", help="where the page finds the emulator (the site: ../emu/)")
     ap.add_argument("--emu-kids-url", default="emu-kids/", help="where it finds the kids one (the site: ../emu-kids/)")
+    ap.add_argument("--emu-smk-url", default="/OpenVALive_SMK-37/emu/", help="the SMK-37's emulator (its site)")
+    ap.add_argument("--emu-smk-kids-url", default="/OpenVALive_SMK-37/emu-kids/", help="the SMK-37's kids emulator")
     a = ap.parse_args()
     OUT.mkdir(exist_ok=True)
     SITE.mkdir(exist_ok=True)
@@ -121,7 +123,8 @@ def main():
     for k, v in {"__ROWS__": json.dumps(rows, ensure_ascii=False), "__FAM__": json.dumps({"normale": fam_n, "kids": fam_k}),
                  "__VA_ENUM__": json.dumps(va_enum), "__DR_ENUM__": json.dumps(dr_enum),
                  "__WASM__": base64.b64encode(wasm).decode(), "__CORE__": core,
-                 "__EMU__": a.emu_url, "__EMU_KIDS__": a.emu_kids_url}.items():
+                 "__EMU__": a.emu_url, "__EMU_KIDS__": a.emu_kids_url,
+                 "__EMU_SMK__": a.emu_smk_url, "__EMU_SMK_KIDS__": a.emu_smk_kids_url}.items():
         page = page.replace(k, v)
     (SITE / "index.html").write_text(page)
     print(f"sound lab: {len(rows)} sounds, {len(va_enum)} + {len(dr_enum)} parameters, engine {len(wasm)} B, CORE {core}"

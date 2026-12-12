@@ -84,7 +84,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <div class="app">
 <nav class="side" aria-label="Sons">
 <h1>Labo de sons</h1>
-<p>Le moteur du firmware (CORE <b class="num">v0.4.2-2-g0100ee6</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
+<p>Le moteur du firmware (CORE <b class="num">v0.4.2-3-g00f73e4</b>) tourne ici. Choisis un son : il joue en boucle pendant que tu tournes ses paramètres.</p>
 <div class="seg" role="group" aria-label="Firmware"><button id="pN" aria-pressed="true">Normale</button><button id="pK" aria-pressed="false">Kids</button></div>
 <input type="search" id="q" placeholder="Chercher un son" aria-label="Chercher un son">
 <div class="legend" id="legend"></div>
@@ -118,9 +118,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 <div class="row"><button class="btn" id="reset">Revenir au son d'origine</button></div>
 <p class="note">Tes réglages restent dans ce navigateur, son par son. La réverbe est celle du clavier (réglage global), elle ne va pas dans le son.</p></div>
 </div>
-<div class="card" style="margin-top:12px"><h3>Émulateur FM-1</h3>
-<p class="note" style="margin-top:0">Les sons que tu as changés ici (les sons de dev) jouent aussi dans l'émulateur du FM-1, sans refaire de firmware : affiche l'émulateur, allume-le (Switch on), puis envoie-les. Seulement les sons du firmware : les candidats n'y sont pas encore.</p>
-<div class="row"><label>Firmware <select id="emuWhich" class="btn" style="min-height:42px"><option value="emu/">Normale</option><option value="emu-kids/">Kids</option></select></label>
+<div class="card" style="margin-top:12px"><h3>Émulateurs FM-1 et SMK-37</h3>
+<p class="note" style="margin-top:0">Les sons que tu as changés ici (les sons de dev) jouent aussi dans les émulateurs du FM-1 et du SMK-37, sans refaire de firmware : affiche l'émulateur, allume-le (Switch on), puis envoie-les. Seulement les sons du firmware : les candidats n'y sont pas encore.</p>
+<div class="row"><label>Clavier <select id="emuWhich" class="btn" style="min-height:42px"><option value="emu/">FM-1</option><option value="emu-kids/">FM-1 Kids</option><option value="/OpenVALive_SMK-37/emu/">SMK-37</option><option value="/OpenVALive_SMK-37/emu-kids/">SMK-37 Kids</option></select></label>
 <button class="btn" id="emuShow" aria-expanded="false">Afficher l'émulateur ici</button>
 <a class="btn" id="emuOpen" href="emu/" target="_blank" rel="noopener">Dans un nouvel onglet</a>
 <button class="btn" id="emuSend">Envoyer mes sons de dev</button>
@@ -221,7 +221,7 @@ function save(){const a=vals(),d={};a.forEach((v,i)=>{if(Math.abs(v-orig[i])>1e-
 const chan='BroadcastChannel' in self?new BroadcastChannel('openvalive-dev-sounds'):null;
 function devSet(){const sounds={};try{for(let k=0;k<localStorage.length;k++){const m=/^ovalab:(\d+)$/.exec(localStorage.key(k));if(!m||+m[1]>=300)continue;
   const d=store.get(localStorage.key(k));if(d&&Object.keys(d).length)sounds[m[1]]={name:nameOf(+m[1]),params:d}}}catch(_){}
- return{format:'openvalive-dev-sounds',version:1,core:'v0.4.2-2-g0100ee6',whole:true,sounds}}
+ return{format:'openvalive-dev-sounds',version:1,core:'v0.4.2-3-g00f73e4',whole:true,sounds}}
 const nameOf=id=>{const r=ROWS.find(x=>x.id===id);return r?r.n:''+id};
 function emuSay(t){$('emuTxt').textContent=t}
 function devSend(){const s=devSet(),n=Object.keys(s.sounds).length;if(!chan){emuSay('Ce navigateur ne peut pas parler à l’émulateur : enregistre le .json et charge-le dans l’émulateur.');return}
@@ -329,7 +329,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').va
 $('cname').oninput=()=>code(vals());
 $('play').onclick=toggle;$('demo').onchange=()=>{$('bpm').value=DEMOS[$('demo').value][1];if(playing)setPhrase()};$('bpm').onchange=()=>{if(playing)setPhrase()};
 $('q').oninput=renderList;
-for(const[b,p]of[['pN','normal'],['pK','kids']])$(b).onclick=()=>{profile=p;$('pN').setAttribute('aria-pressed',p==='normal');$('pK').setAttribute('aria-pressed',p==='kids');renderList();const w=$('emuWhich'),u=w.options[p==='kids'?1:0].value;if(w.value!==u){w.value=u;w.onchange()}};
+for(const[b,p]of[['pN','normal'],['pK','kids']])$(b).onclick=()=>{profile=p;$('pN').setAttribute('aria-pressed',p==='normal');$('pK').setAttribute('aria-pressed',p==='kids');renderList();const w=$('emuWhich'),smk=w.selectedIndex>=2,u=w.options[(smk?2:0)+(p==='kids'?1:0)].value;if(w.value!==u){w.value=u;w.onchange()}};
 for(const k in DEMOS){const o=document.createElement('option');o.value=k;o.textContent=DEMOS[k][0];$('demo').append(o)}
 
 /* ---------- the little keyboard */

@@ -131,8 +131,8 @@ Un son changé dans le labo est un **son de dev** : un son du firmware avec tes 
 du FM-1 sait les jouer **sans nouveau firmware**. Il garde le firmware tel quel et pose les changements sur le son
 chaque fois qu'il se charge.
 
-1. Dans la carte **Émulateur FM-1** (en bas de la page), choisis le firmware (Normale ou Kids : il suit l'onglet
-   de gauche), puis **Afficher l'émulateur ici** : il s'ouvre dans la page,
+1. Dans la carte **Émulateurs FM-1 et SMK-37** (en bas de la page), choisis le clavier (FM-1, FM-1 Kids, SMK-37,
+   SMK-37 Kids : Normale / Kids suit l'onglet de gauche), puis **Afficher l'émulateur ici** : il s'ouvre dans la page,
    sous la carte (ou **Dans un nouvel onglet**). Puis **Switch on** dans l'émulateur.
 2. Reviens au labo : **Envoyer mes sons de dev**. L'émulateur recharge les sons changés sur les pistes et sur A qui
    les jouent, et affiche « Dev sounds: 1 changed… ».
