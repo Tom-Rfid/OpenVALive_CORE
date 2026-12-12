@@ -59,6 +59,7 @@ const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_PSY_PLUCK] = "PSY PLUCK", [VA_PRESET_SUPERSAW] = "SUPERSAW", [VA_PRESET_ACID_303_DIST] = "ACID 303 DIST",
     [VA_PRESET_PSY_FX] = "PSY FX", [VA_PRESET_ROLLING_BASS] = "ROLLING BASS", [VA_PRESET_TALKING_DRUM] = "TALKING DRUM",
     [VA_PRESET_SHIMMER_PAD] = "SHIMMER PAD", [VA_PRESET_TAPE_PAD] = "TAPE PAD", [VA_PRESET_AAH_PAD] = "AAH PAD", [VA_PRESET_SPACE_DRONE] = "SPACE DRONE",
+    [VA_PRESET_PIANO] = "PIANO",
 };
 
 /* Choices are spread over 0..1: these values land in the middle of each one. */
@@ -1214,6 +1215,18 @@ static const va_change_t SPACE_DRONE[] = {
     {VA_P_DELAY_FB, Q(0.7f)}, {VA_P_DELAY_MIX, Q(0.35f)}, {VA_P_VOLUME, Q(0.665f)},
 };
 
+/* Piano: plain, for a child who plays the real one: a saw and a soft octave above, the brightness falling fast after
+ * the hammer (the filter's envelope, harder with the velocity), the note dying away in ~2.5 s with no sustain, a short
+ * release, a touch of chorus. Velocity matters, as on a piano. */
+static const va_change_t PIANO[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SAW)}, {VA_P_OSC2_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(12))},
+    {VA_P_OSC2_FINE, Q(0.51f)}, {VA_P_MIX_OSC2, Q(0.35f)}, {VA_P_MIX_SUB, Q(0.1f)},
+    {VA_P_CUTOFF, Q(0.42f)}, {VA_P_RESO, Q(0.05f)}, {VA_P_KEYTRACK, Q(0.7f)}, {VA_P_FENV_AMT, Q(0.7f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.6915f)}, {VA_P_F_SUSTAIN, Q(0.12f)}, {VA_P_VEL_FILTER, Q(0.7f)},
+    {VA_P_A_ATTACK, Q(0.077f)}, {VA_P_A_DECAY, Q(0.871f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.635f)},
+    {VA_P_VEL_SENS, Q(0.75f)}, {VA_P_CHORUS_MODE, Q(CHORUS_I)}, {VA_P_CHORUS_MIX, Q(0.25f)}, {VA_P_VOLUME, Q(0.707f)},
+};
+
 /* a synth sound left out (sounds.conf "-", va_built.h VA_ON_x 0): no changes, its table unused and dropped; a theme
  * (profiles/) brings its own list */
 #include "../../../profiles/select.h"
@@ -1396,6 +1409,7 @@ static const struct {
     [VA_PRESET_TAPE_PAD] = CHANGES(TAPE_PAD),
     [VA_PRESET_AAH_PAD] = CHANGES(AAH_PAD),
     [VA_PRESET_SPACE_DRONE] = CHANGES(SPACE_DRONE),
+    [VA_PRESET_PIANO] = CHANGES(PIANO),
 };
 
 #ifdef OLS_DEV_SOUNDS

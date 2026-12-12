@@ -64,6 +64,7 @@
 #define VA_ON_OINK 1
 #define VA_ON_ORGAN 1
 #define VA_ON_PAD 1
+#define VA_ON_PIANO 1
 #define VA_ON_PLATE 0
 #define VA_ON_PLUCK 1
 #define VA_ON_POLY 0

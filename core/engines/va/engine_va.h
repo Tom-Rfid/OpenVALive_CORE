@@ -250,6 +250,7 @@ typedef enum {
     VA_PRESET_TAPE_PAD,     /* a worn pad, wow and crush */
     VA_PRESET_AAH_PAD,      /* a vowel pad */
     VA_PRESET_SPACE_DRONE,  /* a drone moving by itself */
+    VA_PRESET_PIANO,        /* a plain piano, for the kids who play the real one */
     VA_PRESET_COUNT
 } va_preset_t;
 
