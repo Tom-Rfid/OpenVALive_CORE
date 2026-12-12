@@ -839,6 +839,7 @@ static int settings_saving(void) { return saving.step != 0; }
 #define AUTOSAVE_IDLE_MS 3000u
 #define AUTOSAVE_GAP_MS 15000u
 static uint8_t autosave_off;
+static uint8_t autosave_fails;                  /* automatic saves failed in a row: each waits twice as long (up to 4 min) */
 static uint32_t autosave_hands, autosave_last, autosave_seen;
 
 static void autosave_tick(uint32_t now, int touched)
@@ -852,7 +853,8 @@ static void autosave_tick(uint32_t now, int touched)
     }
     if (autosave_off || saving.step || project_pending || ui.splash_until || ui.help
         || (!set_dirty && live.changes == saved_changes)
-        || now - autosave_hands < AUTOSAVE_IDLE_MS || now - autosave_last < AUTOSAVE_GAP_MS) {
+        || now - autosave_hands < AUTOSAVE_IDLE_MS
+        || now - autosave_last < (AUTOSAVE_GAP_MS << (autosave_fails < 4u ? autosave_fails : 4u))) {
         return;
     }
     autosave_last = now;
@@ -924,8 +926,12 @@ static int settings_save_step(void)
         saving.step = 0;
         if (saving.ok) {
             saved_changes = saving.changes;
+            autosave_fails = 0;
         } else {
             set_dirty = 1;
+            if (saving.quiet && autosave_fails < 255u) {
+                autosave_fails++;               /* (a flash that keeps refusing: "SAVE FAILED" not every 15 s) */
+            }
         }
         return 1;
     }

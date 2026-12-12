@@ -1,5 +1,10 @@
 # Changelog
 
+# Next (dev)
+
+- The automatic save that fails (the flash refusing) waits twice as long each time, up to 4 minutes: "SAVE FAILED" no
+  longer every 15 s on a keyboard left alone.
+
 # v0.4.2 — 11 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.2)
 
 - Drums, every key of every kit checked: the four toms tuned up (80 / 105 / 150 / 210 Hz from 64..185, a boom on a
