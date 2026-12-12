@@ -47,7 +47,7 @@ SOUND_CLASS = {
     # percussive: plucked, struck, stabbed, the acid lines
     'ACID 303': 'percussive', 'ACID SQUARE': 'percussive', 'ACID SCREAM': 'percussive', 'ACID DEEP': 'percussive',
     'SQUELCH': 'percussive', 'ACID FOLD': 'percussive', 'TALK': 'percussive', 'PLUCK': 'percussive',
-    'STAB': 'percussive', 'DEEP STAB': 'percussive', 'DUB CHORD': 'percussive', 'VINTAGE KEYS': 'percussive', 'PIANO': 'percussive', 'FM PIANO': 'percussive',
+    'STAB': 'percussive', 'DEEP STAB': 'percussive', 'DUB CHORD': 'percussive', 'VINTAGE KEYS': 'percussive', 'PIANO': 'percussive', 'FM PIANO': 'percussive', 'BOING DRUM': 'percussive', 'TAIKO': 'percussive', 'POP DRUM': 'percussive',
     'ARP': 'percussive', 'METAL': 'percussive', 'PLATE': 'percussive', 'LUTE': 'percussive', 'BLEEP': 'percussive',
     'HARP': 'percussive', 'GLASS': 'percussive', 'MUSIC BOX': 'percussive',
     # impulsive: under about 80 ms

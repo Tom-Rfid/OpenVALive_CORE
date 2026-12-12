@@ -18,6 +18,7 @@
 #define VA_ON_BLEEP 1
 #define VA_ON_BLIP 1
 #define VA_ON_BOING 0
+#define VA_ON_BOING_DRUM 0
 #define VA_ON_BOOM 1
 #define VA_ON_BOUNCE_BASS 0
 #define VA_ON_BRASS 1
@@ -69,6 +70,7 @@
 #define VA_ON_PLATE 1
 #define VA_ON_PLUCK 1
 #define VA_ON_POLY 1
+#define VA_ON_POP_DRUM 0
 #define VA_ON_PSY_BASS 1
 #define VA_ON_PSY_FX 1
 #define VA_ON_PSY_PLUCK 1
@@ -96,6 +98,7 @@
 #define VA_ON_SUPERSAW 1
 #define VA_ON_SWEEP 1
 #define VA_ON_SYNTH_BASS 1
+#define VA_ON_TAIKO 0
 #define VA_ON_TALK 1
 #define VA_ON_TALKING_DRUM 1
 #define VA_ON_TAPE_PAD 1

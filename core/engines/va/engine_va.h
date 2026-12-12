@@ -252,6 +252,9 @@ typedef enum {
     VA_PRESET_SPACE_DRONE,  /* a drone moving by itself */
     VA_PRESET_PIANO,        /* a plain piano, for the kids who play the real one */
     VA_PRESET_FM_PIANO,     /* an 80s FM electric piano: a bell on the attack, a soft body */
+    VA_PRESET_BOING_DRUM,   /* a cartoon spring drum: a big falling "boing", wobbling */
+    VA_PRESET_TAIKO,        /* a manga taiko: a big round "don" */
+    VA_PRESET_POP_DRUM,     /* a toy drum: a bright little "pon" */
     VA_PRESET_COUNT
 } va_preset_t;
 

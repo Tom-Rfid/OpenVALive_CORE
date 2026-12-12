@@ -60,6 +60,7 @@ const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_PSY_FX] = "PSY FX", [VA_PRESET_ROLLING_BASS] = "ROLLING BASS", [VA_PRESET_TALKING_DRUM] = "TALKING DRUM",
     [VA_PRESET_SHIMMER_PAD] = "SHIMMER PAD", [VA_PRESET_TAPE_PAD] = "TAPE PAD", [VA_PRESET_AAH_PAD] = "AAH PAD", [VA_PRESET_SPACE_DRONE] = "SPACE DRONE",
     [VA_PRESET_PIANO] = "PIANO", [VA_PRESET_FM_PIANO] = "FM PIANO",
+    [VA_PRESET_BOING_DRUM] = "BOING DRUM", [VA_PRESET_TAIKO] = "TAIKO", [VA_PRESET_POP_DRUM] = "POP DRUM",
 };
 
 /* Choices are spread over 0..1: these values land in the middle of each one. */
@@ -1239,6 +1240,39 @@ static const va_change_t FM_PIANO[] = {
     {VA_P_VEL_SENS, Q(0.7f)}, {VA_P_CHORUS_MODE, Q(CHORUS_I)}, {VA_P_CHORUS_MIX, Q(0.45f)}, {VA_P_VOLUME, Q(0.707f)},
 };
 
+/* Kids' drums to play on A (the kits are for the tracks and the pads), cartoon and manga. Their pitch drops last 60 ms
+ * and more: shorter, a small speaker does not tell them (doc 23). */
+/* Boing Drum: a cartoon spring: a triangle and an octave square falling a long way in 250 ms, wobbling at 11 Hz */
+static const va_change_t BOING_DRUM[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(12))},
+    {VA_P_MIX_OSC2, Q(0.2f)}, {VA_P_CUTOFF, Q(0.55f)}, {VA_P_KEYTRACK, Q(0.5f)}, {VA_P_FENV_AMT, Q(0.62f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.614f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.8f)},
+    {VA_P_LFO1_RATE, Q(0.845f)}, {VA_P_LFO1_WAVE, Q(LFO_SINE)},
+    {VA_P_MOD2_SRC, Q(MOD_SRC(VA_SRC_LFO1))}, {VA_P_MOD2_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD2_AMT, Q(0.56f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.712f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.635f)},
+    {VA_P_VEL_SENS, Q(0.7f)}, {VA_P_VOLUME, Q(0.619f)},
+};
+/* Taiko: a manga "don": a triangle and its sub with a slap of noise, an 80 ms drop, warm tube drive, a short echo */
+static const va_change_t TAIKO[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_MIX_SUB, Q(0.4f)}, {VA_P_MIX_NOISE, Q(0.3f)},
+    {VA_P_CUTOFF, Q(0.45f)}, {VA_P_RESO, Q(0.1f)}, {VA_P_KEYTRACK, Q(0.5f)}, {VA_P_FENV_AMT, Q(0.7f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.4876f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.6f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.712f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.712f)},
+    {VA_P_DRIVE, Q(0.6f)}, {VA_P_DRIVE_MODE, Q(0.167f)}, {VA_P_VEL_SENS, Q(0.85f)},
+    {VA_P_DELAY_TIME, Q(0.6f)}, {VA_P_DELAY_FB, Q(0.3f)}, {VA_P_DELAY_MIX, Q(0.12f)}, {VA_P_VOLUME, Q(0.619f)},
+};
+/* Pop Drum: a toy "pon": a square and a triangle an octave up, a 60 ms blip down, short, bright, a little chorus */
+static const va_change_t POP_DRUM[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_SQUARE)}, {VA_P_OSC2_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(12))},
+    {VA_P_MIX_OSC2, Q(0.3f)}, {VA_P_CUTOFF, Q(0.6f)}, {VA_P_RESO, Q(0.3f)}, {VA_P_KEYTRACK, Q(0.6f)},
+    {VA_P_FENV_AMT, Q(0.65f)}, {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.4556f)}, {VA_P_F_SUSTAIN, Q(0.0f)},
+    {VA_P_MOD1_SRC, Q(MOD_SRC(VA_SRC_FENV))}, {VA_P_MOD1_DST, Q(MOD_DST(VA_DST_PITCH))}, {VA_P_MOD1_AMT, Q(0.66f)},
+    {VA_P_A_ATTACK, Q(0.0f)}, {VA_P_A_DECAY, Q(0.64f)}, {VA_P_A_SUSTAIN, Q(0.0f)}, {VA_P_A_RELEASE, Q(0.64f)},
+    {VA_P_VEL_SENS, Q(0.7f)}, {VA_P_CHORUS_MODE, Q(CHORUS_I)}, {VA_P_CHORUS_MIX, Q(0.3f)}, {VA_P_VOLUME, Q(0.547f)},
+};
+
 /* a synth sound left out (sounds.conf "-", va_built.h VA_ON_x 0): no changes, its table unused and dropped; a theme
  * (profiles/) brings its own list */
 #include "../../../profiles/select.h"
@@ -1423,6 +1457,9 @@ static const struct {
     [VA_PRESET_SPACE_DRONE] = CHANGES(SPACE_DRONE),
     [VA_PRESET_PIANO] = CHANGES(PIANO),
     [VA_PRESET_FM_PIANO] = CHANGES(FM_PIANO),
+    [VA_PRESET_BOING_DRUM] = CHANGES(BOING_DRUM),
+    [VA_PRESET_TAIKO] = CHANGES(TAIKO),
+    [VA_PRESET_POP_DRUM] = CHANGES(POP_DRUM),
 };
 
 #ifdef OLS_DEV_SOUNDS
