@@ -1,5 +1,11 @@
 # Changelog
 
+# v0.4.4 — 12 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.4)
+
+- Kids: three cartoon drums to play on the keyboard (A), BOING DRUM (a cartoon spring), TAIKO (a manga "don") and
+  POP DRUM (a toy "pon"), with TALKING DRUM, in DRUMS: the family was all kits, which A leaves out, so the keyboard
+  skipped it (the normal firmware: left out).
+
 # v0.4.3 — 12 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.3)
 
 - The sound lab sends its dev sounds to the SMK-37's emulator too (FM-1, FM-1 Kids, SMK-37, SMK-37 Kids).
