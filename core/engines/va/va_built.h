@@ -41,6 +41,7 @@
 #define VA_ON_FALL 0
 #define VA_ON_FAT_MONO 1
 #define VA_ON_FLUTE 1
+#define VA_ON_FM_PIANO 0
 #define VA_ON_FOREST_BASS 1
 #define VA_ON_FROG 0
 #define VA_ON_GLASS 1

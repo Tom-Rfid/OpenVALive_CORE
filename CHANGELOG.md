@@ -2,7 +2,8 @@
 
 # Next (dev)
 
-- Kids: PIANO, a plain piano for the children who play the real one (SOFT family; left out of the normal firmware).
+- Kids: PIANO, a plain piano for the children who play the real one, and FM PIANO, an 80s FM electric piano (SOFT;
+  left out of the normal firmware); LEAD in BAND.
 - The automatic save that fails (the flash refusing) waits twice as long each time, up to 4 minutes: "SAVE FAILED" no
   longer every 15 s on a keyboard left alone.
 

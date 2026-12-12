@@ -251,6 +251,7 @@ typedef enum {
     VA_PRESET_AAH_PAD,      /* a vowel pad */
     VA_PRESET_SPACE_DRONE,  /* a drone moving by itself */
     VA_PRESET_PIANO,        /* a plain piano, for the kids who play the real one */
+    VA_PRESET_FM_PIANO,     /* an 80s FM electric piano: a bell on the attack, a soft body */
     VA_PRESET_COUNT
 } va_preset_t;
 

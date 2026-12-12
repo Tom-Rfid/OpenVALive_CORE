@@ -59,7 +59,7 @@ const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_PSY_PLUCK] = "PSY PLUCK", [VA_PRESET_SUPERSAW] = "SUPERSAW", [VA_PRESET_ACID_303_DIST] = "ACID 303 DIST",
     [VA_PRESET_PSY_FX] = "PSY FX", [VA_PRESET_ROLLING_BASS] = "ROLLING BASS", [VA_PRESET_TALKING_DRUM] = "TALKING DRUM",
     [VA_PRESET_SHIMMER_PAD] = "SHIMMER PAD", [VA_PRESET_TAPE_PAD] = "TAPE PAD", [VA_PRESET_AAH_PAD] = "AAH PAD", [VA_PRESET_SPACE_DRONE] = "SPACE DRONE",
-    [VA_PRESET_PIANO] = "PIANO",
+    [VA_PRESET_PIANO] = "PIANO", [VA_PRESET_FM_PIANO] = "FM PIANO",
 };
 
 /* Choices are spread over 0..1: these values land in the middle of each one. */
@@ -1227,6 +1227,18 @@ static const va_change_t PIANO[] = {
     {VA_P_VEL_SENS, Q(0.75f)}, {VA_P_CHORUS_MODE, Q(CHORUS_I)}, {VA_P_CHORUS_MIX, Q(0.25f)}, {VA_P_VOLUME, Q(0.707f)},
 };
 
+/* FM Piano: the 80s FM electric piano, as near as a VA gets: a soft triangle body and a triangle two octaves up, a bell
+ * on the attack (the filter wide open for a moment then closing on the keytracked body, a little resonance ringing),
+ * slightly detuned for the shimmer, a long decay with a little sustain, chorus. */
+static const va_change_t FM_PIANO[] = {
+    {VA_P_OSC1_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_WAVE, Q(WAVE_TRIANGLE)}, {VA_P_OSC2_COARSE, Q(SEMITONES(24))},
+    {VA_P_OSC2_FINE, Q(0.53f)}, {VA_P_MIX_OSC2, Q(0.4f)},
+    {VA_P_CUTOFF, Q(0.3f)}, {VA_P_RESO, Q(0.25f)}, {VA_P_KEYTRACK, Q(1.0f)}, {VA_P_FENV_AMT, Q(0.78f)},
+    {VA_P_F_ATTACK, Q(0.0f)}, {VA_P_F_DECAY, Q(0.6135f)}, {VA_P_F_SUSTAIN, Q(0.0f)}, {VA_P_VEL_FILTER, Q(0.6f)},
+    {VA_P_A_ATTACK, Q(0.077f)}, {VA_P_A_DECAY, Q(0.846f)}, {VA_P_A_SUSTAIN, Q(0.12f)}, {VA_P_A_RELEASE, Q(0.667f)},
+    {VA_P_VEL_SENS, Q(0.7f)}, {VA_P_CHORUS_MODE, Q(CHORUS_I)}, {VA_P_CHORUS_MIX, Q(0.45f)}, {VA_P_VOLUME, Q(0.707f)},
+};
+
 /* a synth sound left out (sounds.conf "-", va_built.h VA_ON_x 0): no changes, its table unused and dropped; a theme
  * (profiles/) brings its own list */
 #include "../../../profiles/select.h"
@@ -1410,6 +1422,7 @@ static const struct {
     [VA_PRESET_AAH_PAD] = CHANGES(AAH_PAD),
     [VA_PRESET_SPACE_DRONE] = CHANGES(SPACE_DRONE),
     [VA_PRESET_PIANO] = CHANGES(PIANO),
+    [VA_PRESET_FM_PIANO] = CHANGES(FM_PIANO),
 };
 
 #ifdef OLS_DEV_SOUNDS

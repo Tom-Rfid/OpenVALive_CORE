@@ -41,6 +41,7 @@
 #define VA_ON_FALL 1
 #define VA_ON_FAT_MONO 0
 #define VA_ON_FLUTE 1
+#define VA_ON_FM_PIANO 1
 #define VA_ON_FOREST_BASS 0
 #define VA_ON_FROG 1
 #define VA_ON_GLASS 1
@@ -53,7 +54,7 @@
 #define VA_ON_HOOVER 0
 #define VA_ON_JINGLE 1
 #define VA_ON_LASER 1
-#define VA_ON_LEAD 0
+#define VA_ON_LEAD 1
 #define VA_ON_LIVING_PAD 0
 #define VA_ON_LUTE 1
 #define VA_ON_MEOW 1
