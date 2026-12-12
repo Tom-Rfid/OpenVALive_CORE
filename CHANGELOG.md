@@ -1,6 +1,6 @@
 # Changelog
 
-# Next (dev)
+# v0.4.3 — 12 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.3)
 
 - The sound lab sends its dev sounds to the SMK-37's emulator too (FM-1, FM-1 Kids, SMK-37, SMK-37 Kids).
 - Kids: PIANO, a plain piano for the children who play the real one, and FM PIANO, an 80s FM electric piano (SOFT;
