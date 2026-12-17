@@ -52,11 +52,13 @@ static void ledit_open(void)
     ledit.solo = 0;
     ledit.mode = 0;
     ledit.bar = 0;
-    ledit.sel_used = 0;
+    ledit.sel_used = (uint8_t)((plat_buttons() >> BTN_VALIDATE) & 1u);   /* opened by SEL + black key: letting go of
+                                                 * that SEL is not "SEL tapped", it stays in LOOP EDIT */
     ledit.joined = 0;
     ledit.mo = 0;
-    ledit.keys = 0;
     ledit.mutes_in = ledit_mutes();
+    touch_poll();
+    ledit.keys = touch_keys();
     ledit.buttons = plat_buttons();
     send_live(LIVE_NOTE_EDIT, NOTE_EDIT_BEGIN, 0, 0.0f, mirror.track);   /* one undo step for it all */
     lcd_fill(0, 0, 240, 240, C_BLACK);
