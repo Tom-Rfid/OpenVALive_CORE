@@ -81,14 +81,16 @@ static void draw_inf(int32_t cx, int32_t cy, uint16_t c)
 
 /* the header's right: the BPM over the transport (PLAY, REC...), MASTER (dark orange) over the CPU load (dark blue, red
  * past 80 %); `bright`: the BPM in white, bold (the tempo turned) */
-/* The battery, top right, standing up: its level filled from the bottom (green, yellow under 40 %, red under 15 %), the
- * % in it, a lightning bolt in place of the number on USB / charging. A target with a battery defines APP_BATTERY():
- * 0..100 %, -1 not read (nothing drawn), | APP_BATTERY_CHARGING on USB or charging. Without it nothing, and the
- * header's right column keeps its place (STATUS_R). */
+/* The battery: a bar under the header's line, from the middle out to both sides as it is full (no figure): green,
+ * orange under 40 %, red under 15 %, red blinking under 10 %; on USB / charging a pale yellow sweep runs out along it.
+ * A target with a battery defines APP_BATTERY(): 0..100 %, -1 not read (only the line), | APP_BATTERY_CHARGING on
+ * USB or charging. Without it only the line. */
 #define APP_BATTERY_CHARGING 0x100
-#ifdef APP_BATTERY
-static int32_t status_right(void) { return APP_BATTERY() < 0 ? 232 : 219; }
+#define BAT_Y (HEADER_H - 3)                    /* the bar: the header's last 3 rows, the line just above */
+#define BAT_H 3
+static int32_t status_right(void) { return 232; }
 
+#ifdef APP_BATTERY
 static void draw_battery(void)
 {
     int b = APP_BATTERY();
@@ -98,39 +100,37 @@ static void draw_battery(void)
     int charging = (b & APP_BATTERY_CHARGING) != 0;
     int32_t pct = b & 0xFF;
     pct = pct > 100 ? 100 : pct;
-    const int32_t x = 224, y = 4, w = 15, h = 25;        /* the body; its cap above, 6 wide */
-    uint16_t edge = charging ? C_GREEN : C_GRAY;
-    cv_rect(x + 4, y - 3, w - 8, 3, edge);
-    cv_rect(x, y, w, 1, edge);
-    cv_rect(x, y + h - 1, w, 1, edge);
-    cv_rect(x, y, 1, h, edge);
-    cv_rect(x + w - 1, y, 1, h, edge);
-    int32_t in = h - 4, fill = (pct * in + 50) / 100;
-    uint16_t fc = pct < 15 ? RGB(150, 24, 24) : (pct < 40 ? RGB(150, 120, 10) : RGB(26, 110, 50));
-    if (fill > 0) {
-        cv_rect(x + 2, y + 2 + in - fill, w - 4, fill, fc);
-    }
-    if (charging) {                                      /* a bolt: down to the left, across, down to the left again */
-        for (int32_t i = 0; i < 9; i++) {
-            cv_rect(x + 9 - i * 5 / 8, y + 3 + i, 3, 1, C_YELLOW);
-            cv_rect(x + 9 - i * 5 / 8, y + 12 + i, 3, 1, C_YELLOW);
-        }
-        cv_rect(x + 4, y + 11, 8, 2, C_YELLOW);
+    int32_t half = (pct * 120 + 50) / 100;               /* each side, from the middle (x 120) */
+    half = half < 2 ? 2 : half;                          /* (never nothing: a dot in the middle) */
+    uint16_t c = pct < 15 ? RGB(220, 30, 30) : (pct < 40 ? RGB(235, 130, 20) : RGB(40, 180, 70));
+    cv_rect(0, BAT_Y, 240, BAT_H, RGB(28, 28, 28));      /* the empty part: dark */
+    if (pct < 10 && !charging && ((plat_ms() / 400u) & 1u)) {
+        ui.redraw = 1;                                   /* blinking: off half the time */
         return;
     }
-    char t[4];
-    int_text(pct > 99 ? 99 : pct, t);                   /* (two figures fit: full reads 99, the battery full) */
-    cv_text(x + (w - text_w(&FONT_XS, t) + 1) / 2, y + 7, &FONT_XS, t, pct < 15 ? C_RED : C_WHITE);
+    cv_rect(120 - half, BAT_Y, 2 * half, BAT_H, c);
+    if (pct < 10 && !charging) {
+        ui.redraw = 1;
+    }
+    if (charging) {                                      /* a sweep, the middle out to the bar's ends, ~1.2 s */
+        int32_t at = (int32_t)((plat_ms() % 1200u) * (uint32_t)half / 1200u);
+        int32_t w = 8;
+        int32_t x0 = at - w < 0 ? 0 : at - w, x1 = at > half ? half : at;
+        if (x1 > x0) {
+            cv_rect(120 + x0, BAT_Y, x1 - x0, BAT_H, RGB(255, 245, 160));
+            cv_rect(120 - x1, BAT_Y, x1 - x0, BAT_H, RGB(255, 245, 160));
+        }
+        ui.redraw = 1;
+    }
 }
 #else
-static int32_t status_right(void) { return 232; }
 static void draw_battery(void) {}
 #endif
 
+#define STATUS_X (232 - 48 - 26)               /* the status' left edge: MASTER / CPU up to "100%" */
 static void draw_status(int bright)
 {
-    const int32_t r = status_right();                    /* (left of the battery) */
-    draw_battery();
+    const int32_t r = status_right();
     char bpm[16];
     int_text((int32_t)(clock_bpm(&live.clock) + 0.5f), bpm);
     text_cat(bpm, " BPM");
@@ -141,7 +141,7 @@ static void draw_status(int bright)
     cv_text(r - text_w(&FONT_XS, bpm), 0, &FONT_XS, bpm, bright ? C_WHITE : C_GRAY);
     const char *word = transport_word();
     if (edit_loop_on()) {                   /* EDIT making a loop: a red infinity sign in place of PLAY */
-        draw_inf(r - 8, 21, C_RED);
+        draw_inf(r - 8, 19, C_RED);
         ui.redraw = 1;
     } else {
         cv_text(r - text_w(&FONT_XS, word), 14, &FONT_XS, word, transport_colour());
@@ -156,7 +156,15 @@ static void draw_status(int bright)
     }
     int_text((int32_t)pct, vol);
     text_cat(vol, "%");
-    cv_text(r - 48 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, RGB(200, 96, 20));
+#if APP_OUT_LIMITER
+    uint16_t vc = app_limiting ? RGB(235, 40, 40) : RGB(200, 96, 20);   /* red: the limiter takes over 1 dB off */
+    if (app_limiting) {
+        ui.redraw = 1;
+    }
+#else
+    uint16_t vc = RGB(200, 96, 20);
+#endif
+    cv_text(r - 48 - text_w(&FONT_XS, vol), 0, &FONT_XS, vol, vc);
     char cpu[12];
     int_text((int32_t)plat_cpu_pct(), cpu);
     text_cat(cpu, "%");
@@ -223,8 +231,10 @@ static void draw_header(void)
         }
         if (ui.msg_right) {                     /* the layer's black-key gesture, far right */
             cv_text(status_right() - text_w(&FONT_B, ui.msg_right), 6, &FONT_B, ui.msg_right, avol.on ? C_GREEN : C_MINT);
-        } else if (ui.msg_status) {             /* TEMPO: MASTER, CPU and the BPM (bright, as it changes) stay */
-            draw_status(1);
+        } else {                                /* BPM, MASTER, CPU stay in sight over a message (a long one is cut);
+                                                 * TEMPO: the BPM bright, as it changes */
+            cv_rect(STATUS_X - 4, 0, 240 - (STATUS_X - 4), HEADER_H - 4, C_BLACK);
+            draw_status(ui.msg_status);
         }
     } else if (ui.buttons & LAYER_BUTTONS_ALL) {
         /* a layer button held, its title gone (a key tapped): nothing, not the main screen's title */
@@ -261,7 +271,8 @@ static void draw_header(void)
         draw_status(0);
     }
 
-    cv_rect(0, HEADER_H - 1, 240, 1, C_LINE);
+    cv_rect(0, BAT_Y - 1, 240, 1, C_LINE);
+    draw_battery();
     cv_blit(0, 0);
 }
 
@@ -1009,6 +1020,13 @@ static void draw_tracks(void)
 
 /* ------------------------------------------------------------ knobs */
 
+/* the selected line's level for the knob bars (LIVE K4, DIST K4): 0..100 over the whole knob (x1.5 at the top) */
+static void level_value(uint8_t t, float *bar, int32_t *shown)
+{
+    *bar = (ui.on_a ? ui.lv_level : live.track[t].gain) / LEVEL_TOP;
+    *shown = (int32_t)(*bar * 100.0f + 0.5f);
+}
+
 static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **label, const char **text)
 {
     uint8_t t = mirror.track;
@@ -1058,8 +1076,12 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
         *shown = (int32_t)(*bar * 100.0f + 0.5f);
         return;
     }
-    if (set.page == PAGE_DIST) {                    /* DIST: MODE DRIVE CRUSH VOLUME */
+    if (set.page == PAGE_DIST) {                    /* DIST: MODE DRIVE CRUSH LEVEL */
         *label = DIST_NAME[k];
+        if (k == DIST_LEVEL) {
+            level_value(t, bar, shown);             /* the line's level, as on LIVE */
+            return;
+        }
         *bar = dist_value(k);
         *shown = (int32_t)(*bar * 100.0f + 0.5f);
         if (DIST_ID[k] == VA_P_DRIVE_MODE) {
@@ -1106,13 +1128,7 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
         *bar = live.pump;
         break;
     default:
-        if (ui.on_a) {
-            *bar = ui.lv_level / 1.5f;
-            *shown = (int32_t)(*bar * 100.0f + 0.5f);       /* 0..100 over the whole knob (x1.5 at the top) */
-            return;
-        }
-        *bar = live.track[t].gain / 1.5f;
-        *shown = (int32_t)(*bar * 100.0f + 0.5f);
+        level_value(t, bar, shown);
         return;
     }
     *shown = (int32_t)(*bar * 100.0f + 0.5f);

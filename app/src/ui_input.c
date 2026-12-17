@@ -38,7 +38,7 @@
  *                    (the levels brought together over the longest loop), then valid on release (SEL let go first):
  *                    ROTATE < >, REVERSE, (free), EUCLID 3..8 hits; black keys: 1st MUTE ALL 4 (A plays on), 3rd LOOP
  *                    EDIT (at once), 4th CLEAR TRACK (A: every track; valid on release)
- *   FX   pages       keys 1-7 go to SOUND MOOD LIVE SETUP USER EQ (DRUM EQ on drums) DIST at once; black keys, valid
+ *   FX   pages       keys 1-7 go to SOUND MOOD LIVE SETUP USER DIST EQ (DRUM EQ on drums) at once; black keys, valid
  *                    on release: 1st the wheel BEND / PAN (SMK-37), 3rd FX RESET (the line as made)
  *   HOME             1-3 PANIC RESTART STOP, 7 OPTIONS, 8 SOUNDS, 4th black LOOP EDIT, then the quick settings on
  *                    the right: CLOCK IN, CLOCK OUT, FULL MIDI, DRUMS ORIGINAL, DRUMS GM (all valid on release)
@@ -51,7 +51,34 @@
  */
 
 #define FIRST_KEY_NOTE 53           /* key 0 is F3 */
-#define ENCODER_STEP (1.0f / 64.0f) /* one detent = 1/64 of the range */
+#define ENCODER_STEP (1.0f / 64.0f) /* one detent = 1/64 of the range (what is left on it: MOTION's lane) */
+#define STEP_COARSE 0.05f           /* one detent = 5 %: the big 0..100 % controls (DRIVE, ENV, FX, MOOD...) */
+#define STEP_FINE 0.02f             /* 2 %: the levels, CUTOFF and RESO (a filter sweep stays smooth) */
+
+/* a knob's new value: `turn` steps of `step`, on the marks of `step` (a value between two marks goes to the next one
+ * first, so the screen shows round numbers), kept in 0..hi */
+static float knob_step(float v, int32_t turn, float step, float hi)
+{
+    float x = (v + (float)turn * step) / step;
+    int32_t n = x > 0.0f ? (int32_t)(x + 0.5f) : 0;
+    return fm_clampf((float)n * step, 0.0f, hi);
+}
+
+/* the step of an engine parameter on the knobs: CUTOFF, RESO and the levels fine, the rest coarse */
+static float param_step(uint16_t id, const ols_engine_api_t *api)
+{
+    if (api == &ENGINE_VA_API) {
+        return id == VA_P_CUTOFF || id == VA_P_RESO || id == VA_P_VOLUME ? STEP_FINE : STEP_COARSE;
+    }
+    return id == DR_P_CUTOFF || id == DR_P_LEVEL_KICK || id == DR_P_LEVEL_HAT ? STEP_FINE : STEP_COARSE;
+}
+
+/* a level (0..1.5, shown as % of the top) by 2 % of what is shown */
+#define LEVEL_TOP 1.5f
+static float level_step(float v, int32_t turn)
+{
+    return knob_step(v, turn, STEP_FINE * LEVEL_TOP, LEVEL_TOP);
+}
 #define WHITE_KEYS 16
 #define SEL_AVOL 16                             /* SEL + A VOL armed (valid on release): its role's w */
 #define SAVE_ALL 16                             /* SAVE + the 6th black key (SAVE ALL) armed: its role's w */
@@ -1098,14 +1125,14 @@ static void mute_others_key(void)
     app_say("MUTE OTHERS", back ? "OFF" : tr);
 }
 
-/* FX + white keys 1-7: the knob pages, at once (EQ: DRUM EQ on a drum track; DIST: the synth lines and A) */
+/* FX + white keys 1-7: the knob pages, at once, in FX's order (DIST: the synth lines and A; EQ: DRUM EQ on a drum track) */
 static int drum_line(void);
 static int dist_line(void);
 static uint32_t fx_page_of(int w)
 {
-    static const uint8_t PAGE_OF_KEY[FX_PAGE_KEYS] = { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_EQ,
-                                                       PAGE_DIST };
-    return w == 5 && drum_line() ? (uint32_t)PAGE_DRUM : PAGE_OF_KEY[w];
+    static const uint8_t PAGE_OF_KEY[FX_PAGE_KEYS] = { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DIST,
+                                                       PAGE_EQ };
+    return w == 6 && drum_line() ? (uint32_t)PAGE_DRUM : PAGE_OF_KEY[w];
 }
 
 static void fx_page_key(int w)
@@ -1465,6 +1492,8 @@ static void hover_cancel(void);                     /* (below) */
 static int map_align(uint32_t slot, int32_t turn);      /* control_map.c */
 static void map_align_reset(void);
 static void sound_align(uint32_t k);
+static void level_align(void);
+static void dist_align(uint32_t k, float ref);
 
 static void say_sound_taken(uint32_t t, int taken)
 {
@@ -2277,7 +2306,7 @@ static void preset_turn(int32_t step, int family)
 static void live_sound_knob(uint32_t k, int32_t turn)
 {
     uint16_t id = ENGINE_VA_API.macros[k];
-    float value = fm_clampf(engine_va_get_param(&lv, id) + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+    float value = knob_step(engine_va_get_param(&lv, id), turn, param_step(id, &ENGINE_VA_API), 1.0f);
     send_param(T_LIVE, id, value);
     say_int(ENGINE_VA_API.macro_names[k], (int32_t)(value * 100.0f + 0.5f), "");
 }
@@ -2291,7 +2320,7 @@ static void sound_knob(uint32_t k, int32_t turn)
     uint8_t t = mirror.track;
     const ols_engine_api_t *api = track_api(t);
     uint16_t id = api->macros[k];
-    float value = fm_clampf(ui.shadow[t][id] + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+    float value = knob_step(ui.shadow[t][id], turn, param_step(id, api), 1.0f);
     ui.shadow[t][id] = value;
     send_param(t, id, value);
     say_int(api->macro_names[k], (int32_t)(value * 100.0f + 0.5f), "");
@@ -2308,40 +2337,46 @@ static void controller_knob(uint32_t k, int32_t turn)
     say_int(label, value, "");
 }
 
-static void live_knob(uint32_t k, int32_t turn)
+/* LEVEL of the selected line (LIVE's K4 and DIST's K4: the same level, two places to reach it) */
+static void level_knob(int32_t turn)
 {
     uint8_t t = mirror.track;
+    if (ui.on_a) {                              /* A's level */
+        ui.lv_level = level_step(ui.lv_level, turn);
+        lv_gain = ui.lv_level;
+        say_int("A LEVEL", (int32_t)(ui.lv_level * (100.0f / LEVEL_TOP) + 0.5f), "%");     /* 100 % = the top (x1.5) */
+        return;
+    }
+    avol.on = 0;                                /* a level turned by hand: A VOL lets go */
+    ui.level[t] = level_step(ui.level[t], turn);
+    send_live(LIVE_GAIN, 0, 0, ui.level[t], t);
+    say_int("LEVEL", (int32_t)(ui.level[t] * (100.0f / LEVEL_TOP) + 0.5f), "%");
+}
+
+static void live_knob(uint32_t k, int32_t turn)
+{
     switch (k) {
     case 0:                                     /* MORPH between the two last recalled scenes */
         if (mirror.scene_prev < 0) {
             app_say("MORPH", "RECALL 2 SCENES");
             return;
         }
-        ui.morph = fm_clampf(ui.morph + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+        ui.morph = knob_step(ui.morph, turn, STEP_COARSE, 1.0f);
         send_live(LIVE_MORPH, (uint8_t)mirror.scene_prev, (uint16_t)mirror.scene_last, ui.morph, 0);
         say_int("MORPH", (int32_t)(ui.morph * 100.0f + 0.5f), "%");
         break;
     case 1:
-        ui.swing = fm_clampf(ui.swing + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+        ui.swing = knob_step(ui.swing, turn, STEP_COARSE, 1.0f);
         send_live(LIVE_SWING, 0, 0, ui.swing, 0);
         say_int("SWING", (int32_t)(ui.swing * 100.0f + 0.5f), "%");
         break;
     case 2:                                     /* PUMP: the drums duck the other tracks */
-        ui.pump = fm_clampf(ui.pump + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+        ui.pump = knob_step(ui.pump, turn, STEP_COARSE, 1.0f);
         send_live(LIVE_PUMP, 0, 0, ui.pump, 0);
         say_int("PUMP", (int32_t)(ui.pump * 100.0f + 0.5f), "%");
         break;
     default:
-        if (ui.on_a) {                          /* A's level */
-            ui.lv_level = fm_clampf(ui.lv_level + (float)turn * ENCODER_STEP, 0.0f, 1.5f);
-            lv_gain = ui.lv_level;
-            say_int("A LEVEL", (int32_t)(ui.lv_level * (100.0f / 1.5f) + 0.5f), "%");     /* 100 % = the top (x1.5) */
-            break;
-        }
-        avol.on = 0;                            /* a level turned by hand: A VOL lets go */
-        ui.level[t] = fm_clampf(ui.level[t] + (float)turn * ENCODER_STEP, 0.0f, 1.5f);
-        send_live(LIVE_GAIN, 0, 0, ui.level[t], t);
-        say_int("LEVEL", (int32_t)(ui.level[t] * (100.0f / 1.5f) + 0.5f), "%");
+        level_knob(turn);
         break;
     }
     mark_dirty();
@@ -2390,15 +2425,17 @@ static void drum_eq_knob(uint32_t k, int32_t turn)
 {
     uint8_t t = mirror.track;
     uint16_t id = DRUM_EQ_ID[k];
-    float v = fm_clampf(ui.shadow[t][id] + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+    float v = knob_step(ui.shadow[t][id], turn, param_step(id, track_api(t)), 1.0f);
     ui.shadow[t][id] = v;
     send_param(t, id, v);
     say_int(DRUM_EQ_NAME[k], (int32_t)(v * 100.0f + 0.5f), "%");
 }
 
-/* DIST page (a synth line or A, each its own): the drive's MODE (TUBE / HARD / FOLD), DRIVE, CRUSH, VOLUME */
-static const uint16_t DIST_ID[KNOB_COUNT] = { VA_P_DRIVE_MODE, VA_P_DRIVE, VA_P_CRUSH, VA_P_VOLUME };
-static const char *const DIST_NAME[KNOB_COUNT] = { "MODE", "DRIVE", "CRUSH", "VOLUME" };
+/* DIST page (a synth line or A, each its own): the drive's MODE (TUBE / HARD / FOLD), DRIVE, CRUSH, and the line's
+ * LEVEL (the same as LIVE's K4: one level, reached from both pages; the sound's own VOLUME stays in SOUND EDIT) */
+#define DIST_LEVEL 3u
+static const uint16_t DIST_ID[KNOB_COUNT] = { VA_P_DRIVE_MODE, VA_P_DRIVE, VA_P_CRUSH, 0 };
+static const char *const DIST_NAME[KNOB_COUNT] = { "MODE", "DRIVE", "CRUSH", "LEVEL" };
 
 /* the DIST value of the selected line (A: its own sound) */
 static float dist_value(uint32_t k)
@@ -2406,15 +2443,20 @@ static float dist_value(uint32_t k)
     return ui.on_a ? engine_va_get_param(&lv, DIST_ID[k]) : ui.shadow[mirror.track][DIST_ID[k]];
 }
 
-static void dist_knob(uint32_t k, int32_t turn)
+/* returns the value it set (the engine takes it a block later) */
+static float dist_knob(uint32_t k, int32_t turn)
 {
     float v;
+    if (k == DIST_LEVEL) {
+        level_knob(turn);
+        return 0.0f;
+    }
     if (DIST_ID[k] == VA_P_DRIVE_MODE) {        /* one detent, the next mode (the middle of its range) */
         int32_t mode = clamp((int32_t)(dist_value(k) * (float)VA_DRIVE_MODES) + (turn > 0 ? 1 : -1),
                              0, VA_DRIVE_MODES - 1);
         v = ((float)mode + 0.5f) / (float)VA_DRIVE_MODES;
     } else {
-        v = fm_clampf(dist_value(k) + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+        v = knob_step(dist_value(k), turn, STEP_COARSE, 1.0f);
     }
     if (ui.on_a) {
         send_param(T_LIVE, DIST_ID[k], v);
@@ -2427,13 +2469,14 @@ static void dist_knob(uint32_t k, int32_t turn)
     } else {
         say_int(DIST_NAME[k], (int32_t)(v * 100.0f + 0.5f), "%");
     }
+    return v;
 }
 
 /* MACRO page: ENERGY, SPACE, TENSION, DENSITY on every track at once. */
 static void macro_knob(uint32_t k, int32_t turn)
 {
     float *m = &ui.macro[mirror.track][k];      /* MOOD: the selected track's own */
-    *m = fm_clampf(*m + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+    *m = knob_step(*m, turn, STEP_COARSE, 1.0f);
     send_live(LIVE_MACRO, (uint8_t)k, 0, *m, mirror.track);
     say_int(MACRO_NAME[k], (int32_t)(*m * 100.0f + 0.5f), "%");
 }
@@ -2463,6 +2506,16 @@ static void scan_knobs(void)
             if (set.page == PAGE_SOUND && !set.controller) {
                 sound_knob(k, turn);            /* the other tracks follow this one */
                 sound_align(k);
+                continue;
+            }
+            if ((set.page == PAGE_DIST && k == DIST_LEVEL)
+                || (set.page == PAGE_LIVE && k == 3u && slot_is_default((uint32_t)page_slot(PAGE_LIVE, 3u)))) {
+                level_knob(turn);               /* LEVEL: every line, A included, follows */
+                level_align();
+                continue;
+            }
+            if (set.page == PAGE_DIST && dist_line()) {
+                dist_align(k, dist_knob(k, turn));   /* DIST: every synth line and A follow */
                 continue;
             }
             if (page_slot(set.page, k) >= 0 && map_align((uint32_t)page_slot(set.page, k), turn)) {

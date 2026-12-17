@@ -33,10 +33,28 @@ static float buf_l[APP_BLOCK];
 static float buf_r[APP_BLOCK];
 static float gain_now;                          /* smoothed MASTER gain */
 
-/* the built-in speaker cannot play deep bass: below ~130 Hz it only distorts, so it gets a low cut
- * (the headphones keep the whole sound). Written by the UI (jack switch), read by the audio. */
+/* APP_SPEAKER (a target with a built-in speaker and a jack switch: the FM-1): the speaker cannot play deep bass:
+ * below ~130 Hz it only distorts, so it gets a low cut (the headphones keep the whole sound), and SPEAKER BASS
+ * (OPTION CONTROL) adds the harmonics of those lows above the cut, so the ear still hears the bass line and the
+ * kick. Written by the UI (jack switch), read by the audio. A target without it (the SMK-37) has none of this. */
+#ifndef APP_SPEAKER
+#define APP_SPEAKER 0
+#endif
+/* APP_OUT_LIMITER (the FM-1): a peak limiter in place of the hard clip at full scale, its drive in OPTION CONTROL
+ * (LIMITER). 0 (the SMK-37): the plain stage (with a limiter there, the SMK-37 looped at power-on, 4 Dec 2026) */
+#ifndef APP_OUT_LIMITER
+#define APP_OUT_LIMITER 0
+#endif
+#if APP_SPEAKER
 static volatile uint8_t on_speaker;
 static dsp_svf_t speaker_cut[2];
+static dsp_svf_t bass_lows, bass_harm;          /* SPEAKER BASS: the mix's lows (mono), their harmonics' band */
+static volatile float bass_amount;              /* SPEAKER BASS: how much of the harmonics (0: none) */
+#endif
+#if APP_OUT_LIMITER
+static volatile float lim_drive;                /* LIMITER: the gain into the limiter (0: off, the plain clip) */
+static volatile uint8_t app_limiting;           /* the limiter takes more than 1 dB off: the header's MASTER shows it */
+#endif
 static volatile uint32_t audio_clock;           /* samples rendered since boot */
 
 /* oscilloscope: the left channel, one sample out of SCOPE_DECIMATE, read by the UI */
@@ -229,7 +247,8 @@ static const uint8_t XFADE_BARS[4] = { 0, 1, 2, 4 };      /* a scene change: a c
 
 /* ------------------------------------------------------------ settings */
 
-#define SET_MAGIC 0x4F4C534Au                   /* "OLSJ": settings format; any other value loads defaults */
+#define SET_MAGIC 0x4F4C534Bu                   /* "OLSK": settings format; any other value loads defaults */
+#define SET_MAGIC_VJ 0x4F4C534Au                /* "OLSJ" (0.3.x): the same without the output's settings (out) */
 #define SET_MAGIC_VI 0x4F4C5349u                /* "OLSI" (0.3.0): the same without the MIDI pads (pad_ch, pad_note) */
 #define SET_MAGIC_VH 0x4F4C5348u                /* "OLSH" (dev-sons): 74 synth sounds, 7 kits, `hidden` 12 bytes, the
                                                  * sounds numbered in a row (the drum kits from 74, USER from 81) */
@@ -290,7 +309,11 @@ typedef struct {
     uint8_t pad_ch[APP_MIDI_PADS];              /* a target's MIDI pads (the SMK-37's MIDI mode): 0 the pad's default
                                                  * channel, else 1..16 */
     uint8_t pad_note[APP_MIDI_PADS];            /* 0 the pad's default note, else the note + 1 */
+    uint8_t out[4];                             /* the output (OPTION CONTROL, targets that have them): [0] LIMITER,
+                                                 * [1] SPEAKER BASS, each 0 its default; [2..3] free */
 } settings_t;
+#define OUT_LIMITER 0u
+#define OUT_SPK_BASS 1u
 #define QUANT_SET 0x80u
 #define UNMUTE_LOOP_BIT 0x40u                   /* (in set.quant, with QUANT_SET) UNMUTE ON LOOP: SEL + the 2nd black key */
 /* SCALE LOCK: the keys of a synth line play the scale's note at or below them (root C) */
@@ -305,7 +328,7 @@ enum { SCALE_OFF, SCALE_MAJOR, SCALE_MINOR, SCALE_PENTA, SCALE_PENTA_MIN, SCALE_
 #define REVERB_HALL_BIT 8u                      /* (in set.clock) REVERB SIZE: HALL; clear: ROOM */
 #define REVERB_SHIFT 5u                         /* (in set.clock, bits 5..7) REVERB: 0 off .. 7 (100 %) */
 #define REVERB_LEVELS 7u
-typedef char settings_size_kept[(sizeof(settings_t) == 108u) ? 1 : -1];   /* (a field more: a new format; OLSI was 80) */
+typedef char settings_size_kept[(sizeof(settings_t) == 112u) ? 1 : -1];   /* (a field more: a new format; OLSJ was 108, OLSI 80) */
 #define USER_FROM_NONE 0xFFu
 
 /* OLSH's settings (dev-sons): as now with `hidden` for 96 sounds (12 bytes: 81 factory sounds + USER), no spare */

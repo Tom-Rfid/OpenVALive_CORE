@@ -168,6 +168,9 @@ static int settings_valid(int loaded_size)
     if (set.live_sound < OLS_SOUND_TOTAL && !sound_built(set.live_sound)) {
         set.live_sound = LIVE_DEFAULT_SOUND;
     }
+    if (set.out[OUT_LIMITER] >= LIMITER_CHOICES || set.out[OUT_SPK_BASS] >= SPK_BASS_CHOICES) {
+        set.out[OUT_LIMITER] = set.out[OUT_SPK_BASS] = 0;   /* (off their range: their defaults, the rest kept) */
+    }
     for (uint32_t p = 0; p < APP_MIDI_PADS; p++) {
         if (set.pad_ch[p] > 16u || set.pad_note[p] > 128u) {
             set.pad_ch[p] = set.pad_note[p] = 0;   /* (one pad off its range: back to its default, the rest kept) */
@@ -721,11 +724,25 @@ static int settings_migrate_vi(void)
     return settings_valid((int)sizeof set);
 }
 
+/* OLSJ: the same fields up to the pads; the output's settings (LIMITER, SPEAKER BASS) at their defaults */
+static int settings_migrate_vj(void)
+{
+    const uint32_t old = (uint32_t)offsetof(settings_t, out);   /* (a multiple of 4: no padding) */
+    ols_zero(&set, sizeof set);
+    int size = plat_store_load(OBJ_SETTINGS, &set, old);
+    if (size != (int)old || set.magic != SET_MAGIC_VJ) {
+        return 0;
+    }
+    set.magic = SET_MAGIC;
+    origins_migrated = 1;                       /* (the USER sounds' origins came with it) */
+    return settings_valid((int)sizeof set);
+}
+
 static void settings_load(void)
 {
     int size = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
     int as_stored = settings_valid(size);       /* (migrated or new: the next SAVE writes them) */
-    if (!as_stored && !settings_migrate_vi() && !settings_migrate_vh() && !settings_migrate_vfg() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
+    if (!as_stored && !settings_migrate_vj() && !settings_migrate_vi() && !settings_migrate_vh() && !settings_migrate_vfg() && !settings_migrate_ve() && !settings_migrate_vc() && !settings_migrate_vb() && !settings_migrate_va() && !settings_migrate_v9() && !settings_migrate_v8() && !settings_migrate_v7() && !settings_migrate_v6() && !settings_migrate_v5() && !settings_migrate_v4()
         && !settings_migrate_v3() && !settings_migrate_v2() && !settings_migrate_v1()) {
         settings_defaults();
     }

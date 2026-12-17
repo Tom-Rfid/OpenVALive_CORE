@@ -444,6 +444,51 @@ static void set_master_cap(uint32_t max_vol_pct)
     master_cap_q12 = max_vol_pct ? (max_vol_pct * 4096u + 50u) / 100u : 4096u;
 }
 
+/* The output's settings (OPTION CONTROL), as shown: LIMITER OFF, 0 DB, +3 DB, +6 DB, +9 DB (the drive into the
+ * limiter: louder, the peaks held) and SPEAKER BASS OFF, LOW, MID, HIGH. Stored so that 0 is the default (0 DB, MID):
+ * settings saved before them start there. */
+#define LIMITER_CHOICES 5u
+#define SPK_BASS_CHOICES 4u
+static const char *const LIMITER_TEXT[LIMITER_CHOICES] = { "OFF", "0 DB", "+3 DB", "+6 DB", "+9 DB" };
+static const char *const SPK_BASS_TEXT[SPK_BASS_CHOICES] = { "OFF", "LOW", "MID", "HIGH" };
+static uint32_t limiter_shown(void) { return (set.out[OUT_LIMITER] + 1u) % LIMITER_CHOICES; }
+static uint32_t spk_bass_shown(void) { return (set.out[OUT_SPK_BASS] + 2u) % SPK_BASS_CHOICES; }
+static void limiter_show(uint32_t i) { set.out[OUT_LIMITER] = (uint8_t)((i + LIMITER_CHOICES - 1u) % LIMITER_CHOICES); }
+static void spk_bass_show(uint32_t i) { set.out[OUT_SPK_BASS] = (uint8_t)((i + SPK_BASS_CHOICES - 2u) % SPK_BASS_CHOICES); }
+
+/* the output's settings to the audio side (one store each) */
+static void set_output(void)
+{
+#if APP_OUT_LIMITER
+    static const float DRIVE[LIMITER_CHOICES] = { 0.0f, 1.0f, 1.4125f, 1.9953f, 2.8184f };
+    lim_drive = DRIVE[limiter_shown()];
+#endif
+#if APP_SPEAKER
+    static const float AMOUNT[SPK_BASS_CHOICES] = { 0.0f, 0.6f, 1.2f, 2.0f };
+    bass_amount = AMOUNT[spk_bass_shown()];
+#endif
+}
+
+#if APP_SPEAKER
+/* SPEAKER BASS ("virtual bass"): the lows under ~150 Hz, in mono, rectified (their octave and the octaves above),
+ * then only what lies above the speaker's cut: the ear hears the missing fundamental from its harmonics. The two
+ * filters run at control rate settings (set once at init), two SVFs a sample. */
+static float speaker_bass(float l, float r)
+{
+    float lows = svf_process(&bass_lows, 0.5f * (l + r), SVF_LP);
+    float harm = lows < 0.0f ? -lows : lows;
+    return svf_process(&bass_harm, harm, SVF_HP) * bass_amount;
+}
+#endif
+
+#if APP_OUT_LIMITER
+/* the limiter: stereo-linked, the gain falls at once on a peak (no overshoot, no delay line: no RAM) and comes back
+ * in ~80 ms. MASTER comes after it: turning MASTER down never changes how it sounds, only how loud. */
+#define LIM_CEILING 0.98f
+#define LIM_RELEASE (1.0f / (0.080f * (float)DSP_SAMPLE_RATE))
+static float lim_gain = 1.0f;
+#endif
+
 /* float [-1, 1] -> Q23 stereo, with the MASTER gain smoothed per sample (no clicks). */
 static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
@@ -460,18 +505,44 @@ static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
     float gain_target = out_hold ? 0.0f : (float)master_q12 * (1.0f / 4096.0f) * 8388000.0f;
     uint32_t w = scope_write;
 
+#if APP_SPEAKER
     const int speaker = on_speaker;
+    const int bass = speaker && bass_amount > 0.0f;
+#endif
+#if APP_OUT_LIMITER
+    const float drive = lim_drive;
+    float least = 1.0f;
+#endif
 
     for (uint32_t i = 0; i < n; i++) {
         gain_now += (gain_target - gain_now) * 0.004f;
 
         float l = buf_l[i];
         float r = buf_r[i];
+#if APP_SPEAKER
         if (speaker) {
-            l = svf_process(&speaker_cut[0], l, SVF_HP);
-            r = svf_process(&speaker_cut[1], r, SVF_HP);
+            float b = bass ? speaker_bass(l, r) : 0.0f;
+            l = svf_process(&speaker_cut[0], l, SVF_HP) + b;
+            r = svf_process(&speaker_cut[1], r, SVF_HP) + b;
         }
-        l = fm_clampf(l, -1.0f, 1.0f) * gain_now;
+#endif
+#if APP_OUT_LIMITER
+        if (drive > 0.0f) {
+            l *= drive;
+            r *= drive;
+            float a = l < 0.0f ? -l : l, c = r < 0.0f ? -r : r;
+            float peak = (a > c ? a : c) * lim_gain;
+            if (peak > LIM_CEILING) {
+                lim_gain = LIM_CEILING / (a > c ? a : c);   /* at once: never over the ceiling */
+            } else {
+                lim_gain += (1.0f - lim_gain) * LIM_RELEASE;
+            }
+            least = lim_gain < least ? lim_gain : least;
+            l *= lim_gain;
+            r *= lim_gain;
+        }
+#endif
+        l = fm_clampf(l, -1.0f, 1.0f) * gain_now;   /* (with the limiter: NaN and the like only) */
         r = fm_clampf(r, -1.0f, 1.0f) * gain_now;
         lr[2 * i] = (int32_t)l;
         lr[2 * i + 1] = (int32_t)r;
@@ -484,6 +555,9 @@ static void write_output(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
     }
     scope_write = w;
+#if APP_OUT_LIMITER
+    app_limiting = least < 0.891f;              /* more than 1 dB off in this block */
+#endif
 }
 
 /* The saved live set, once the UI said go (see app_ui_init). */

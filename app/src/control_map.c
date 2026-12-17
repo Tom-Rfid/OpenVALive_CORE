@@ -61,7 +61,8 @@ static const struct {
 #define SCOPE_ALL 0u                /* ARG_SCOPE: 0 every track, 1..4 one track, 5 the selected one */
 #define SCOPE_SELECTED 5u
 
-#define MAP_MAGIC 0x4F4C4D33u       /* "OLM3": the DIST page */
+#define MAP_MAGIC 0x4F4C4D34u       /* "OLM4": DIST between USER and EQ (three FX presses from LIVE, four back) */
+#define MAP_MAGIC_V3 0x4F4C4D33u    /* "OLM3": the same, DIST last */
 #define MAP_MAGIC_V2 0x4F4C4D32u    /* "OLM2": every slot, 7 pages (no DIST) */
 #define MAP_MAGIC_V1 0x4F4C4D31u    /* "OLM1": USER's knobs and the target's controls only */
 #define V2_PAGES 7u
@@ -85,7 +86,13 @@ typedef struct {
     uint8_t order[V2_PAGES];
     uint8_t page_off;
 } control_map_v2_t;
+/* LIVE and DIST (both with LEVEL on K4) far apart: on a synth line FX goes LIVE -> DIST in three presses and back in
+ * four (DRUM EQ only shows on a drum line, where DIST does not) */
 static const uint8_t PAGE_ORDER_DEFAULT[PAGE_COUNT] = {
+    PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DIST, PAGE_EQ, PAGE_DRUM
+};
+/* the order before OLM4: a map saved with it takes the new one (an order changed in MAP CONTROL is kept) */
+static const uint8_t PAGE_ORDER_V3[PAGE_COUNT] = {
     PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_EQ, PAGE_DRUM, PAGE_DIST
 };
 
@@ -124,8 +131,11 @@ void app_update_mode(void);
 #else
 #define CONF_UPDATE_ROWS 0
 #endif
+/* LIMITER and SPEAKER BASS: only on a target that has them (APP_OUT_LIMITER, APP_SPEAKER: the FM-1) */
+#define CONF_LIM_ROWS (APP_OUT_LIMITER ? 1 : 0)
+#define CONF_SPK_ROWS (APP_SPEAKER ? 1 : 0)
 enum { CONF_PLAY_MODE, CONF_DRUM_MAP, CONF_PERC, CONF_KEYS_SCREEN = CONF_PERC + APP_PERC_COUNT, CONF_HELP, CONF_QUANT, CONF_FORCE,
-       CONF_MAX_VOL, CONF_SCALE, CONF_CFORCE, CONF_DSYNC, CONF_REVERB, CONF_RSIZE, CONF_MOTION, CONF_UPDATE = CONF_MOTION + OLS_MOTION_LANES, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
+       CONF_MAX_VOL, CONF_LIMITER, CONF_SPK_BASS = CONF_LIMITER + CONF_LIM_ROWS, CONF_SCALE = CONF_SPK_BASS + CONF_SPK_ROWS, CONF_CFORCE, CONF_DSYNC, CONF_REVERB, CONF_RSIZE, CONF_MOTION, CONF_UPDATE = CONF_MOTION + OLS_MOTION_LANES, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
        CONF_MENU = CONF_NEW_PAGE + TRACKS + 1, CONF_ROWS };
 /* the menu buttons: one pressed leaves a set-up screen (what it changed is kept) */
 #define MENU_BUTTONS ((1u << B_HOME) | (1u << B_GLO) | (1u << BTN_PAGES) | (1u << B_ARP) | (1u << BTN_PERFORM) \
@@ -199,6 +209,10 @@ static void conf_name(uint32_t c, char *t)
     } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
         copy_text(t, "MOTION K1", 16);
         t[8] = (char)('1' + (c - CONF_MOTION));
+    } else if (CONF_LIM_ROWS && c == CONF_LIMITER) {
+        copy_text(t, "LIMITER", 16);
+    } else if (CONF_SPK_ROWS && c == CONF_SPK_BASS) {
+        copy_text(t, "SPEAKER BASS", 16);
     } else if (c == CONF_CFORCE) {
         copy_text(t, "CREATIVE FORCE", 16);
     } else if (c == CONF_DSYNC) {
@@ -238,6 +252,12 @@ static const char *conf_text(uint32_t c)
     }
     if (CONF_UPDATE_ROWS && c == CONF_UPDATE) {
         return mapui.update_armed && plat_ms() - mapui.update_armed < 3000u ? "TURN AGAIN" : "TURN";
+    }
+    if (CONF_LIM_ROWS && c == CONF_LIMITER) {
+        return LIMITER_TEXT[limiter_shown()];
+    }
+    if (CONF_SPK_ROWS && c == CONF_SPK_BASS) {
+        return SPK_BASS_TEXT[spk_bass_shown()];
     }
     if (c == CONF_QUANT) {
         return QUANT_TEXT[mirror.quantize % 3u];
@@ -308,6 +328,12 @@ static void conf_turn(uint32_t c, int32_t turn)
         mapui.drawn = 0;
         return;
 #endif
+    } else if (CONF_LIM_ROWS && c == CONF_LIMITER) {   /* OFF, 0 DB, +3, +6, +9 DB */
+        limiter_show((uint32_t)clamp((int32_t)limiter_shown() + step, 0, (int32_t)LIMITER_CHOICES - 1));
+        set_output();
+    } else if (CONF_SPK_ROWS && c == CONF_SPK_BASS) {  /* OFF, LOW, MID, HIGH (only without the jack) */
+        spk_bass_show((uint32_t)clamp((int32_t)spk_bass_shown() + step, 0, (int32_t)SPK_BASS_CHOICES - 1));
+        set_output();
     } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {   /* PITCH .. DELAY, round */
         uint32_t k = c - CONF_MOTION;
         int32_t d = (int32_t)motion_dst_of(k) + step;
@@ -363,6 +389,9 @@ static void conf_default(uint32_t c)
         set.keys_screen = APP_KEYS_SCREEN;
     } else if (c == CONF_HELP) {
         set.no_help = 0;                        /* ON */
+    } else if ((CONF_LIM_ROWS && c == CONF_LIMITER) || (CONF_SPK_ROWS && c == CONF_SPK_BASS)) {
+        set.out[c == CONF_LIMITER && CONF_LIM_ROWS ? OUT_LIMITER : OUT_SPK_BASS] = 0;   /* 0 DB, MID */
+        set_output();
     } else if (c >= CONF_MOTION && c < CONF_MOTION + OLS_MOTION_LANES) {
         motion_dst_set(c - CONF_MOTION, 0);     /* its default */
     } else if (c == CONF_DSYNC) {
@@ -462,7 +491,8 @@ static int32_t page_slot(uint32_t page, uint32_t k)
 
 static int map_valid(int size)
 {
-    if (size != (int)sizeof cmap || cmap.magic != MAP_MAGIC || cmap.page_off & (1u << PAGE_SOUND)) {
+    if (size != (int)sizeof cmap || (cmap.magic != MAP_MAGIC && cmap.magic != MAP_MAGIC_V3)
+        || cmap.page_off & (1u << PAGE_SOUND)) {
         return 0;
     }
     for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {
@@ -475,6 +505,22 @@ static int map_valid(int size)
         seen |= cmap.order[i] < PAGE_COUNT ? 1u << cmap.order[i] : 0u;
     }
     return seen == (1u << PAGE_COUNT) - 1u;     /* every page once */
+}
+
+/* OLM3 (or OLM2 just brought to it): the old default order becomes the new one; any other order was chosen in MAP
+ * CONTROL and stays */
+static void map_order_v3(void)
+{
+    uint32_t same = 1;
+    for (uint32_t i = 0; i < PAGE_COUNT; i++) {
+        same &= cmap.order[i] == PAGE_ORDER_V3[i];
+    }
+    if (same) {
+        for (uint32_t i = 0; i < PAGE_COUNT; i++) {
+            cmap.order[i] = PAGE_ORDER_DEFAULT[i];
+        }
+    }
+    cmap.magic = MAP_MAGIC;
 }
 
 /* OLM1: USER's knobs and the target's controls as they were, the rest by default */
@@ -517,13 +563,18 @@ static int map_migrate_v2(void)
     if (!map_valid((int)sizeof cmap)) {
         map_defaults();                         /* a broken OLM2: the defaults rather than a guess */
     }
+    map_order_v3();
     return 1;
 }
 
 static void map_load(void)
 {
     int size = plat_store_load(OBJ_MAP, &cmap, sizeof cmap);
-    if (!map_valid(size) && !map_migrate_v2() && !map_migrate_v1()) {
+    if (map_valid(size)) {
+        if (cmap.magic == MAP_MAGIC_V3) {
+            map_order_v3();                     /* OLM3: DIST moves from last to after USER */
+        }
+    } else if (!map_migrate_v2() && !map_migrate_v1()) {
         map_defaults();
     }
     for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {
@@ -578,6 +629,8 @@ static float map_current(uint32_t slot);
 static void map_set(uint32_t slot, float v);
 static uint8_t map_align_done[MAP_ALL_SLOTS];
 static uint8_t sound_align_done[KNOB_COUNT];
+static uint8_t dist_align_done[KNOB_COUNT];
+static uint8_t level_align_done;
 static void map_align_reset(void)
 {
     for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {
@@ -585,6 +638,30 @@ static void map_align_reset(void)
     }
     for (uint32_t k = 0; k < KNOB_COUNT; k++) {
         sound_align_done[k] = 0;
+        dist_align_done[k] = 0;
+    }
+    level_align_done = 0;
+}
+
+/* a knob's step for a mapped control: the levels, PAN, CUTOFF and RESO by 2 %, the tempo by 1 BPM, the EQ bands by
+ * 1 dB, the rest by 5 % */
+static float map_step(uint32_t slot)
+{
+    switch (cmap.target[slot]) {
+    case MAP_LEVEL:
+        return STEP_FINE / 1.25f;               /* 2 % of the level shown (unity at 80 % of the travel) */
+    case MAP_PAN: case MAP_BEND: case MAP_PRESSURE: case MAP_FILTER: case MAP_RESO:
+        return STEP_FINE;
+    case MAP_TEMPO:
+        return 1.0f / 120.0f;                   /* 60..180 BPM over the travel: 1 BPM */
+    case MAP_EQ_BASS: case MAP_EQ_MID: case MAP_EQ_TREBLE:
+        return 1.0f / 24.0f;                    /* -12..+12 dB: 1 dB */
+    case MAP_SOUND: {
+        const ols_engine_api_t *api = track_api(mirror.track);
+        return param_step(api->macros[(cmap.arg[slot] - 1u) % KNOB_COUNT], api);
+    }
+    default:
+        return STEP_COARSE;
     }
 }
 
@@ -600,11 +677,11 @@ static void align_said(const char *name, uint8_t *done)
 
 static int map_align(uint32_t slot, int32_t turn)
 {
-    if (ui.on_a || !slot_per_track(slot) || (slot >= APP_MAP_SLOTS && slot < MAP_MACRO1)) {
-        return 0;
+    if (!slot_per_track(slot) || (slot >= APP_MAP_SLOTS && slot < MAP_MACRO1)) {
+        return 0;                               /* (on A: the selected track leads, T1..T4 all follow) */
     }
     uint8_t sel = mirror.track;
-    float ref = fm_clampf(map_current(slot) + (float)turn * ENCODER_STEP, 0.0f, 1.0f);
+    float ref = knob_step(map_current(slot), turn, map_step(slot), 1.0f);
     map_set(slot, ref);                         /* the selected track, as usual */
     float left = (float)(map_align_done[slot] < 5u ? 5u - map_align_done[slot] : 1u);
     for (uint8_t u = 0; u < TRACKS; u++) {
@@ -645,6 +722,51 @@ static void sound_align(uint32_t k)
         send_param(u, id, v);
     }
     align_said(api->macro_names[k], &sound_align_done[k]);
+}
+
+/* FX held + a LEVEL knob (LIVE K4, DIST K4): the selected line's level as usual (level_knob, before), and every
+ * other line, A included (or T1..T4 when A is the selected line), goes toward it in five detents */
+static void level_align(void)
+{
+    uint8_t sel = mirror.track;
+    float ref = ui.on_a ? ui.lv_level : ui.level[sel];
+    float left = (float)(level_align_done < 5u ? 5u - level_align_done : 1u);
+    if (!ui.on_a) {
+        ui.lv_level += (ref - ui.lv_level) / left;
+        lv_gain = ui.lv_level;
+    }
+    for (uint8_t u = 0; u < TRACKS; u++) {
+        if (!ui.on_a && u == sel) {
+            continue;
+        }
+        ui.level[u] += (ref - ui.level[u]) / left;
+        send_live(LIVE_GAIN, 0, 0, ui.level[u], u);
+    }
+    align_said("LEVEL", &level_align_done);
+    ui.redraw = 1;
+}
+
+/* FX held + a DIST knob: the same on every synth line and A (MODE: all at once, it has no in-between) */
+static void dist_align(uint32_t k, float ref)
+{
+    uint8_t sel = mirror.track;
+    uint16_t id = DIST_ID[k];
+    float left = id == VA_P_DRIVE_MODE ? 1.0f : (float)(dist_align_done[k] < 5u ? 5u - dist_align_done[k] : 1u);
+    if (!ui.on_a) {
+        float v = engine_va_get_param(&lv, id);
+        send_param(T_LIVE, id, v + (ref - v) / left);
+    }
+    for (uint8_t u = 0; u < TRACKS; u++) {
+        if ((!ui.on_a && u == sel) || track_api(u) != &ENGINE_VA_API) {
+            continue;
+        }
+        float v = ui.shadow[u][id];             /* (the UI's copy: the engine takes a sent value a block later) */
+        v += (ref - v) / left;
+        ui.shadow[u][id] = v;
+        send_param(u, id, v);
+    }
+    align_said(DIST_NAME[k], &dist_align_done[k]);
+    ui.redraw = 1;
 }
 
 /* the option's text: "T2", "ALL", "SEL TRK", "CC 74", the sound knob's name */
@@ -812,7 +934,7 @@ static void map_set(uint32_t slot, float v)
 /* a mapped page's knob turned: from where its target is */
 static void map_turn(uint32_t slot, int32_t turn)
 {
-    map_set(slot, map_current(slot) + (float)turn * ENCODER_STEP);
+    map_set(slot, knob_step(map_current(slot), turn, map_step(slot), 1.0f));
 }
 
 /* a mapped page's knob as drawn: the target's name and where it is */

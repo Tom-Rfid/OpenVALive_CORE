@@ -83,8 +83,12 @@ void app_init(void)
     midi_in_init(&midi, &live_input, MIDI_OMNI);
     midi_in_on_realtime(&midi, ols_live_midi_realtime, &live);
     midi_in_on_program(&midi, ols_live_midi_program, &live);  /* program change n = scene n + 1 */
+#if APP_SPEAKER
     svf_set(&speaker_cut[0], 130.0f, 0.0f);
     svf_set(&speaker_cut[1], 130.0f, 0.0f);
+    svf_set(&bass_lows, 150.0f, 0.0f);            /* SPEAKER BASS: the lows it takes */
+    svf_set(&bass_harm, 160.0f, 0.0f);            /* and the harmonics it gives, above the speaker's cut */
+#endif
     midi_in_map_cc(&midi, 74, VA_P_CUTOFF);       /* standard "brightness" */
     midi_in_map_cc(&midi, 71, VA_P_RESO);         /* standard "timbre/harmonic" */
     midi_in_map_cc(&midi, 73, VA_P_A_ATTACK);
@@ -99,6 +103,7 @@ void app_init(void)
     apply_midi_channel();
     apply_clock_settings();
     set_master_cap(set.max_vol);                  /* MAX VOLUME, before the audio starts */
+    set_output();                                 /* LIMITER, SPEAKER BASS (the targets that have them) */
     live.quantize = quant_mode();                 /* (OPTION CONTROL's, kept with the settings) */
     live.quant_force = quant_force();
     live.unmute_loop = (uint8_t)((set.quant & UNMUTE_LOOP_BIT) != 0u);   /* (SEL + the 2nd black key, kept with them) */
@@ -169,7 +174,9 @@ void app_frame(void)
 {
     uint32_t now = plat_ms();
 
+#if APP_SPEAKER
     on_speaker = plat_headphones() == 0;          /* 1: nothing in the jack, the speaker plays */
+#endif
     if (ui.sync_after_load && project_pending == 0u) {
         ui.sync_after_load = 0;
         sync_mirror();
@@ -381,6 +388,10 @@ int app_expect(const char *what, int *got)
         *got = running_loop();                  /* the perform key of the loop running (0 = 1 BAR .. 4 = 1/16, 16 = 1/32), -1 none */
     } else if (!strcmp(what, "swap")) {
         *got = ui.swap_undone ? -(int)ui.swap_track : (int)ui.swap_track;   /* last A swap: track + 1, < 0 undone */
+    } else if (!strcmp(what, "drive_a")) {
+        *got = (int)(engine_va_get_param(&lv, VA_P_DRIVE) * 100.0f + 0.5f);   /* A's DIST DRIVE, % */
+    } else if (!strcmp(what, "drive_t1")) {
+        *got = (int)(ui.shadow[1][VA_P_DRIVE] * 100.0f + 0.5f);               /* track 2's (a synth line) */
     } else if (!strcmp(what, "on_a")) {
         *got = ui.on_a;
     } else if (!strcmp(what, "arp_mode")) {
@@ -404,7 +415,7 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "looping")) {
         *got = live.stutter;
     } else if (!strcmp(what, "page")) {
-        *got = set.page;                        /* PAGE_*: SOUND 0 MACRO 1 LIVE 2 SETUP 3 USER 4 DRUM EQ 5 EQ 6 */
+        *got = set.page;                        /* PAGE_*: SOUND 0 MACRO 1 LIVE 2 SETUP 3 USER 4 DRUM EQ 5 EQ 6 DIST 7 */
     } else if (!strcmp(what, "eq_bass")) {
         *got = set.eq[0];                       /* 0..255, 128 flat */
     } else if (!strcmp(what, "max_vol")) {
@@ -417,6 +428,19 @@ int app_expect(const char *what, int *got)
                 break;
             }
         }
+    } else if (!strcmp(what, "limiter")) {
+        *got = (int)limiter_shown();            /* LIMITER as shown: 0 OFF, 1 0 DB .. 4 +9 DB */
+    } else if (!strcmp(what, "spk_bass")) {
+        *got = (int)spk_bass_shown();           /* SPEAKER BASS as shown: 0 OFF .. 3 HIGH */
+    } else if (!strcmp(what, "level_min") || !strcmp(what, "level_max")) {
+        float lo = ui.level[0], hi = ui.level[0];   /* the four tracks' levels, % of unity */
+        for (int t = 1; t < TRACKS; t++) {
+            lo = ui.level[t] < lo ? ui.level[t] : lo;
+            hi = ui.level[t] > hi ? ui.level[t] : hi;
+        }
+        *got = (int)((what[7] == 'i' ? lo : hi) * 100.0f + 0.5f);
+    } else if (!strcmp(what, "on_a")) {
+        *got = ui.on_a;
     } else if (!strcmp(what, "scale")) {
         *got = set.scale;                       /* SCALE LOCK: SCALE_* (0 off) */
     } else if (!strcmp(what, "master_cap")) {
