@@ -164,6 +164,9 @@ static void live_voice_event(const ols_event_t *e)
     case EV_PRESSURE:
         ENGINE_VA_API.pressure(&lv, e->v);
         break;
+    case EV_BEND:                               /* the pitch wheel on A (it was only for the tracks) */
+        ENGINE_VA_API.pitch_bend(&lv, e->v);
+        break;
     case EV_PRESET:
         if (e->b == 1u) {                       /* b = 1: keep A's sound as user sound a, with A's octave */
             if (e->a < OLS_USER_SOUNDS) {

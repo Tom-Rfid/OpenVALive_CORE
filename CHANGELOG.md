@@ -9,6 +9,9 @@
 - LOOP EDIT: FX goes through NOTE (by the 16th), FINE (by the 32nd), BAR (COPY a bar onto the next, QUANTIZE the loop);
   ENV / LFO undo / redo inside; SEL held: mutes, MO, another track's loop (SEL tapped: out); PLAY from stop: this loop
   and the tracks SEL added; the mutes back on leaving; the lit buttons act, the unlit ones leave.
+- The mod wheel (SMK-37) does DRIVE by default (MORPH did nothing without two scenes; older maps on MORPH move to it), on
+  A too; its title says "MOD DRIVE". The pitch wheel bends A too (it bent only the tracks).
+- LOOP EDIT opened by SEL + the 3rd black key stays open when SEL is let go (it left at once).
 - Saved user sounds of any older size are kept (the new parameters at INIT's); a live set too full for the flash leaves
   all its motion lanes out (was: all but the first).
 - FX held on A: T1..T4 follow A's knob; FX held on a LEVEL (LIVE K4 or DIST K4): every line, A included, to the same

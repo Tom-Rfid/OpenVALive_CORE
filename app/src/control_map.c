@@ -434,10 +434,11 @@ static void conf_default(uint32_t c)
     mapui.conf_dirty = 1;
 }
 
-/* each slot's default: USER the selected track's effects, the faders effects on the mix, the wheels bend and Morph,
+/* each slot's default: USER the selected track's effects, the faders effects on the mix, the wheels bend and DRIVE (it
+ * does something at once: MORPH needs two scenes),
  * MACRO the four macros, LIVE MORPH SWING PUMP LEVEL, EQ BASS MID TREBLE MID FREQ */
 static const uint8_t SLOT_TARGET[MAP_ALL_SLOTS] = {
-    MAP_FILTER, MAP_RESO, MAP_DELAY, MAP_CHORUS, MAP_FILTER, MAP_DELAY, MAP_DRIVE, MAP_CRUSH, MAP_BEND, MAP_MORPH,
+    MAP_FILTER, MAP_RESO, MAP_DELAY, MAP_CHORUS, MAP_FILTER, MAP_DELAY, MAP_DRIVE, MAP_CRUSH, MAP_BEND, MAP_DRIVE,
     MAP_ENERGY, MAP_SPACE, MAP_TENSION, MAP_DENSITY, MAP_MORPH, MAP_SWING, MAP_PUMP, MAP_LEVEL,
     MAP_EQ_BASS, MAP_EQ_MID, MAP_EQ_TREBLE, MAP_EQ_FREQ,
 };
@@ -561,6 +562,9 @@ static int map_migrate_v4(void)
     }
     map_order_from_v4(old.order);
     cmap.page_off = (uint8_t)(old.page_off & ~(1u << PAGE_MOVE));
+    if (cmap.target[MAP_MOD] == MAP_MORPH) {
+        cmap.target[MAP_MOD] = MAP_DRIVE;        /* the old default (MORPH: nothing without two scenes): DRIVE */
+    }
     if (!map_valid((int)sizeof cmap)) {
         map_defaults();                         /* a broken map: the defaults rather than a guess */
     }
@@ -606,6 +610,9 @@ static int map_migrate_v2(void)
     order[V2_PAGES] = PAGE_DIST;
     map_order_from_v4(order);
     cmap.page_off = (uint8_t)(old.page_off & ~((1u << PAGE_DIST) | (1u << PAGE_MOVE)));
+    if (cmap.target[MAP_MOD] == MAP_MORPH) {
+        cmap.target[MAP_MOD] = MAP_DRIVE;
+    }
     if (!map_valid((int)sizeof cmap)) {
         map_defaults();                         /* a broken OLM2: the defaults rather than a guess */
     }
@@ -896,6 +903,12 @@ static void map_set(uint32_t slot, float v)
     *map_val(slot) = v;
     uint8_t target = cmap.target[slot];
     const char *name = MAP_TARGET[target].name;
+    char mod_name[16];
+    if (slot == MAP_MOD) {                      /* the mod wheel: its title says what it does ("MOD DRIVE") */
+        copy_text(mod_name, "MOD ", sizeof mod_name);
+        text_cat(mod_name, name);
+        name = mod_name;
+    }
     int32_t pct = (int32_t)(v * 100.0f + 0.5f);
     switch (target) {
     case MAP_NONE:
@@ -916,6 +929,7 @@ static void map_set(uint32_t slot, float v)
     case MAP_MORPH:
         if (mirror.scene_prev < 0) {            /* no two scenes yet: aftertouch, so the control still plays */
             push_event(EV_PRESSURE, mirror.track, 0, 0, 0, v);
+            app_say(name, "NEEDS 2 SCENES");
             return;
         }
         ui.morph = v;
@@ -965,7 +979,8 @@ static void map_set(uint32_t slot, float v)
         return;
     }
     case MAP_BEND: {
-        push_event(EV_BEND, mirror.track, 0, 0, 0, (v - 0.5f) * 4.0f);   /* +-2 semitones */
+        push_event(EV_BEND, ui.on_a ? T_LIVE : mirror.track, 0, 0, 0, (v - 0.5f) * 4.0f);   /* +-2 semitones: the
+                                                 * line the keys play (A or the selected track) */
         uint32_t bend = (uint32_t)clamp((int32_t)(v * 16383.0f + 0.5f), 0, 16383);
         plat_midi_send(0x0Eu | (0xE0u | mirror.track) << 8 | (bend & 127u) << 16 | (bend >> 7) << 24, TO_USB);
         return;                                 /* (no message: a wheel moves all the time) */
@@ -985,6 +1000,20 @@ static void map_set(uint32_t slot, float v)
     }
     default: {                                  /* the effects: hold the role, or let the sounds back */
         uint8_t role = MAP_TARGET[target].role;
+        if (target == MAP_DRIVE && ui.on_a && cmap.arg[slot] == SCOPE_SELECTED) {
+            static float a_base = -1.0f;        /* A (no Live Core role): its own DRIVE from where the sound had
+                                                 * it to full, and back to it at rest */
+            if (a_base < 0.0f) {
+                a_base = engine_va_get_param(&lv, VA_P_DRIVE);
+            }
+            send_param(T_LIVE, VA_P_DRIVE, a_base + (1.0f - a_base) * v);
+            if (v < 0.02f) {
+                a_base = -1.0f;
+                app_say(name, "OFF");
+                return;
+            }
+            break;
+        }
         if (v < 0.02f) {
             send_live(LIVE_OVERRIDE, 0, role, 0.0f, map_scope(slot));
             app_say(name, "OFF");
