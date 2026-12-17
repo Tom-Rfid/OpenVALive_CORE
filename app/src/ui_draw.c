@@ -565,9 +565,9 @@ static const char *key_name(int layer, int32_t k, uint16_t *col)
         return (set.quant & UNMUTE_LOOP_BIT) ? "LP" : "BAR";
     }
     if (layer == NAMES_FX && idx >= 0 && idx < FX_PAGE_KEYS) {   /* the knob pages, in their colours */
-        static const char *const PAGE_KEY_NAME[PAGE_COUNT] = { "SND", "MOO", "LIV", "SET", "USR", "DEQ", "EQ", "DST" };
+        static const char *const PAGE_KEY_NAME[PAGE_COUNT] = { "SND", "MOO", "LIV", "SET", "USR", "DEQ", "EQ", "DST", "MOV" };
         uint32_t p = fx_page_of(idx);
-        *col = p == PAGE_DIST && !dist_line() ? C_DIM : colour_of_page(p);
+        *col = (p == PAGE_DIST || p == PAGE_MOVE) && !dist_line() ? C_DIM : colour_of_page(p);
         return PAGE_KEY_NAME[p];
     }
     for (uint32_t i = 0; i < sizeof KEY_NAME / sizeof KEY_NAME[0]; i++) {
@@ -1101,6 +1101,15 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
         }
         return;
     }
+    if (set.page == PAGE_MOVE) {                    /* MOVE: TYPE RATE DEPTH MIX */
+        *label = MOVE_NAME[k];
+        *bar = move_value(k);
+        *shown = (int32_t)(*bar * 100.0f + 0.5f);
+        if (move_choices(k)) {
+            *text = move_choice_name(k, *bar);
+        }
+        return;
+    }
     if (set.page == PAGE_MACRO) {
         *label = MACRO_NAME[k];
         *bar = live.macro[t][k];                /* MOOD: the selected track's */
@@ -1146,7 +1155,7 @@ static void knob_value(uint32_t k, float *bar, int32_t *shown, const char **labe
 
 /* each page its colour, on its knob names, bars and name (bottom right): SOUND the accent, MACRO cyan,
  * LIVE mint (as A), SETUP pink, USER violet. Every bar white on grey, its value centred, bold, black: readable. */
-static const uint16_t PAGE_COLOUR[PAGE_COUNT] = { 0, C_CYAN, C_MINT, C_PINK, C_VIO, C_RED, C_ORANGE, C_GREEN };
+static const uint16_t PAGE_COLOUR[PAGE_COUNT] = { 0, C_CYAN, C_MINT, C_PINK, C_VIO, C_RED, C_ORANGE, C_GREEN, C_YELLOW };
 
 static uint16_t colour_of_page(uint32_t page)
 {

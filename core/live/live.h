@@ -124,7 +124,9 @@ typedef enum {
  *                instead */
 typedef enum { NOTE_EDIT_BEGIN, NOTE_EDIT_TICK, NOTE_EDIT_LEN, NOTE_EDIT_VEL, NOTE_EDIT_PITCH, NOTE_EDIT_DELETE,
                NOTE_EDIT_ADD, NOTE_EDIT_SET_LENGTH, NOTE_EDIT_STEP_CLEAR, NOTE_EDIT_STEP_ADD,
-               NOTE_EDIT_STEP_TOGGLE } ols_note_edit_t;
+               NOTE_EDIT_STEP_TOGGLE, NOTE_EDIT_COPY_BAR, NOTE_EDIT_QUANTIZE } ols_note_edit_t;
+/* NOTE_EDIT_COPY_BAR: bar id's notes onto the next bar (its own notes replaced; past the loop's end, a bar added up to
+ * OLS_MAX_BARS); NOTE_EDIT_QUANTIZE: the whole loop to the grid (QUANT's force; QUANT OFF: to the 16th) */
 #define NOTE_EDIT_LEN_UNIT 8192.0f             /* (tick + length x 8192 stays an exact float: under 2^24) */
 
 typedef struct {
@@ -189,7 +191,7 @@ typedef struct {
     uint8_t valid;
     uint8_t mute_mask;
     uint8_t kind[OLS_TRACKS];                   /* engine kind of each track when stored */
-    uint16_t v[OLS_TRACKS][OLS_MAX_PARAMS];     /* parameters, 0..65535 */
+    uint16_t v[OLS_TRACKS][OLS_SCENE_PARAMS];   /* parameters, 0..65535 (MOVE not kept) */
 } ols_scene_t;
 
 typedef struct {

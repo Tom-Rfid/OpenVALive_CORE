@@ -22,8 +22,13 @@ const char *const VA_PARAM_NAMES[VA_P_COUNT] = {
     "L1Sync", "L1Trig", "L2Sync", "L2Trig",
     "M1Src", "M1Dst", "M1Amt", "M2Src", "M2Dst", "M2Amt",
     "M3Src", "M3Dst", "M3Amt", "M4Src", "M4Dst", "M4Amt",
-    "DrvMode"
+    "DrvMode",
+    "MvType", "MvRate", "MvDepth", "MvMix"
 };
+
+const char *const VA_MOVE_NAMES[VA_MOVES] = { "TREMOLO", "GATE", "PSY SWEEP", "PHASER", "FLANGER" };
+const char *const VA_MOVE_RATE_NAMES[VA_MOVE_RATES] = { "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
+static const float MOVE_BEATS[VA_MOVE_RATES] = { 2.0f, 1.0f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f };
 
 const char *const VA_DRIVE_MODE_NAMES[VA_DRIVE_MODES] = { "TUBE", "HARD", "FOLD" };
 
@@ -44,6 +49,7 @@ const uint8_t VA_PARAM_KINDS[VA_P_COUNT] = {
     [VA_P_MOD3_SRC] = OLS_PARAM_DISCRETE, [VA_P_MOD3_DST] = OLS_PARAM_DISCRETE,
     [VA_P_MOD4_SRC] = OLS_PARAM_DISCRETE, [VA_P_MOD4_DST] = OLS_PARAM_DISCRETE,
     [VA_P_DRIVE_MODE] = OLS_PARAM_DISCRETE,
+    [VA_P_MOVE_TYPE] = OLS_PARAM_DISCRETE, [VA_P_MOVE_RATE] = OLS_PARAM_DISCRETE,
 };
 
 /* ---------------------------------------------------------------- performance offsets */
@@ -233,6 +239,10 @@ void engine_va_set_param(void *ctx, uint16_t id, float value)
     case VA_P_KEYTRACK:    e->d.keytrack = value; break;
     case VA_P_DRIVE:       update_drive(e, value); break;
     case VA_P_DRIVE_MODE:  e->d.drive_mode = choice(value, VA_DRIVE_MODES); break;
+    case VA_P_MOVE_TYPE:   e->d.move_type = choice(value, VA_MOVES); break;
+    case VA_P_MOVE_RATE:   e->d.move_beats = MOVE_BEATS[choice(value, VA_MOVE_RATES)]; break;
+    case VA_P_MOVE_DEPTH:  e->d.move_depth = value; break;
+    case VA_P_MOVE_MIX:    e->d.move_mix = value; break;
 
     /* envelopes */
     case VA_P_F_ATTACK: case VA_P_F_DECAY: case VA_P_F_SUSTAIN: case VA_P_F_RELEASE:

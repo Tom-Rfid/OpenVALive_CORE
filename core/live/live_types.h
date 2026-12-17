@@ -24,11 +24,15 @@
 #ifndef OLS_TRACKS
 #define OLS_TRACKS 4                       /* tracks of the Live Core */
 #endif
+#ifndef OLS_SCENE_PARAMS
+#define OLS_SCENE_PARAMS 62                /* the parameters a scene keeps: the VA's up to DIST (MOVE, a live
+                                            * movement, stays as it is when a scene comes back) */
+#endif
 #ifndef OLS_PATTERN_NOTES
 #define OLS_PATTERN_NOTES 96               /* notes per track pattern */
 #endif
 #ifndef OLS_MAX_PARAMS
-#define OLS_MAX_PARAMS 62                  /* engine parameters kept by scenes and projects (the VA's 62;
+#define OLS_MAX_PARAMS 66                  /* engine parameters kept by sounds and projects (the VA's 66: MOVE;
                                             * a full live set must still fit two FM-1 flash objects) */
 #endif
 

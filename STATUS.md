@@ -15,7 +15,7 @@ which include this repository as a submodule.
 | Sound bank: 81 factory sounds on dev-sons (9 families by character) + 8 user sounds | `core/engines/bank.*` | tests |
 | Live Core: clock (internal / MIDI in / out, swing), 4 tracks, REC, CAPTURE, undo ×8, scenes ×8, Morph, overrides, stutter, Creative Engine, macros ENERGY SPACE TENSION DENSITY, PUMP sidechain, scene chain, live sets with CRC | `core/live` | `tests/live_test.c` |
 | MIDI parser (DIN, USB-MIDI), CC mapping, real-time, program change | `core/live/midi_in.*` | tests + FM-1 (V0.1) |
-| The app: pages SOUND / MOOD / LIVE / SETUP / USER / DIST / EQ / DRUM EQ (order and knobs set in MAP CONTROL), knob steps on round values, FX held on A to every line, the battery bar, the FM-1's LIMITER and SPEAKER BASS, OPTION CONTROL, SOUNDS, A VOL, layers, perform effects, SOUND EDIT, user sounds, safe start | `app/` | in the device repositories: FM-1 simulator (181 checks), SMK-37 host test (65) |
+| The app: pages SOUND / MOOD / LIVE / SETUP / USER / DIST / EQ / MOVE / DRUM EQ (order and knobs set in MAP CONTROL), knob steps on round values, FX held on A to every line, the battery bar, the FM-1's LIMITER and SPEAKER BASS, HOME FADE IN / OUT and RISER, LOOP EDIT's modes (NOTE / FINE / BAR) and SEL layer, OPTION CONTROL, SOUNDS, A VOL, layers, perform effects, SOUND EDIT, user sounds, safe start | `app/` | in the device repositories: FM-1 simulator (181 checks), SMK-37 host test (65) |
 | Desktop app (Windows / Linux) | `connectors/desktop` | Linux build + offline render; Windows .exe under Wine |
 
 ### Measured

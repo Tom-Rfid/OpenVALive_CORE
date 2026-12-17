@@ -105,6 +105,13 @@ static float beats_now(const engine_va_t *e)
     return e->beats + e->bpm * (1.0f / 60.0f) * DSP_INV_SR * (float)e->since_clock;
 }
 
+/* MOVE's place in its cycle (0..1): from the clock's beats, so it stays on the bar */
+float va_move_phase(const engine_va_t *e)
+{
+    float cycles = beats_now(e) / e->d.move_beats;
+    return cycles - dsp_floorf(cycles);
+}
+
 /* The first key of a phrase: LFOs set to RETRIG or ONE start their cycle again. */
 void va_lfo_trigger(engine_va_t *e)
 {

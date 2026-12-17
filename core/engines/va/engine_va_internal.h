@@ -23,6 +23,7 @@ void va_mod_update(engine_va_t *e);              /* after a MOD / LFO timing par
 void va_mod_engine_tick(engine_va_t *e);         /* control rate, before the voices: LFOs, engine-wide targets */
 void va_mod_voice(engine_va_t *e, va_voice_t *v, float m[VA_DST_COUNT]);   /* per voice: its modulation */
 void va_lfo_trigger(engine_va_t *e);             /* the first key of a phrase */
+float va_move_phase(const engine_va_t *e);       /* MOVE's place in its cycle, 0..1, from the clock's beats */
 
 /* engine_va_render.c */
 float va_drive_comp(int mode, float gain);       /* the level the drive gives back, so Drive does not get louder */

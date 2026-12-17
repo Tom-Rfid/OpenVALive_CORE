@@ -221,6 +221,90 @@ static void slicer_render(uint32_t n)
     }
 }
 
+/* HOME FADE IN / FADE OUT and RISER (fade_cmd from the UI). FADE OUT: the whole mix down to silence over 8 bars
+ * (a curve the ear hears as even), then STOP and the level back; FADE IN: from silence up over 4 bars. RISER: white
+ * noise through a band-pass sweeping up and getting louder, to the bar line 4 or 8 bars on (from the bar it was
+ * asked in): cut there, on the "1". Again while one runs: off. Times from the tempo when asked. */
+static float fade_pos, fade_step;               /* 0..1 along the fade */
+static uint32_t riser_left, riser_len;          /* samples */
+static dsp_svf_t riser_svf;
+static uint32_t riser_rng = 0x1234567u;
+
+static uint32_t bars_samples(float bars)
+{
+    float bpm = live.clock.bpm > 20.0f ? live.clock.bpm : 120.0f;
+    return (uint32_t)(bars * 4.0f * 60.0f / bpm * DSP_SR);
+}
+
+static void fade_take_command(void)
+{
+    uint8_t c = fade_cmd;
+    if (c == FADE_NONE) {
+        return;
+    }
+    fade_cmd = FADE_NONE;
+    if (c == FADE_ASK_CANCEL) {
+        fade_state = 0;
+        riser_on = 0;
+        riser_left = 0;
+    } else if (c == FADE_ASK_OUT || c == FADE_ASK_IN) {
+        fade_state = c == FADE_ASK_OUT ? 1u : 2u;
+        fade_pos = 0.0f;
+        fade_step = 1.0f / (float)bars_samples(c == FADE_ASK_OUT ? 8.0f : 4.0f);
+    } else {
+        uint32_t bar = 4u * OLS_PPQN, tick = live.clock.tick % bar;
+        float bars = (c == FADE_ASK_RISER4 ? 4.0f : 8.0f) - (float)tick / (float)bar;
+        riser_len = bars_samples(bars);
+        riser_left = riser_len;
+        riser_on = 1;
+        svf_reset(&riser_svf);
+    }
+}
+
+static void fade_render(uint32_t n)
+{
+    fade_take_command();
+    if (riser_on) {
+        if (!live.clock.running) {
+            riser_on = 0;
+            riser_left = 0;
+        }
+        for (uint32_t i = 0; i < n && riser_left; i += 32u) {   /* the filter moved every 32 samples */
+            float done = 1.0f - (float)riser_left / (float)riser_len;
+            svf_set(&riser_svf, 300.0f * dsp_exp2(5.0f * done), 0.6f);
+            float g = 0.32f * done * done;
+            for (uint32_t j = i; j < i + 32u && j < n && riser_left; j++, riser_left--) {
+                float x = svf_process(&riser_svf, dsp_noise(&riser_rng), SVF_BP) * g;
+                buf_l[j] += x;
+                buf_r[j] += x;
+            }
+        }
+        if (!riser_left) {
+            riser_on = 0;                       /* cut on the bar line */
+        }
+    }
+    if (!fade_state) {
+        return;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        fade_pos = fade_pos + fade_step < 1.0f ? fade_pos + fade_step : 1.0f;
+        float lin = fade_state == 1u ? 1.0f - fade_pos : fade_pos;
+        float g = lin * lin;                    /* (squared: an even fade to the ear) */
+        buf_l[i] *= g;
+        buf_r[i] *= g;
+    }
+    if (fade_pos >= 1.0f) {
+        if (fade_state == 1u) {
+            ols_live_command(&live, LIVE_STOP, 0, 0, 0.0f, 0);   /* silent: STOP now (then the level is back) */
+            for (uint32_t i = 0; i < n; i++) {
+                buf_l[i] = 0.0f;
+                buf_r[i] = 0.0f;
+            }
+        }
+        fade_state = 0;
+    }
+}
+
 /* The master reverb (REVERB / REVERB SIZE in OPTION CONTROL): Schroeder / Freeverb style, the tracks' sum in mono
  * through four damped combs, then two all-passes each side (a little apart: the stereo), run at half the rate (the
  * buffers hold twice the time; ~7 KB of 16-bit lines) and blended back in. 0: off, no CPU (its lines cleared). */
@@ -602,6 +686,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
 #endif
     slicer_render(n);
+    fade_render(n);
     reverb_render(n);
     master_eq_render(n);
     write_output(lr, n, master_q12);

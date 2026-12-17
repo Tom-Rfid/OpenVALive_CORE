@@ -231,17 +231,96 @@ static float peak_of(float peak, float x)
     return a > peak ? a : peak;
 }
 
+/* A smooth wave 0..1 from a phase 0..1 (a raised sine, by a parabola: no libm at audio or control rate) */
+static float move_wave(float ph)
+{
+    float x = ph < 0.5f ? ph * 4.0f - 1.0f : 3.0f - ph * 4.0f;      /* triangle -1..1 */
+    float s = x * (2.0f - dsp_fabsf(x));                            /* bent towards a sine */
+    return 0.5f + 0.5f * s;
+}
+
+/* MOVE, once per control period: where the movement is on the tempo, turned into this period's gain (TREMOLO,
+ * GATE), cutoff (PSY SWEEP), phaser corner (PHASER) or delay (FLANGER). MIX 0: nothing (and no CPU). */
+static void move_tick(engine_va_t *e)
+{
+    const va_derived_t *d = &e->d;
+    e->move_mix_now += (d->move_mix - e->move_mix_now) * e->smooth_coef;
+    if (e->move_mix_now < 0.001f && d->move_mix == 0.0f) {
+        e->move_mix_now = 0.0f;
+        e->move_gain = 1.0f;
+        e->move_gain_to = 1.0f;
+        return;
+    }
+    float ph = va_move_phase(e);
+    float m = e->move_mix_now;
+    switch (d->move_type) {
+    case VA_MOVE_TREMOLO:                       /* the level rises and falls with the wave */
+        e->move_gain_to = 1.0f - m * d->move_depth * (1.0f - move_wave(ph));
+        break;
+    case VA_MOVE_GATE: {                        /* open for DEPTH of the cycle (10..90 %), shut the rest */
+        float open = 0.1f + 0.8f * d->move_depth;
+        e->move_gain_to = ph < open ? 1.0f : 1.0f - m;
+        break;
+    }
+    case VA_MOVE_SWEEP:                         /* a resonant low-pass opened and shut on the tempo: the psy wah */
+        svf_set(&e->move_svf, 180.0f * dsp_exp2((1.0f + 5.0f * d->move_depth) * move_wave(ph)), 0.75f);
+        e->move_gain_to = 1.0f;
+        break;
+    case VA_MOVE_PHASER:                        /* the phaser's notches swept on the tempo (DEPTH: 1..6 octaves) */
+        phaser_set_corner(&e->phaser, 150.0f * dsp_exp2(move_wave(ph) * (1.0f + 5.0f * d->move_depth)));
+        e->move_gain_to = 1.0f;
+        break;
+    default:                                    /* FLANGER: 0.2 .. 2.8 ms, DEPTH how far it sweeps */
+        e->move_delay = 9.0f + d->move_depth * 110.0f * move_wave(ph);
+        e->move_gain_to = 1.0f;
+        break;
+    }
+}
+
+/* MOVE on one sample (before the delay): the filters and the flanger; the gain is applied after the chorus */
+static float move_sample(engine_va_t *e, float x)
+{
+    float m = e->move_mix_now;
+    switch (e->d.move_type) {
+    case VA_MOVE_SWEEP:
+        return x + m * (svf_process(&e->move_svf, x, SVF_LP) - x);
+    case VA_MOVE_PHASER: {
+        float wet = phaser_process(&e->phaser, x);
+        return x + m * 0.5f * (wet - x);
+    }
+    case VA_MOVE_FLANGER: {
+        float pos = (float)e->flange_at - e->move_delay;
+        while (pos < 0.0f) {
+            pos += (float)VA_FLANGE_LEN;
+        }
+        uint32_t i0 = (uint32_t)pos;
+        float fr = pos - (float)i0;
+        float a = (float)e->flange[i0 % VA_FLANGE_LEN], b = (float)e->flange[(i0 + 1u) % VA_FLANGE_LEN];
+        float wet = (a + (b - a) * fr) * (1.0f / 16384.0f);
+        float in = dsp_clampf(x + wet * 0.6f, -1.9f, 1.9f);         /* feedback: the jet */
+        e->flange[e->flange_at] = (int16_t)(in * 16384.0f);
+        e->flange_at = (e->flange_at + 1u) % VA_FLANGE_LEN;
+        return x + m * wet;
+    }
+    default:
+        return x;
+    }
+}
+
 /* Effects on the summed voices, then soft clip. Returns the loudest value
  * seen anywhere in the chain (input, delay line, outputs): the sleep test. */
 static float render_effects(engine_va_t *e, const float *mix, float *out_l, float *out_r, int n)
 {
     const int has_delay = e->delay.buf != 0;
     const float phaser_mix = e->s.phaser_mix;
-    const int has_phaser = phaser_mix > 0.001f;
+    const int has_phaser = phaser_mix > 0.001f && !(e->move_mix_now > 0.0f && e->d.move_type == VA_MOVE_PHASER);
     const float crush_levels = e->d.crush_levels;
     const float delay_mix = (e->d.mod_engine || e->motion_engine)
         ? dsp_clampf(e->s.delay_mix + e->mod_engine_now[VA_DST_DELAY], 0.0f, 1.0f) : e->s.delay_mix;
     const int crush_on = crush_levels > 0.0f;
+    const int move_on = e->move_mix_now > 0.0f;
+    const int move_filters = move_on && e->d.move_type >= VA_MOVE_SWEEP;
+    const float gain_step = (e->move_gain_to - e->move_gain) / (float)(n > 0 ? n : 1);
     float peak = 0.0f;
 
     for (int i = 0; i < n; i++) {
@@ -263,6 +342,10 @@ static float render_effects(engine_va_t *e, const float *mix, float *out_l, floa
             x += phaser_mix * 0.5f * (wet - x);
         }
 
+        if (move_filters) {
+            x = move_sample(e, x);
+        }
+
         if (has_delay) {
             float wet = delay_process(&e->delay, x);
             peak = peak_of(peak, wet);
@@ -272,8 +355,13 @@ static float render_effects(engine_va_t *e, const float *mix, float *out_l, floa
         float l, r;
         chorus_process(&e->chorus, x, &l, &r);
 
-        out_l[i] = dsp_tanh(l * e->s.volume);
-        out_r[i] = dsp_tanh(r * e->s.volume);
+        float vol = e->s.volume;
+        if (move_on) {
+            e->move_gain += gain_step;              /* TREMOLO / GATE, ramped over the period (no click) */
+            vol *= e->move_gain;
+        }
+        out_l[i] = dsp_tanh(l * vol);
+        out_r[i] = dsp_tanh(r * vol);
         peak = peak_of(peak, out_l[i]);
         peak = peak_of(peak, out_r[i]);
     }
@@ -287,7 +375,9 @@ static void control_tick(engine_va_t *e)
 {
     va_smooth_step(e);
     va_mod_engine_tick(e);                  /* the LFOs (free, tempo-locked, triggered) and engine-wide modulation */
-    if (e->s.phaser_mix > 0.001f || e->d.phaser_mix > 0.001f) {
+    move_tick(e);
+    if ((e->s.phaser_mix > 0.001f || e->d.phaser_mix > 0.001f)
+        && !(e->move_mix_now > 0.0f && e->d.move_type == VA_MOVE_PHASER)) {
         /* triangle 0..1 -> 150 Hz .. 150 Hz x 2^span */
         float sweep = 0.5f + 0.5f * lfo_tick(&e->lfo_phaser);
         phaser_set_corner(&e->phaser, 150.0f * dsp_exp2(sweep * e->d.phaser_span));

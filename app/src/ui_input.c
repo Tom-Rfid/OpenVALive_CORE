@@ -38,7 +38,7 @@
  *                    (the levels brought together over the longest loop), then valid on release (SEL let go first):
  *                    ROTATE < >, REVERSE, (free), EUCLID 3..8 hits; black keys: 1st MUTE ALL 4 (A plays on), 3rd LOOP
  *                    EDIT (at once), 4th CLEAR TRACK (A: every track; valid on release)
- *   FX   pages       keys 1-7 go to SOUND MOOD LIVE SETUP USER DIST EQ (DRUM EQ on drums) at once; black keys, valid
+ *   FX   pages       keys 1-8 go to SOUND MOOD LIVE SETUP USER DIST EQ (DRUM EQ on drums) MOVE at once; black keys, valid
  *                    on release: 1st the wheel BEND / PAN (SMK-37), 3rd FX RESET (the line as made)
  *   HOME             1-3 PANIC RESTART STOP, 7 OPTIONS, 8 SOUNDS, 4th black LOOP EDIT, then the quick settings on
  *                    the right: CLOCK IN, CLOCK OUT, FULL MIDI, DRUMS ORIGINAL, DRUMS GM (all valid on release)
@@ -100,7 +100,7 @@ static const uint8_t BLACK_KEY[BLACK_KEYS] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 2
 #define KEY_SEL_CLEAR 8u                        /* SEL + the 4th black key (C#4): CLEAR (its role's w: 5) */
 #define KEY_SEL_UNMUTE 3u                       /* SEL + the 2nd black key (G#3): UNMUTE ON BAR / LOOP, at once */
 #define KEY_SEL_LEDIT 5u                        /* SEL + the 3rd black key (A#3): LOOP EDIT, at once (as HOME + C#4) */
-#define FX_PAGE_KEYS 7                          /* FX + white keys 1-7: the knob pages at once */
+#define FX_PAGE_KEYS 8                          /* FX + white keys 1-8: the knob pages at once */
 #define FX_RESET 0                              /* FX + the 3rd black key: FX RESET (its role's w), the 1st: the wheel */
 #define FX_WHEEL 13
 /* HOME + the five white keys on the right: the quick settings (valid on release) */
@@ -110,6 +110,11 @@ static const uint8_t BLACK_KEY[BLACK_KEYS] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 2
 #define HOME_FULL_MIDI 13
 #define HOME_DRUMS_ORIGINAL 14                  /* the drum keys: ORIGINAL / GM */
 #define HOME_DRUMS_GM 15
+#define HOME_FADE_IN 4                          /* HOME + white keys 5 / 6: FADE IN / FADE OUT (8 bars, then STOP) */
+#define HOME_FADE_OUT 5
+#define HOME_RISER4 8                           /* HOME + white keys 9 / 10: a RISER of 4 / 8 bars (noise up to the "1") */
+#define HOME_RISER8 9
+#define HOME_SHOW_KEYS (white_mask(HOME_FADE_IN, HOME_FADE_OUT + 1) | white_mask(HOME_RISER4, HOME_RISER8 + 1))
 
 /* the Creative Engine on the white keys (ARP held): operation and argument */
 static const struct {
@@ -292,6 +297,12 @@ static const char *armed_name(uint8_t role, int w)
         }
         if (w == HOME_METRO) {
             return "METRONOME";
+        }
+        if (w == HOME_FADE_IN || w == HOME_FADE_OUT) {
+            return w == HOME_FADE_IN ? "FADE IN" : "FADE OUT";
+        }
+        if (w == HOME_RISER4 || w == HOME_RISER8) {
+            return w == HOME_RISER4 ? "RISER 4 BARS" : "RISER 8 BARS";
         }
         return w == 0 ? "PANIC" : (w == 1 ? "RESTART" : (w == 2 ? "STOP ALL" : (w == HOME_SOUNDS ? "SOUNDS"
                : (w == HOME_LOOP_EDIT ? "LOOP EDIT" : "OPTIONS"))));
@@ -747,6 +758,39 @@ static int8_t *line_octave(void);
  * from its start, now; with a MIDI clock in, the clock keeps them), STOP ALL */
 static void home_key(int w)
 {
+    if (w == HOME_FADE_IN || w == HOME_FADE_OUT) {
+        if (fade_state) {                       /* again while one runs: it stops, the level back at once */
+            fade_cmd = FADE_ASK_CANCEL;
+            app_say("FADE", "OFF");
+            return;
+        }
+        if (w == HOME_FADE_OUT && !live.clock.running) {
+            app_say("FADE OUT", "NOT PLAYING");
+            ui.msg_style = MSG_NOT_TAKEN;
+            return;
+        }
+        if (w == HOME_FADE_IN && !live.clock.running) {
+            send_live(LIVE_PLAY, 0, 0, 0.0f, 0);   /* from stop: the music starts, from silence */
+        }
+        fade_cmd = w == HOME_FADE_IN ? FADE_ASK_IN : FADE_ASK_OUT;
+        app_say(w == HOME_FADE_IN ? "FADE IN" : "FADE OUT", w == HOME_FADE_IN ? "4 BARS" : "8 BARS, THEN STOP");
+        return;
+    }
+    if (w == HOME_RISER4 || w == HOME_RISER8) {
+        if (riser_on) {
+            fade_cmd = FADE_ASK_CANCEL;
+            app_say("RISER", "OFF");
+            return;
+        }
+        if (!live.clock.running) {
+            app_say("RISER", "NOT PLAYING");
+            ui.msg_style = MSG_NOT_TAKEN;
+            return;
+        }
+        fade_cmd = w == HOME_RISER4 ? FADE_ASK_RISER4 : FADE_ASK_RISER8;
+        app_say("RISER", w == HOME_RISER4 ? "4 BARS" : "8 BARS");
+        return;
+    }
     if (w == HOME_METRO) {
         ui.metronome = (uint8_t)!live.metronome;   /* (from the set: a loaded one may have it on) */  /* the same as SEL + REC (kept with the set; REC from stop counts in) */
         send_live(LIVE_METRONOME, ui.metronome, 0, 0.0f, 0);
@@ -1125,21 +1169,22 @@ static void mute_others_key(void)
     app_say("MUTE OTHERS", back ? "OFF" : tr);
 }
 
-/* FX + white keys 1-7: the knob pages, at once, in FX's order (DIST: the synth lines and A; EQ: DRUM EQ on a drum track) */
+/* FX + white keys 1-8: the knob pages, at once, in FX's order (DIST, MOVE: the synth lines and A; EQ: DRUM EQ on a drum
+ * track) */
 static int drum_line(void);
 static int dist_line(void);
 static uint32_t fx_page_of(int w)
 {
     static const uint8_t PAGE_OF_KEY[FX_PAGE_KEYS] = { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DIST,
-                                                       PAGE_EQ };
+                                                       PAGE_EQ, PAGE_MOVE };
     return w == 6 && drum_line() ? (uint32_t)PAGE_DRUM : PAGE_OF_KEY[w];
 }
 
 static void fx_page_key(int w)
 {
     uint32_t p = fx_page_of(w);
-    if (p == PAGE_DIST && !dist_line()) {
-        app_say("DIST", "SYNTH LINES");
+    if ((p == PAGE_DIST || p == PAGE_MOVE) && !dist_line()) {
+        app_say(PAGE_NAME[p], "SYNTH LINES");
         ui.msg_style = MSG_NOT_TAKEN;
         return;
     }
@@ -1382,7 +1427,8 @@ static void key_pressed(uint32_t k, uint32_t buttons)
     }
     if (button_held(held, B_HOME)) {            /* HOME + white key 1 / 2 / 3 / 16, HOME let go first: PANIC / RESTART /
                                                  * STOP / the settings */
-        if ((w >= 0 && w <= HOME_METRO) || w == HOME_SOUNDS || w == HOME_OPTIONS || w >= HOME_CLOCK_IN) {
+        if ((w >= 0 && w <= HOME_FADE_OUT) || w == HOME_SOUNDS || w == HOME_OPTIONS || w == HOME_RISER4
+            || w == HOME_RISER8 || w >= HOME_CLOCK_IN) {
             arm_key(k, w, KEY_ARMED_HOME);
         } else if (k == BLACK_KEY[3]) {
             arm_key(k, HOME_LOOP_EDIT, KEY_ARMED_HOME);
@@ -1494,6 +1540,7 @@ static void map_align_reset(void);
 static void sound_align(uint32_t k);
 static void level_align(void);
 static void dist_align(uint32_t k, float ref);
+static void move_align(uint32_t k, float ref);
 
 static void say_sound_taken(uint32_t t, int taken)
 {
@@ -2472,6 +2519,53 @@ static float dist_knob(uint32_t k, int32_t turn)
     return v;
 }
 
+/* MOVE page (a synth line or A, each its own): a movement on the tempo after the voices: TYPE (TREMOLO / GATE / PSY
+ * SWEEP / PHASER / FLANGER), RATE (1/2 .. 1/32), DEPTH (GATE: how long it stays open), MIX (0: off) */
+static const uint16_t MOVE_ID[KNOB_COUNT] = { VA_P_MOVE_TYPE, VA_P_MOVE_RATE, VA_P_MOVE_DEPTH, VA_P_MOVE_MIX };
+static const char *const MOVE_NAME[KNOB_COUNT] = { "TYPE", "RATE", "DEPTH", "MIX" };
+
+static float move_value(uint32_t k)
+{
+    return ui.on_a ? engine_va_get_param(&lv, MOVE_ID[k]) : ui.shadow[mirror.track][MOVE_ID[k]];
+}
+
+/* TYPE and RATE: one detent, the next choice (the middle of its range); their names */
+static uint32_t move_choices(uint32_t k)
+{
+    return k == 0u ? (uint32_t)VA_MOVES : (k == 1u ? (uint32_t)VA_MOVE_RATES : 0u);
+}
+
+static const char *move_choice_name(uint32_t k, float v)
+{
+    uint32_t n = move_choices(k), i = (uint32_t)(v * (float)n);
+    i = i >= n ? n - 1u : i;
+    return k == 0u ? VA_MOVE_NAMES[i] : VA_MOVE_RATE_NAMES[i];
+}
+
+static float move_knob(uint32_t k, int32_t turn)
+{
+    float v;
+    uint32_t n = move_choices(k);
+    if (n) {
+        int32_t i = clamp((int32_t)(move_value(k) * (float)n) + (turn > 0 ? 1 : -1), 0, (int32_t)n - 1);
+        v = ((float)i + 0.5f) / (float)n;
+    } else {
+        v = knob_step(move_value(k), turn, STEP_COARSE, 1.0f);
+    }
+    if (ui.on_a) {
+        send_param(T_LIVE, MOVE_ID[k], v);
+    } else {
+        ui.shadow[mirror.track][MOVE_ID[k]] = v;
+        send_param(mirror.track, MOVE_ID[k], v);
+    }
+    if (n) {
+        app_say(k == 0u ? "MOVE" : "MOVE RATE", move_choice_name(k, v));
+    } else {
+        say_int(k == 2u ? "MOVE DEPTH" : "MOVE MIX", (int32_t)(v * 100.0f + 0.5f), "%");
+    }
+    return v;
+}
+
 /* MACRO page: ENERGY, SPACE, TENSION, DENSITY on every track at once. */
 static void macro_knob(uint32_t k, int32_t turn)
 {
@@ -2518,6 +2612,10 @@ static void scan_knobs(void)
                 dist_align(k, dist_knob(k, turn));   /* DIST: every synth line and A follow */
                 continue;
             }
+            if (set.page == PAGE_MOVE && dist_line()) {
+                move_align(k, move_knob(k, turn));   /* MOVE: every synth line and A follow */
+                continue;
+            }
             if (page_slot(set.page, k) >= 0 && map_align((uint32_t)page_slot(set.page, k), turn)) {
                 continue;
             }
@@ -2537,6 +2635,8 @@ static void scan_knobs(void)
             drum_eq_knob(k, turn);
         } else if (set.page == PAGE_DIST) {
             dist_knob(k, turn);
+        } else if (set.page == PAGE_MOVE) {
+            move_knob(k, turn);
         } else {
             live_knob(k, turn);
         }
@@ -2601,7 +2701,7 @@ static uint32_t keys_armable(uint32_t buttons)
                | 1u << KEY_SEL_CLEAR;
     }
     if (button_held(buttons, B_HOME)) {
-        return white_mask(0, HOME_METRO + 1) | HOME_SETUP_KEYS | white_mask(HOME_CLOCK_IN, 16);
+        return white_mask(0, HOME_METRO + 1) | HOME_SETUP_KEYS | HOME_SHOW_KEYS | white_mask(HOME_CLOCK_IN, 16);
     }
     if (button_held(buttons, BTN_PAGES)) {
         return 1u << BLACK_KEY[2] | (APP_WHEEL ? 1u << BLACK_KEY[0] : 0u);   /* (the pages: at once) */
@@ -2677,8 +2777,10 @@ static void key_lights(uint32_t keys, uint32_t buttons, uint32_t *lit, uint32_t 
         /* PANIC, RESTART, STOP and the three set-up screens (SOUNDS, LOOP EDIT, OPTIONS: blue on a screen keyboard)
          * offered (dim) */
         ui.keys_conf = HOME_SETUP_KEYS;
-        *dim = white_mask(0, HOME_METRO + 1) | ui.keys_conf | white_mask(HOME_CLOCK_IN, 16);   /* (the quick settings and
+        *dim = white_mask(0, HOME_METRO + 1) | ui.keys_conf | HOME_SHOW_KEYS | white_mask(HOME_CLOCK_IN, 16);   /* (the quick settings and
                                                  * the metronome: lit on) */
+        *lit |= fade_state ? white_mask(HOME_FADE_IN, HOME_FADE_OUT + 1) : 0u;     /* a fade, a riser running: lit */
+        *lit |= riser_on ? white_mask(HOME_RISER4, HOME_RISER8 + 1) : 0u;
         *lit |= live.metronome ? 1u << WHITE_KEY[HOME_METRO] : 0u;
         *lit |= (live.clock.external ? 1u << WHITE_KEY[HOME_CLOCK_IN] : 0u)
                 | (live.send_clock ? 1u << WHITE_KEY[HOME_CLOCK_OUT] : 0u)
@@ -2870,8 +2972,8 @@ static void input(void)
     scan_tempo_encoder(buttons);
     scan_preset_encoder(buttons);
     motion_tick(buttons);
-    if ((set.page == PAGE_DRUM && !drum_line()) || (set.page == PAGE_DIST && !dist_line())) {
-        set.page = PAGE_SOUND;                  /* DRUM EQ on a synth line or A, DIST on a drum line: back to SOUND */
+    if ((set.page == PAGE_DRUM && !drum_line()) || ((set.page == PAGE_DIST || set.page == PAGE_MOVE) && !dist_line())) {
+        set.page = PAGE_SOUND;                  /* DRUM EQ on a synth line or A, DIST / MOVE on a drum line: back to SOUND */
         ui.redraw = 1;
     }
     scan_knobs();

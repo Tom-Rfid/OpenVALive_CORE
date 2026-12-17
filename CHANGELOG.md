@@ -1,7 +1,16 @@
 # Changelog
 
-# v0.4.5 — not released yet (with OpenVALive FM-1 and SMK-37 0.3.5)
+# v0.4.6 — not released yet (with OpenVALive FM-1 and SMK-37 0.3.6; 0.3.5 was a preview only)
 
+- MOVE, a knob page (FX + white key 8, after EQ; synth lines and A, each its own, FX held: all): TREMOLO, GATE, PSY
+  SWEEP, PHASER, FLANGER on the tempo (RATE 1/2 .. 1/32, DEPTH, MIX; 0: off, no CPU). Four VA parameters at the end
+  (66); a scene keeps the first 62 (MOVE stays as it is); MAP CONTROL "OLM5" (OLM3 / OLM4 maps take MOVE after EQ).
+- HOME: FADE IN (4 bars), FADE OUT (8 bars, then STOP), RISER 4 / 8 bars (noise up to the bar line, cut on the "1").
+- LOOP EDIT: FX goes through NOTE (by the 16th), FINE (by the 32nd), BAR (COPY a bar onto the next, QUANTIZE the loop);
+  ENV / LFO undo / redo inside; SEL held: mutes, MO, another track's loop (SEL tapped: out); PLAY from stop: this loop
+  and the tracks SEL added; the mutes back on leaving; the lit buttons act, the unlit ones leave.
+- Saved user sounds of any older size are kept (the new parameters at INIT's); a live set too full for the flash leaves
+  all its motion lanes out (was: all but the first).
 - FX held on A: T1..T4 follow A's knob; FX held on a LEVEL (LIVE K4 or DIST K4): every line, A included, to the same
   level in 5 steps; FX held on DIST: every synth track and A.
 - DIST K4 is the line's LEVEL (the same as LIVE K4); the sound's VOLUME stays in SOUND EDIT.

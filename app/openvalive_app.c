@@ -428,6 +428,18 @@ int app_expect(const char *what, int *got)
                 break;
             }
         }
+    } else if (!strcmp(what, "move_mix") || !strcmp(what, "move_type")) {
+        uint16_t id = what[5] == 'm' ? VA_P_MOVE_MIX : VA_P_MOVE_TYPE;   /* the selected track's MOVE, % / the type */
+        float v = ui.shadow[mirror.track][id];
+        *got = id == VA_P_MOVE_MIX ? (int)(v * 100.0f + 0.5f) : (int)(v * (float)VA_MOVES);
+    } else if (!strcmp(what, "fade")) {
+        *got = fade_state;                      /* 0 none, 1 fading out, 2 fading in */
+    } else if (!strcmp(what, "riser")) {
+        *got = riser_on;
+    } else if (!strcmp(what, "ledit_open")) {
+        *got = ledit.open;
+    } else if (!strcmp(what, "ledit_mode")) {
+        *got = ledit.mode;                      /* 0 NOTE, 1 FINE, 2 BAR */
     } else if (!strcmp(what, "limiter")) {
         *got = (int)limiter_shown();            /* LIMITER as shown: 0 OFF, 1 0 DB .. 4 +9 DB */
     } else if (!strcmp(what, "spk_bass")) {

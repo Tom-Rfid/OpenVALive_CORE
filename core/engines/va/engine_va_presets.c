@@ -22,7 +22,15 @@ static const float PRESET_INIT[VA_P_COUNT] = {
     [VA_P_PHASER_RATE] = 0.35f, [VA_P_PHASER_DEPTH] = 0.6f, [VA_P_PHASER_MIX] = 0.0f,
     [VA_P_CRUSH] = 0.0f,       [VA_P_VEL_FILTER] = 0.0f,
     [VA_P_MOD1_AMT] = 0.5f,    [VA_P_MOD2_AMT] = 0.5f,    [VA_P_MOD3_AMT] = 0.5f,  [VA_P_MOD4_AMT] = 0.5f,
+    [VA_P_MOVE_RATE] = (4.0f + 0.5f) / (float)VA_MOVE_RATES,   /* 1/16 (MIX 0: MOVE off) */
+    [VA_P_MOVE_DEPTH] = 0.6f,
 };
+
+/* INIT's value of a parameter (a saved sound from before a parameter existed takes it) */
+float engine_va_init_value(uint16_t id)
+{
+    return id < VA_P_COUNT ? PRESET_INIT[id] : 0.0f;
+}
 
 const char *const VA_PRESET_NAMES[VA_PRESET_COUNT] = {
     [VA_PRESET_ACID] = "ACID 303", [VA_PRESET_BASS] = "BASS", [VA_PRESET_SUB] = "SUB", [VA_PRESET_LEAD] = "LEAD",

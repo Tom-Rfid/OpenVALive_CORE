@@ -12,8 +12,9 @@
 #include <stddef.h>                             /* (offsetof: a format that grew at its end) */
 
 #define CHUNK_A_DATA (PLAT_STORE_MAX - 2u)
-/* a full live set (every pattern full) must fit the two objects: more engine parameters need a third one */
-typedef char project_fits_two_objects[(OLS_PROJECT_ONE_LANE <= CHUNK_A_DATA + PLAT_STORE_MAX) ? 1 : -1];
+/* a full live set (every pattern full, its motion lanes left out) must fit the two objects: more engine parameters
+ * need a third one */
+typedef char project_fits_two_objects[(OLS_PROJECT_NO_LANE <= CHUNK_A_DATA + PLAT_STORE_MAX) ? 1 : -1];
 
 /* the settings OLSB added, from an older format: each D# / G# key as its D# / G# was, the EQ flat, the page kept */
 static void settings_fill_new(void)
@@ -630,33 +631,31 @@ static int project_load(void)
     return 1;
 }
 
-/* 0.3 kept 48 parameters per user sound; 0.4 keeps 61 (the modulation matrix): an update keeps the sounds,
- * with the new parameters off (the matrix amounts at their middle: none) */
-#define OLD_SOUND_PARAMS 48u
-typedef struct {
-    uint8_t valid, kind;
-    uint16_t v[OLD_SOUND_PARAMS];
-} user_sound_v03_t;
-
-static int user_sounds_migrate(void)
+/* The user sounds of an older firmware: 0.3 kept 48 parameters per sound, 0.4 61 (the modulation matrix), 0.5 62
+ * (DIST's mode), 0.6 66 (MOVE). An update keeps the sounds: the count read from the size, the new parameters at
+ * INIT's values (the matrix amounts at their middle: none; MOVE's mix 0: off). */
+static int user_sounds_migrate(int size)
 {
-    user_sound_v03_t *old = (user_sound_v03_t *)(void *)project_buf;     /* (free at boot) */
-    int size = plat_store_load(OBJ_USER_SOUNDS, old, sizeof(user_sound_v03_t) * OLS_USER_SOUNDS);
-    if (size != (int)(sizeof(user_sound_v03_t) * OLS_USER_SOUNDS)) {
+    if (size <= 0 || size % OLS_USER_SOUNDS != 0) {
+        return 0;
+    }
+    uint32_t each = (uint32_t)size / OLS_USER_SOUNDS, params = (each - 2u) / 2u;
+    if (each < 2u + 2u * 48u || params >= OLS_MAX_PARAMS || each != 2u + 2u * params) {
+        return 0;
+    }
+    uint8_t *old = project_buf;                 /* (free at boot) */
+    if (plat_store_load(OBJ_USER_SOUNDS, old, (uint32_t)size) != size) {
         return 0;
     }
     ols_zero(user_sounds, sizeof user_sounds);
     for (int u = 0; u < OLS_USER_SOUNDS; u++) {
-        user_sounds[u].valid = old[u].valid;
-        user_sounds[u].kind = old[u].kind;
-        for (uint32_t id = 0; id < OLD_SOUND_PARAMS; id++) {
-            user_sounds[u].v[id] = old[u].v[id];
-        }
-        if (old[u].kind == OLS_KIND_VA) {
-            user_sounds[u].v[VA_P_MOD1_AMT] = 32768u;
-            user_sounds[u].v[VA_P_MOD2_AMT] = 32768u;
-            user_sounds[u].v[VA_P_MOD3_AMT] = 32768u;
-            user_sounds[u].v[VA_P_MOD4_AMT] = 32768u;
+        const uint8_t *o = old + (uint32_t)u * each;
+        user_sounds[u].valid = o[0];
+        user_sounds[u].kind = o[1];
+        for (uint32_t id = 0; id < OLS_MAX_PARAMS; id++) {
+            float init = user_sounds[u].kind == OLS_KIND_VA ? engine_va_init_value((uint16_t)id) : 0.0f;
+            user_sounds[u].v[id] = id < params ? (uint16_t)(o[2u + 2u * id] | (o[3u + 2u * id] << 8))
+                                               : (uint16_t)(init * 65535.0f + 0.5f);
         }
     }
     return 1;
@@ -665,7 +664,7 @@ static int user_sounds_migrate(void)
 static int user_sounds_load(void)              /* 1: as stored */
 {
     int size = plat_store_load(OBJ_USER_SOUNDS, user_sounds, sizeof user_sounds);
-    if (size != (int)sizeof user_sounds && !user_sounds_migrate()) {
+    if (size != (int)sizeof user_sounds && !user_sounds_migrate(size)) {
         ols_zero(user_sounds, sizeof user_sounds);
     }
     for (int u = 0; u < OLS_USER_SOUNDS; u++) {

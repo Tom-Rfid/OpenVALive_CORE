@@ -9,12 +9,12 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 
 | App button | FM-1 | SMK-37 | Alone | Held (layer) |
 |---|---|---|---|---|
-| `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; **DIST** in green, on a synth line or A, comes after USER) | white keys 1–7: that page at once (SOUND, MOOD, LIVE, SETUP, USER, DIST, EQ — DRUM EQ on a drum track), the one shown lit; valid on release: 1st black key the wheel BEND / PAN (SMK-37), 3rd black key **FX RESET** (the line as made: its effects off, unmuted, octave 0, level at unity; "FX RESET T1") |
+| `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; **DIST** in green, on a synth line or A, comes after USER) | white keys 1–8: that page at once (SOUND, MOOD, LIVE, SETUP, USER, DIST, EQ — DRUM EQ on a drum track —, MOVE), the one shown lit; valid on release: 1st black key the wheel BEND / PAN (SMK-37), 3rd black key **FX RESET** (the line as made: its effects off, unmuted, octave 0, level at unity; "FX RESET T1") |
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes 1–4 and **MO** (MUTE OTHERS: the selected track alone; again: the mutes as they were) at once (a track unmuted while playing blinks fast, its key and its line, until it comes back on the next bar; **2nd black key: UNMUTE ON** BAR / LP, the next bar or the start of the track's own loop, its phrase from its "1", kept with the settings), A VOL, then ROTATE < / >, REVERSE, EUCLID 3..8 (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapped: a loop lets go | perform layer, title "∞ DIV / FILTER": loops 1–5 valid on release (1/32 by OCT+), SLICER (the selected track; OCT- / OCT+ its length) and the other effects at once, in groups: time, filters, sound, cuts |
 | `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys 1–12: MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / +); held + K1..K4, the loop playing: **MOTION REC** (that knob's lane, below); held + 1st black key: **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | scenes layer: 1–8 LOAD (an empty scene: EMPTY in red, nothing done), 9–16 SAVE (pink); a scene keeps every track's sound and the mutes, not the loops; GLO + SEL: MAP CONTROL; GLO + PLAY: chain |
-| `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (white key 7), SOUNDS (white key 8), LOOP EDIT (4th black key), and on the right the quick settings: CLOCK IN (12), CLOCK OUT (13), FULL MIDI (14), DRUMS ORIGINAL / GM (15 / 16, kept at once): valid on release (set-up keys blue) |
+| `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, **FADE IN / FADE OUT** (white keys 5 / 6), **RISER 4 / 8 BARS** (white keys 9 / 10), OPTION CONTROL (white key 7), SOUNDS (white key 8), LOOP EDIT (4th black key), and on the right the quick settings: CLOCK IN (12), CLOCK OUT (13), FULL MIDI (14), DRUMS ORIGINAL / GM (15 / 16, kept at once): valid on release (set-up keys blue) |
 | `B_SAVE` | SAVE | PARA | — (alone: nothing) | title "T1 SAVE SOUND" (the selected track, "A" on A); valid on release: white keys 1–8 LOAD USER 1–8 into that track, 9–16 SAVE its sound as USER 1–8, 6th black key, between LOAD 8 and SAVE 1, **SAVE ALL** (the live set: the four tracks, A, the loops, the 8 scenes, the settings; blinks when something is to be saved). The live set is also kept by itself: stopped, 3 s after the last change (not after a SAFE START until SAVE ALL) |
 | `B_ENV` / `B_LFO` | ENV / LFO | SCALE / CHORD | UNDO / REDO | — |
 | `B_EDIT` | EDIT | GLOBE | **tapped while playing: LOOP REC**: it starts on the bar line nearest the press (late in a bar: the next "1"; early: that bar's "1", what was played since is in; a note an 8th before the "1" is on it); the line paints green from there, its bars on the right with the next guide, a multiple of the track's loop ("3/4 BARS" orange, "4 BARS" mint: the length that fits). **EDIT again** (or a menu button, another line) ends it on the bar line nearest that press: late in a bar, the bar is finished first. Any length 1..12 bars (at 12 it ends by itself; the empty tracks take its length, the others keep theirs); no note: nothing ("NO NOTE"); "LOOP CAPTURED T1 5 BARS"; ENV undoes it. From the take armed to its end, the line's own old loop goes quiet. **Held 0.4 s: GRAB**: the phrase just played (back to a silence of a bar) becomes the loop, from the bar line at its first note to the bar line nearest the press (no take armed before; stopped: the last phrase, the transport starts with it). In a menu: the row's default; blinks while recording | LOOP EDIT: EDIT + keys = chord |
@@ -52,9 +52,9 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 
 ## Knob pages (FX, both)
 
-SOUND → MOOD → LIVE → SETUP → USER → **DIST** (synth lines and A) → EQ → DRUM EQ (drum lines), in MAP CONTROL's
-order (each page can be moved or hidden there; a map saved before, OLM3, left in the default order takes this one). From
-LIVE, DIST is 3 presses of FX away and LIVE 4 presses back.
+SOUND → MOOD → LIVE → SETUP → USER → **DIST** (synth lines and A) → EQ → **MOVE** (synth lines and A) → DRUM EQ (drum
+lines), in MAP CONTROL's order (each page can be moved or hidden there; a map saved before, OLM3 / OLM4, left in the
+default order takes this one; an order of its own gets MOVE after EQ). From LIVE, DIST is 3 presses of FX away.
 
 **FX held on A**: T1..T4 follow A's knob (LEVEL, DIST, MOOD...). FX held on a LEVEL (LIVE K4 or DIST K4): every line, A
 included, goes to the same level in 5 steps. FX held on DIST: every synth track and A.
@@ -66,8 +66,10 @@ included, goes to the same level in 5 steps. FX held on DIST: every synth track 
 | Page (colour) | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
 | **DIST** (green) | MODE: TUBE (soft, the drive of every sound before), HARD (hard clip), FOLD (wavefolder) | DRIVE | CRUSH | LEVEL (the line's, the same as LIVE K4; the sound's VOLUME stays in SOUND EDIT) |
+| **MOVE** (yellow) | TYPE: TREMOLO (the level rises and falls), GATE (cut in rhythm), PSY SWEEP (a resonant filter opened and shut, the psy "wah"), PHASER, FLANGER | RATE: 1/2, 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, on the tempo (it stays on the bar) | DEPTH (GATE: how long it stays open, 10..90 %) | MIX: 0 off (no CPU) |
 
-Each synth track (and A) keeps its own DIST: they are the sound's parameters (saved with it, in scenes and live sets).
+Each synth track (and A) keeps its own DIST and MOVE: they are the sound's parameters (saved with it and in live sets;
+a scene keeps DIST, not MOVE, which stays as it is when a scene comes back). FX held on MOVE: every synth track and A.
 With DRIVE at 0 the mode changes nothing.
 
 ## The creative layer in detail (ARP held, both)
@@ -101,6 +103,33 @@ its first lane as its ground, step by step, brighter where it goes up: **cyan wh
 ARP + the 1st black key (MCL) clears the track's lanes. Stopped: "PLAY TO RECORD"; on A: nothing to record into (A
 keeps no loop). REC held for the knobs does not toggle recording when let go. The lanes are saved in the live set
 (SAVE ALL), with their destinations; a set so full that it would not fit leaves its last lanes out.
+
+## Fades and risers (HOME, both)
+
+| HOME + | What |
+|---|---|
+| white key 5: FADE IN | from silence up over 4 bars (stopped: the music starts with it) |
+| white key 6: FADE OUT | the whole mix down to silence over 8 bars, then STOP (the level back for the next PLAY) |
+| white keys 9 / 10: RISER | white noise through a band-pass sweeping up and getting louder, to the bar line 4 / 8 bars on, cut on the "1" |
+
+Again while one runs: off (the level back at once). Lit while they run. The times come from the tempo when asked.
+
+## LOOP EDIT (HOME + 4th black key, both)
+
+The selected track's loop as a roll (the notes, the bars, the playhead), one note chosen (yellow). **FX** goes through
+three modes, named in the title (the legend at the bottom says "FX MODE"):
+
+| Mode | SELECT | K1 | K2 / K3 / K4 | EDIT | REC |
+|---|---|---|---|---|---|
+| NOTE | the note before / after | its start by the 16th | length / velocity / pitch | tapped: a note a 16th after; held + keys: a chord | the note out |
+| FINE | the same | its start by the 32nd | the same | the same | the same |
+| BAR | the bar (a dark band) | — | — | COPY: the bar onto the next (its notes replaced; past the end, the loop grows a bar, up to 12) | QUANTIZE the whole loop (QUANT's force; QUANT OFF: to the 16th) |
+
+The lit buttons act in LOOP EDIT (FX, SEL, ENV, LFO, PLAY, EDIT, REC); an unlit menu button leaves. **ENV / LFO**: UNDO /
+REDO without leaving. **SEL held**: white keys 1–4 mute / bring back T1..T4 (stopped, or in PLAY's solo: they join the
+solo), white key 5 MO (the others held quiet; again: back); SEL held + SELECT: the loop of another track; SEL tapped
+alone leaves. **PLAY** from stop: this loop alone (and the tracks SEL added); playing: everything goes on. Leaving: the
+mutes come back as they were when LOOP EDIT opened (an unmute on the next bar).
 
 ## Settings (OPTION CONTROL, both)
 

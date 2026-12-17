@@ -82,6 +82,22 @@ static uint32_t nearest(uint32_t pos, uint32_t grid)
     return (pos + grid / 2u) / grid * grid;
 }
 
+static void take_quantize(ols_live_t *L, ols_track_t *tr, uint32_t first);
+
+/* LOOP EDIT's QUANTIZE: every note of the loop to the grid, as a take is (QUANT OFF: to the 16th) */
+OLS_COLD void live_quantize_loop(ols_live_t *L, ols_track_t *tr)
+{
+    ols_pattern_t *p = &tr->pat;
+    for (uint16_t i = 0; i < p->count; i++) {
+        p->n[i].chance |= TAKE_MARK;
+    }
+    uint8_t q = L->quantize;
+    L->quantize = q == OLS_QUANT_OFF ? OLS_QUANT_16 : q;
+    take_quantize(L, tr, 0xFFFFu);
+    L->quantize = q;
+    L->changes++;
+}
+
 /* the marked notes of a track to the grid (see the top); the first note was at `first` (0xFFFF: unknown) */
 static void take_quantize(ols_live_t *L, ols_track_t *tr, uint32_t first)
 {

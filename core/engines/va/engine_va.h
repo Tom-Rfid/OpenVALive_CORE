@@ -107,6 +107,12 @@ typedef enum {
     /* added in 0.5 (at the end): how Drive distorts (DIST page) */
     VA_P_DRIVE_MODE,      /* TUBE (soft, the drive of every older sound) / HARD clip / FOLD: VA_DRIVE_MODE_NAMES */
 
+    /* added in 0.6 (at the end): MOVE, a movement on the tempo (MOVE page) */
+    VA_P_MOVE_TYPE,       /* TREMOLO / GATE / PSY SWEEP / PHASER / FLANGER: VA_MOVE_NAMES */
+    VA_P_MOVE_RATE,       /* a note length at the tempo: VA_MOVE_RATE_NAMES */
+    VA_P_MOVE_DEPTH,      /* how far it goes (GATE: how long it stays open) */
+    VA_P_MOVE_MIX,        /* 0: off (no CPU) */
+
     VA_P_COUNT
 } va_param_t;
 
@@ -131,6 +137,13 @@ typedef enum {
 /* LFO lengths locked to the tempo, in beats (VA_P_LFO*_SYNC); 0 = FREE */
 #define VA_LFO_SYNCS 14
 enum { VA_TRIG_FREE, VA_TRIG_RETRIG, VA_TRIG_ONESHOT, VA_TRIG_COUNT };
+
+/* MOVE (VA_P_MOVE_*): a movement locked to the tempo, after the voices (engine_va_render.c) */
+enum { VA_MOVE_TREMOLO, VA_MOVE_GATE, VA_MOVE_SWEEP, VA_MOVE_PHASER, VA_MOVE_FLANGER, VA_MOVES };
+#define VA_MOVE_RATES 7
+#define VA_FLANGE_LEN 128u        /* the flanger's line: 2.9 ms of 16-bit samples */
+extern const char *const VA_MOVE_NAMES[VA_MOVES];
+extern const char *const VA_MOVE_RATE_NAMES[VA_MOVE_RATES];
 
 /* How Drive distorts the filtered voice (VA_P_DRIVE_MODE). With Drive at 0 none of them does anything. */
 enum { VA_DRIVE_TUBE, VA_DRIVE_HARD, VA_DRIVE_FOLD, VA_DRIVE_MODES };
@@ -305,6 +318,9 @@ typedef struct {
     int crush_hold;              /* bitcrusher: samples held (rate reduction) */
     int mono;
     int drive_mode;              /* VA_DRIVE_TUBE / HARD / FOLD */
+    int move_type;               /* VA_MOVE_* */
+    float move_beats;            /* MOVE's cycle, in beats */
+    float move_depth, move_mix;
     /* modulation (engine_va_mod.c) */
     uint8_t mod_src[VA_MOD_SLOTS], mod_dst[VA_MOD_SLOTS];
     float mod_amt[VA_MOD_SLOTS];          /* -1..+1 */
@@ -361,6 +377,13 @@ typedef struct {
     uint32_t mod_rng;            /* the RANDOM source's own generator (the noise oscillator keeps rng) */
     float mod_engine_now[VA_DST_COUNT];   /* this period's engine-wide modulation */
     float phaser_lfo_now;        /* 0..1 for the current control period */
+    float move_gain, move_gain_to;   /* TREMOLO / GATE: the gain now, and where it goes this period */
+    float move_mix_now;          /* MOVE's mix gliding (no click when it is turned) */
+    float move_delay;            /* FLANGER: the delay this period, in samples */
+    dsp_svf_t move_svf;          /* PSY SWEEP's filter */
+    int16_t flange[VA_FLANGE_LEN];
+    uint32_t flange_at;
+    float flange_fb;
     dsp_delay_t delay;
     dsp_chorus_t chorus;
     dsp_phaser_t phaser;
@@ -385,6 +408,7 @@ typedef struct {
 
 /* delay_buf: int16 RAM given by the platform, may be 0 (no delay). */
 void engine_va_init(engine_va_t *e, int16_t *delay_buf, uint32_t delay_len);
+float engine_va_init_value(uint16_t id);      /* INIT's value of a parameter */
 void engine_va_load_preset(engine_va_t *e, va_preset_t preset);
 
 #ifdef OLS_DEV_SOUNDS

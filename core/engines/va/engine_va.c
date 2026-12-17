@@ -62,6 +62,8 @@ void engine_va_init(engine_va_t *e, int16_t *delay_buf, uint32_t delay_len)
     lfo_init(&e->lfo_phaser, 0x3C3C3C3Cu);
     e->lfo_phaser.wave = LFO_TRIANGLE;
     phaser_init(&e->phaser);
+    e->move_gain = 1.0f;
+    e->move_gain_to = 1.0f;
 
     if (delay_buf != 0 && delay_len > 64) {
         delay_init(&e->delay, delay_buf, delay_len);

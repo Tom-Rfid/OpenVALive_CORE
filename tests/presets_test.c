@@ -30,6 +30,48 @@ static float drive_run(int preset, float drive, float mode, double *sum)
     return peak;
 }
 
+/* MOVE: each type, at full MIX on a held PAD at 120 BPM: no NaN, in range, it still sounds; TREMOLO and GATE move the
+ * level (the quietest and loudest 10 ms blocks of a second differ by 6 dB and more) */
+static int move_test(void)
+{
+    static float l[441], r[441];
+    int bad = 0;
+    for (int type = 0; type < VA_MOVES; type++) {
+        static engine_va_t e;
+        engine_va_init(&e, delay_ram, 48000);
+        engine_va_load_preset(&e, VA_PRESET_PAD);
+        engine_va_set_param(&e, VA_P_MOVE_TYPE, ((float)type + 0.5f) / (float)VA_MOVES);
+        engine_va_set_param(&e, VA_P_MOVE_RATE, (2.0f + 0.5f) / (float)VA_MOVE_RATES);   /* 1/8 */
+        engine_va_set_param(&e, VA_P_MOVE_DEPTH, 1.0f);
+        engine_va_set_param(&e, VA_P_MOVE_MIX, 1.0f);
+        ENGINE_VA_API.note_on(&e, 60, 110);
+        float lo = 1e9f, hi = 0.0f, peak = 0.0f;
+        int nan = 0;
+        for (int b = 0; b < 200; b++) {                  /* 2 s in 10 ms blocks, the clock running */
+            engine_va_clock(&e, 120.0f, (float)b * 0.02f);
+            ENGINE_VA_API.render(&e, l, r, 441);
+            float sq = 0.0f;
+            for (int i = 0; i < 441; i++) {
+                float a = fabsf(l[i]);
+                nan |= !(a == a) || a > 1e9f;
+                peak = a > peak ? a : peak;
+                sq += l[i] * l[i];
+            }
+            if (b >= 100) {
+                lo = sq < lo ? sq : lo;
+                hi = sq > hi ? sq : hi;
+            }
+        }
+        int moves = type > VA_MOVE_GATE || hi > lo * 4.0f;
+        if (nan || peak < 0.01f || peak > 4.0f || !moves) {
+            printf("MOVE %s: peak %.3f, quietest / loudest %.4f / %.4f%s\n", VA_MOVE_NAMES[type], (double)peak,
+                   (double)lo, (double)hi, nan ? " NaN" : "");
+            bad++;
+        }
+    }
+    return bad;
+}
+
 /* DELAY SYNC: the DELAY TIME knob picks a note length at the tempo (1/8 at 120 BPM = 0.25 s), follows the tempo, a
  * length the buffer cannot hold falls back to the longest that fits; off: the free time again */
 static int delay_sync_test(void)
@@ -149,6 +191,7 @@ int main(void)
     bad += drive_modes_test();
     bad += delay_sync_test();
     bad += one_shots_test();
-    printf("sounds: %d synth sounds play and end, DIST TUBE / HARD / FOLD, DELAY SYNC, %d failed\n", VA_PRESET_COUNT, bad);
+    bad += move_test();
+    printf("sounds: %d synth sounds play and end, DIST TUBE / HARD / FOLD, DELAY SYNC, MOVE, %d failed\n", VA_PRESET_COUNT, bad);
     return bad != 0;
 }

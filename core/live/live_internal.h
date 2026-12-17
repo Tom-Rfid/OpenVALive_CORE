@@ -58,8 +58,16 @@ static inline uint16_t live_param_count(const ols_track_t *tr)
     return n < OLS_MAX_PARAMS ? n : (uint16_t)OLS_MAX_PARAMS;
 }
 
+/* the parameters a scene keeps (the first OLS_SCENE_PARAMS) */
+static inline uint16_t live_scene_param_count(const ols_track_t *tr)
+{
+    uint16_t n = live_param_count(tr);
+    return n < OLS_SCENE_PARAMS ? n : (uint16_t)OLS_SCENE_PARAMS;
+}
+
 /* live.c */
 void live_sequencer_notes_off(ols_live_t *L, ols_track_t *tr);
+void live_quantize_loop(ols_live_t *L, ols_track_t *tr);   /* LOOP EDIT: the whole loop to the grid */
 
 /* live_motion.c */
 void live_motion_tick(ols_live_t *L, uint32_t now);

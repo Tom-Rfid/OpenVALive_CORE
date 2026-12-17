@@ -10,12 +10,12 @@ pédale, plus de touches).
 
 | Bouton de l'app | FM-1 | SMK-37 | Seul | Tenu (couche) |
 |---|---|---|---|---|
-| `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL ; **DIST** en vert, sur une piste synthé ou A, vient après USER) | touches blanches 1–7 : cette page tout de suite (SOUND, MOOD, LIVE, SETUP, USER, DIST, EQ — DRUM EQ sur une piste de batterie), celle affichée allumée ; validés au relâché : 1re touche noire la molette BEND / PAN (SMK-37), 3e touche noire **FX RESET** (la ligne telle que faite : ses effets coupés, rétablie, octave 0, volume à l'unité ; « FX RESET T1 ») |
+| `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL ; **DIST** en vert, sur une piste synthé ou A, vient après USER) | touches blanches 1–8 : cette page tout de suite (SOUND, MOOD, LIVE, SETUP, USER, DIST, EQ — DRUM EQ sur une piste de batterie —, MOVE), celle affichée allumée ; validés au relâché : 1re touche noire la molette BEND / PAN (SMK-37), 3e touche noire **FX RESET** (la ligne telle que faite : ses effets coupés, rétablie, octave 0, volume à l'unité ; « FX RESET T1 ») |
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes 1–4 et **MO** (MUTE OTHERS : la piste choisie seule ; encore : les mutes comme avant) tout de suite (une piste rétablie en lecture clignote vite, sa touche et sa ligne, jusqu'à son retour à la mesure suivante ; **2e touche noire : UNMUTE ON** BAR / LP, la mesure suivante ou le début de la boucle de la piste, sa phrase depuis son « 1 », gardé avec les réglages), A VOL, puis ROTATE < / >, REVERSE, EUCLID 3..8 (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapé : la boucle se relâche | couche jeu, titre « ∞ DIV / FILTER » : boucles 1–5 validées au relâché (1/32 par OCT+), SLICER (la piste choisie ; OCT- / OCT+ sa longueur) et les autres effets tout de suite, par groupes : temps, filtres, son, coupures |
 | `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative (touches blanches 1–12 : MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / +) ; tenu + K1..K4, la boucle en lecture : **MOTION REC** (la piste de ce bouton, plus bas) ; tenu + 1re touche noire : **MOTION CLEAR** |
 | `B_GLO` | GLO | BT | — | couche scènes : 1–8 LOAD (une scène vide : EMPTY en rouge, rien de fait), 9–16 SAVE (roses) ; une scène garde le son de chaque piste et les mutes, pas les boucles ; GLO + SEL : MAP CONTROL ; GLO + PLAY : chaîne |
-| `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, OPTION CONTROL (touche blanche 7), SOUNDS (touche blanche 8), LOOP EDIT (4e touche noire), et à droite les réglages rapides : CLOCK IN (12), CLOCK OUT (13), FULL MIDI (14), DRUMS ORIGINAL / GM (15 / 16, gardés tout de suite) : validés au relâché |
+| `B_HOME` | HOME | PATCH | panic | PANIC / RESTART / STOP, **FADE IN / FADE OUT** (touches blanches 5 / 6), **RISER 4 / 8 MESURES** (touches blanches 9 / 10), OPTION CONTROL (touche blanche 7), SOUNDS (touche blanche 8), LOOP EDIT (4e touche noire), et à droite les réglages rapides : CLOCK IN (12), CLOCK OUT (13), FULL MIDI (14), DRUMS ORIGINAL / GM (15 / 16, gardés tout de suite) : validés au relâché |
 | `B_SAVE` | SAVE | PARA | — (seul : rien) | titre « T1 SAVE SOUND » (la piste choisie, « A » sur A) ; validé au relâché : touches blanches 1–8 LOAD USER 1–8 dans cette piste, 9–16 SAVE son son en USER 1–8, 6e touche noire, entre LOAD 8 et SAVE 1, **SAVE ALL** (le live set : les quatre pistes, A, les boucles, les 8 scènes, les réglages ; clignote quand il y a quelque chose à sauver). Le live set se garde aussi tout seul : à l'arrêt, 3 s après le dernier changement (pas après un SAFE START tant qu'il n'y a pas eu de SAVE ALL) |
 | `B_ENV` / `B_LFO` | ENV / LFO | SCALE / CHORD | UNDO / REDO | — |
 | `B_EDIT` | EDIT | GLOBE | **tapé en lecture : LOOP REC** : la prise démarre sur la barre de mesure la plus proche de l'appui (tard dans une mesure : le « 1 » suivant ; tôt : le « 1 » de cette mesure, ce qui a été joué depuis est dedans ; une note une croche avant le « 1 » tombe dessus) ; la ligne se peint en vert à partir de là, ses mesures à droite avec le repère suivant, un multiple de la boucle de la piste (« 3/4 BARS » orange, « 4 BARS » menthe : la longueur qui tombe juste). **EDIT encore** (ou un bouton de menu, une autre ligne) la termine sur la barre la plus proche de cet appui : tard dans une mesure, la mesure est finie d'abord. N'importe quelle longueur de 1 à 12 mesures (à 12 elle se termine seule ; les pistes vides prennent sa longueur, les autres gardent la leur) ; sans note : rien (« NO NOTE ») ; « LOOP CAPTURED T1 5 BARS » ; ENV l'annule. De la prise armée à sa fin, l'ancienne boucle de la ligne se tait. **Tenu 0,4 s : GRAB** : la phrase qu'on vient de jouer (jusqu'à un silence d'une mesure) devient la boucle, de la barre de sa première note à la barre la plus proche de l'appui (rien à armer avant ; à l'arrêt : la dernière phrase, le transport part avec). Dans un menu : valeur par défaut de la ligne ; clignote pendant l'enregistrement | LOOP EDIT : EDIT + touches = accord |
@@ -53,10 +53,10 @@ pédale, plus de touches).
 
 ## Pages des boutons rotatifs (FX, les deux)
 
-SOUND → MOOD → LIVE → SETUP → USER → **DIST** (pistes synthé et A) → EQ → DRUM EQ (pistes de batterie), dans l'ordre
+SOUND → MOOD → LIVE → SETUP → USER → **DIST** (pistes synthé et A) → EQ → **MOVE** (pistes synthé et A) → DRUM EQ (pistes de batterie), dans l'ordre
 de MAP CONTROL (chaque page peut y être déplacée ou cachée).
-Une carte gardée avant (OLM3) restée dans l'ordre par défaut prend celui-ci. Depuis LIVE, DIST est à 3 appuis sur FX, et
-LIVE à 4 appuis pour revenir.
+Une carte gardée avant (OLM3 / OLM4) restée dans l'ordre par défaut prend celui-ci ; un ordre à soi reçoit MOVE après
+EQ. Depuis LIVE, DIST est à 3 appuis sur FX.
 
 **FX tenu sur A** : T1..T4 suivent le potard de A (LEVEL, DIST, MOOD…). FX tenu sur un LEVEL (LIVE K4 ou DIST K4) :
 toutes les lignes, A comprise, vont au même niveau en 5 crans. FX tenu sur DIST : toutes les pistes synthé et A.
@@ -68,9 +68,11 @@ SMK-37 (encodeur) : 1 % par cran (celui du FM-1 est un potentiomètre). La piste
 | Page (couleur) | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
 | **DIST** (vert) | MODE : TUBE (doux, le drive qu'avaient tous les sons), HARD (écrêtage dur), FOLD (wavefolder, repli de l'onde) | DRIVE | CRUSH | LEVEL (celui de la ligne, le même que LIVE K4 ; le VOLUME du son reste dans SOUND EDIT) |
+| **MOVE** (jaune) | TYPE : TREMOLO (le volume monte et descend), GATE (haché en rythme), PSY SWEEP (un filtre résonant qui s'ouvre et se ferme, le « wah » psy), PHASER, FLANGER | RATE : 1/2, 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, au tempo (calé sur la mesure) | DEPTH (GATE : combien de temps il reste ouvert, 10..90 %) | MIX : 0 coupé (aucun calcul) |
 
-Chaque piste synthé (et A) garde sa propre DIST : ce sont des paramètres du son (gardés avec lui, dans les scènes et
-les live sets). Avec DRIVE à 0, le mode ne change rien.
+Chaque piste synthé (et A) garde sa propre DIST et son MOVE : ce sont des paramètres du son (gardés avec lui et dans les
+live sets ; une scène garde DIST, pas MOVE, qui reste tel quel quand une scène revient). FX tenu sur MOVE : toutes les
+pistes synthé et A.
 
 ## La couche créative en détail (ARP tenu, les deux)
 
@@ -106,6 +108,35 @@ lecture, violet à l'arrêt**. ARP + 1re touche noire (MCL) efface les pistes de
 « PLAY TO RECORD » ; sur A : rien à enregistrer (A n'a pas de boucle). REC tenu pour les boutons n'allume pas
 l'enregistrement en le lâchant. Les pistes de mouvement sont gardées dans le live set (SAVE ALL), avec leur
 destination ; un set trop plein pour tenir laisse ses dernières pistes de côté.
+
+## Fondus et risers (HOME, les deux)
+
+| HOME + | Effet |
+|---|---|
+| touche blanche 5 : FADE IN | du silence au niveau en 4 mesures (à l'arrêt : la musique démarre avec) |
+| touche blanche 6 : FADE OUT | tout le mix jusqu'au silence en 8 mesures, puis STOP (le niveau revient pour le PLAY suivant) |
+| touches blanches 9 / 10 : RISER | du bruit blanc dans un filtre qui monte et grossit, jusqu'à la barre de mesure 4 / 8 mesures plus loin, coupé net sur le « 1 » |
+
+Appuyé de nouveau pendant qu'il tourne : coupé (le niveau revient tout de suite). Allumés pendant qu'ils tournent. Les
+durées viennent du tempo au moment de l'appui.
+
+## LOOP EDIT (HOME + 4e touche noire, les deux)
+
+La boucle de la piste choisie en rouleau (les notes, les mesures, la tête de lecture), une note choisie (jaune). **FX**
+passe par trois modes, écrits dans le titre (la légende en bas dit « FX MODE ») :
+
+| Mode | SELECT | K1 | K2 / K3 / K4 | EDIT | REC |
+|---|---|---|---|---|---|
+| NOTE | la note d'avant / d'après | son départ au 1/16 | longueur / vélocité / hauteur | tapé : une note 1/16 après ; tenu + touches : un accord | la note retirée |
+| FINE | pareil | son départ au 1/32 | pareil | pareil | pareil |
+| BAR | la mesure (une bande sombre) | — | — | COPY : la mesure sur la suivante (ses notes remplacées ; après la fin, la boucle gagne une mesure, jusqu'à 12) | QUANTIZE toute la boucle (la force de QUANT ; QUANT OFF : au 1/16) |
+
+Les boutons allumés agissent dans LOOP EDIT (FX, SEL, ENV, LFO, PLAY, EDIT, REC) ; un bouton de menu éteint fait sortir.
+**ENV / LFO** : UNDO / REDO sans sortir. **SEL tenu** : touches blanches 1–4 mutent / rétablissent T1..T4 (à l'arrêt, ou
+pendant le solo de PLAY : elles rejoignent le solo), touche blanche 5 MO (les autres tenues silencieuses ; de nouveau :
+retour) ; SEL tenu + SELECT : la boucle d'une autre piste ; SEL tapé seul fait sortir. **PLAY** à l'arrêt : cette boucle
+seule (et les pistes ajoutées par SEL) ; en lecture : tout continue. En sortant : les mutes reviennent comme à
+l'ouverture de LOOP EDIT (un retour se fait sur la mesure suivante).
 
 ## Réglages (OPTION CONTROL, les deux)
 

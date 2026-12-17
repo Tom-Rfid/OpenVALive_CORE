@@ -63,7 +63,7 @@ OLS_COLD void ols_live_scene_store(ols_live_t *L, int slot)
     for (int t = 0; t < L->track_count; t++) {
         const ols_track_t *tr = &L->track[t];
         s->kind[t] = tr->kind;
-        for (uint16_t id = 0; id < live_param_count(tr); id++) {
+        for (uint16_t id = 0; id < live_scene_param_count(tr); id++) {
             s->v[t][id] = to_u16(live_param(tr, id));
         }
     }
@@ -94,7 +94,7 @@ void ols_live_scene_recall(ols_live_t *L, int slot)
         if (s->kind[t] != tr->kind) {
             continue;                       /* stored with another engine: its numbers mean nothing here */
         }
-        for (uint16_t id = 0; id < live_param_count(tr); id++) {
+        for (uint16_t id = 0; id < live_scene_param_count(tr); id++) {
             set_if_changed(tr, id, from_u16(s->v[t][id]));
         }
     }
@@ -121,7 +121,7 @@ static void morph_between(ols_live_t *L, const ols_scene_t *a, const ols_scene_t
         if (a->kind[t] != tr->kind || b->kind[t] != tr->kind) {
             continue;
         }
-        for (uint16_t id = 0; id < live_param_count(tr); id++) {
+        for (uint16_t id = 0; id < live_scene_param_count(tr); id++) {
             float va = from_u16(a->v[t][id]);
             float vb = from_u16(b->v[t][id]);
             float value;
@@ -163,7 +163,7 @@ static void snapshot_now(ols_live_t *L, ols_scene_t *s)
     for (int t = 0; t < L->track_count; t++) {
         const ols_track_t *tr = &L->track[t];
         s->kind[t] = tr->kind;
-        for (uint16_t id = 0; id < live_param_count(tr); id++) {
+        for (uint16_t id = 0; id < live_scene_param_count(tr); id++) {
             s->v[t][id] = to_u16(live_param(tr, id));
         }
     }

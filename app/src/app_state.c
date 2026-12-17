@@ -108,6 +108,10 @@ static engine_va_t lv PLAT_POOL;               /* the live voice: a VA engine wi
 static volatile float lv_gain = 1.0f;
 static volatile uint8_t slice_len = 24u;       /* PERFORM SLICER: ticks a slice (24 = 1/16), OCT- / OCT+ while it runs */
 static volatile uint8_t out_hold;               /* 1: the output fades to silence (before a SAVE that stops it) */
+static volatile uint8_t fade_cmd;               /* HOME FADE IN / OUT, RISER: asked by the UI, taken by the audio (FADE_*) */
+enum { FADE_NONE, FADE_ASK_OUT, FADE_ASK_IN, FADE_ASK_RISER4, FADE_ASK_RISER8, FADE_ASK_CANCEL };
+static volatile uint8_t fade_state;             /* the audio's: 0 none, 1 fading out, 2 fading in (the UI reads it) */
+static volatile uint8_t riser_on;               /* the audio's: a riser running */
 static volatile uint8_t slicer_on;              /* PERFORM SLICER: the whole mix gated in 1/16s (audio side reads it) */          /* its level (LIVE page, LEVEL with A selected) */
 
 /* the arpeggiator of the live line: the keys held, played one at a time on the 16ths */
@@ -154,10 +158,10 @@ enum { MSG_PLAIN, MSG_ARMED, MSG_TAKEN, MSG_NOT_TAKEN, MSG_PRESS, MSG_WARN };   
 /* ------------------------------------------------------------ knob pages */
 
 /* SEL cycles the pages of the four encoders K1..K4. */
-enum { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DRUM, PAGE_EQ, PAGE_DIST, PAGE_COUNT };   /* DRUM
+enum { PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DRUM, PAGE_EQ, PAGE_DIST, PAGE_MOVE, PAGE_COUNT };   /* DRUM
                                                  * EQ: drum lines only; EQ: the master tone; DIST: the distortion of
                                                  * a synth line or A (numbers kept: new ones last) */
-static const char *const PAGE_NAME[PAGE_COUNT] = { "SOUND", "MOOD", "LIVE", "SETUP", "USER", "DRUM EQ", "EQ", "DIST" };
+static const char *const PAGE_NAME[PAGE_COUNT] = { "SOUND", "MOOD", "LIVE", "SETUP", "USER", "DRUM EQ", "EQ", "DIST", "MOVE" };
 
 /* MAP CONTROL and OPTION CONTROL (src/control_map.c, after the UI it serves): the mapped pages, the menus */
 static int map_is_open(void);
@@ -189,6 +193,13 @@ static struct {
                                                  * until STOP or leaving) */
     uint16_t want_tick;
     uint32_t buttons, sound_off;
+    uint8_t mode;                               /* FX: NOTE (1/16 steps), FINE (1/32), BAR (COPY, QUANTIZE) */
+    uint8_t bar;                                /* BAR: the bar chosen (SELECT) */
+    uint8_t sel_used;                           /* SEL held did something: its release does not leave */
+    uint8_t mutes_in;                           /* the mutes when LOOP EDIT opened: back when it closes */
+    uint8_t joined;                             /* stopped: the tracks SEL + key added to PLAY's solo */
+    uint8_t mo;                                 /* SEL + MO: the others held quiet */
+    uint32_t keys;                              /* the keys down last time (SEL + key) */
 } ledit;
 static int ledit_is_open(void);
 

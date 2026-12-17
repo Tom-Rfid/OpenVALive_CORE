@@ -20,6 +20,24 @@ static uint32_t text_len(const char *s)
 
 static const ols_pattern_t *ledit_pat(void) { return &live.track[mirror.track].pat; }
 
+enum { LEDIT_NOTE, LEDIT_FINE, LEDIT_BAR, LEDIT_MODES };
+static const char *const LEDIT_MODE_NAME[LEDIT_MODES] = { "NOTE", "FINE", "BAR" };
+
+static uint8_t ledit_mutes(void)
+{
+    uint8_t m = 0;
+    for (int t = 0; t < TRACKS; t++) {
+        m = (uint8_t)(m | (live.track[t].mute ? 1u << t : 0u));
+    }
+    return m;
+}
+
+/* PLAY's solo: the tracks held quiet (the others than this one, but the ones SEL + key added) */
+static uint16_t ledit_hold_mask(void)
+{
+    return (uint16_t)(0xFFu & ~(1u << mirror.track) & ~ledit.joined);
+}
+
 static void ledit_open(void)
 {
     if (ui.on_a || !ledit_pat()->length) {
@@ -32,6 +50,13 @@ static void ledit_open(void)
     ledit.want = 0;
     ledit.heard = 0;
     ledit.solo = 0;
+    ledit.mode = 0;
+    ledit.bar = 0;
+    ledit.sel_used = 0;
+    ledit.joined = 0;
+    ledit.mo = 0;
+    ledit.keys = 0;
+    ledit.mutes_in = ledit_mutes();
     ledit.buttons = plat_buttons();
     send_live(LIVE_NOTE_EDIT, NOTE_EDIT_BEGIN, 0, 0.0f, mirror.track);   /* one undo step for it all */
     lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -43,7 +68,7 @@ static void ledit_play(void)
 {
     if (!live.clock.running && !ledit.solo) {          /* (solo 1: asked, 2: playing) */
         ledit.solo = 1;
-        send_live(LIVE_HOLD_MUTE, 1, (uint16_t)(0xFFu & ~(1u << mirror.track)), 0.0f, 0);
+        send_live(LIVE_HOLD_MUTE, 1, ledit_hold_mask(), 0.0f, 0);
         send_live(LIVE_PLAY, 0, 0, 0.0f, 0);
         app_say("LOOP EDIT", "SOLO PLAY");
         return;
@@ -61,6 +86,15 @@ static void ledit_close(void)
         ledit.solo = 0;
         send_live(LIVE_STOP, 0, 0, 0.0f, 0);
         send_live(LIVE_HOLD_MUTE, 0, 0, 0.0f, 0);
+    } else if (ledit.mo) {
+        send_live(LIVE_HOLD_MUTE, 0, 0, 0.0f, 0);
+    }
+    ledit.mo = 0;
+    uint8_t now = ledit_mutes();                         /* the mutes as they were when it opened */
+    for (int t = 0; t < TRACKS; t++) {
+        if (((now ^ ledit.mutes_in) >> t) & 1u) {
+            send_live(LIVE_MUTE_TOGGLE, (uint8_t)t, 0, 0.0f, 0);
+        }
     }
     ledit.open = 0;
     ui.buttons = plat_buttons();
@@ -101,6 +135,92 @@ static void ledit_hear(void)
     ledit.sound_off = plat_ms() + 180u;
 }
 
+/* SEL held in LOOP EDIT: white keys 1-4 mute / bring back T1..T4 (stopped, or in PLAY's solo: they join the solo),
+ * 5 MO (the others held quiet; again: back); SELECT: the loop of another track. Its release leaves only if none of
+ * this was done. */
+static void ledit_sel_layer(void)
+{
+    touch_poll();
+    uint32_t keys = touch_keys();
+    uint32_t down = keys & ~ledit.keys;
+    ledit.keys = keys;
+    ui.keys = keys;
+    for (int w = 0; w < 5; w++) {
+        if (!((down >> WHITE_KEY[w]) & 1u)) {
+            continue;
+        }
+        ledit.sel_used = 1;
+        ledit.drawn = 0;
+        if (w == 4) {
+            ledit.mo = (uint8_t)!ledit.mo;
+            send_live(LIVE_HOLD_MUTE, ledit.mo, ledit.mo ? (uint16_t)(0xFFu & ~(1u << mirror.track)) : 0u, 0.0f, 0);
+            app_say("MUTE OTHERS", ledit.mo ? "ON" : "OFF");
+            continue;
+        }
+        char tr[4] = "T1";
+        tr[1] = (char)('1' + w);
+        if (!live.clock.running || ledit.solo) {
+            ledit.joined = (uint8_t)(ledit.joined ^ (1u << w));
+            if (ledit.solo) {
+                send_live(LIVE_HOLD_MUTE, 1, ledit_hold_mask(), 0.0f, 0);
+            }
+            app_say(tr, ((ledit.joined >> w) & 1u) || w == mirror.track ? "PLAYS" : "QUIET");
+        } else {
+            send_live(LIVE_MUTE_TOGGLE, (uint8_t)w, 0, 0.0f, 0);
+            app_say(tr, live.track[w].mute ? "ON" : "MUTED");
+        }
+    }
+    int32_t turn = plat_enc(EN_SELECT);
+    if (turn) {                                          /* another track's loop (one that has one) */
+        ledit.sel_used = 1;
+        for (int i = 1; i <= TRACKS; i++) {
+            int t = ((int)mirror.track + (turn > 0 ? i : -i) + TRACKS) % TRACKS;
+            if (live.track[t].pat.length) {
+                mirror.track = (uint8_t)t;
+                send_live(LIVE_SELECT, (uint8_t)t, 0, 0.0f, 0);
+                send_live(LIVE_NOTE_EDIT, NOTE_EDIT_BEGIN, 0, 0.0f, (uint8_t)t);
+                ledit.cursor = 0;
+                ledit.bar = 0;
+                break;
+            }
+        }
+        ledit.drawn = 0;
+    }
+    for (uint32_t k = 0; k < KNOB_COUNT; k++) {
+        (void)plat_enc((int)(EN_K1 + k));
+    }
+}
+
+/* BAR mode: SELECT the bar, EDIT copies it onto the next, REC puts the whole loop on the grid */
+static void ledit_bar_input(uint32_t pressed, uint32_t released)
+{
+    const ols_pattern_t *p = ledit_pat();
+    uint32_t bars = (p->length + 383u) / 384u;
+    int32_t turn = plat_enc(EN_SELECT);
+    if (turn && bars) {
+        ledit.bar = (uint8_t)clamp((int32_t)ledit.bar + (turn > 0 ? 1 : -1), 0, (int32_t)bars - 1);
+        ledit.drawn = 0;
+    }
+    if (released & (1u << B_EDIT)) {
+        send_live(LIVE_NOTE_EDIT, NOTE_EDIT_COPY_BAR, ledit.bar, 0.0f, mirror.track);
+        app_say("COPY BAR", ledit.bar + 1u < bars ? "ONTO THE NEXT" : "ONTO A NEW BAR");
+        ledit.drawn = 0;
+    }
+    if (pressed & (1u << B_REC)) {
+        send_live(LIVE_NOTE_EDIT, NOTE_EDIT_QUANTIZE, 0, 0.0f, mirror.track);
+        app_say("QUANTIZE", "THIS LOOP");
+        ledit.drawn = 0;
+    }
+    for (uint32_t k = 0; k < KNOB_COUNT; k++) {
+        (void)plat_enc((int)(EN_K1 + k));
+    }
+    (void)plat_enc(EN_ALGO);
+    (void)plat_enc(EN_PRESET);
+    if (live.clock.running) {
+        ledit.drawn = 0;
+    }
+}
+
 static void ledit_input(void)
 {
     const ols_pattern_t *p = ledit_pat();
@@ -112,11 +232,38 @@ static void ledit_input(void)
         send_note_off(mirror.track, ledit.sound_note);
         ledit.sounding = 0;
     }
-    if (pressed & (MENU_BUTTONS | (1u << BTN_VALIDATE))) {    /* any menu button, or SEL: back */
+    /* lit, they act here: FX (the mode), SEL (held: the mutes; tapped: back), ENV / LFO (UNDO / REDO), PLAY, EDIT,
+     * REC; the unlit menu buttons leave */
+    const uint32_t here = (1u << BTN_PAGES) | (1u << BTN_VALIDATE) | (1u << B_ENV) | (1u << B_LFO) | (1u << B_REC)
+                          | (1u << B_EDIT);
+    if (pressed & MENU_BUTTONS & ~here) {
         ledit_close();
         return;
     }
-    menu_lights((1u << B_REC) | (1u << B_EDIT));         /* REC takes the note out, EDIT adds one */
+    if ((released & (1u << BTN_VALIDATE)) && !ledit.sel_used) {   /* SEL tapped alone: back */
+        ledit_close();
+        return;
+    }
+    if (pressed & (1u << BTN_VALIDATE)) {
+        ledit.sel_used = 0;
+        touch_poll();
+        ledit.keys = touch_keys();
+    }
+    menu_lights(here);
+    if (pressed & (1u << BTN_PAGES)) {
+        ledit.mode = (uint8_t)((ledit.mode + 1u) % LEDIT_MODES);
+        ledit.drawn = 0;
+        app_say("LOOP EDIT", LEDIT_MODE_NAME[ledit.mode]);
+    }
+    if (pressed & ((1u << B_ENV) | (1u << B_LFO))) {     /* UNDO / REDO, still editing */
+        send_live((pressed >> B_ENV) & 1u ? LIVE_UNDO : LIVE_REDO, 0, 0, 0.0f, mirror.track);
+        app_say((pressed >> B_ENV) & 1u ? "UNDO" : "REDO", "");
+        ledit.drawn = 0;
+    }
+    if ((buttons >> BTN_VALIDATE) & 1u) {
+        ledit_sel_layer();                               /* SEL held: the mutes, the other tracks' loops */
+        return;
+    }
     if (pressed & (1u << B_PLAY)) {
         ledit_play();
     }
@@ -155,6 +302,10 @@ static void ledit_input(void)
             ledit_send(NOTE_EDIT_PITCH, (float)ledit.key);
         }
     }
+    if (ledit.mode == LEDIT_BAR) {
+        ledit_bar_input(pressed, released);
+        return;
+    }
     if (pressed & (1u << B_REC)) {
         ledit_send(NOTE_EDIT_DELETE, 0.0f);
     }
@@ -174,7 +325,9 @@ static void ledit_input(void)
             continue;
         }
         int d = turn > 0 ? 1 : -1;
-        if (k == 0) {
+        if (k == 0 && ledit.mode == LEDIT_FINE) {        /* FINE: by the 32nd, from where it is */
+            ledit_send(NOTE_EDIT_TICK, (float)((int32_t)n->tick + d * 12));
+        } else if (k == 0) {
             ledit_send(NOTE_EDIT_TICK, (float)((int32_t)(n->tick / 24u) * 24 + d * 24));
         } else if (k == 1) {
             int32_t l = n->len;
@@ -203,8 +356,10 @@ static void ledit_draw(void)
     }
     ledit.drawn = 1;
     const ols_pattern_t *p = ledit_pat();
-    char t[24] = "LOOP EDIT  T";
+    char t[32] = "LOOP EDIT  T";
     int_text(mirror.track + 1, t + 12);
+    text_cat(t, "  ");
+    text_cat(t, LEDIT_MODE_NAME[ledit.mode]);
     cv_begin(240, LEDIT_TOP, C_BLACK);
     cv_text(8, 6, &FONT_B, t, C_HI);
     char c[12];
@@ -228,6 +383,10 @@ static void ledit_draw(void)
     for (int32_t band = 0; band < LEDIT_ROLL; band += 48) {
         cv_begin(240, 48, C_BLACK);
         cv_oy -= band;
+        if (ledit.mode == LEDIT_BAR) {                   /* BAR: the bar chosen, a dark band */
+            cv_rect(4 + (int32_t)(ledit.bar * 384u * 232u / len), 0, (int32_t)(384u * 232u / len), LEDIT_ROLL,
+                    C_VIO_BG);
+        }
         for (uint32_t b = 0; b * 384u < len; b++) {      /* the bars */
             cv_rect(4 + (int32_t)(b * 384u * 232u / len), 0, 1, LEDIT_ROLL, C_LINE);
         }
@@ -280,9 +439,18 @@ static void ledit_draw(void)
         text_cat(e, " ADDS");
         cv_text(8, 16, &FONT_B, e, C_GRAY);
     }
-    char h[24] = "REC DEL  ";
-    text_cat(h, BTN_NAME[B_EDIT]);
-    text_cat(h, " ADD");
+    char h[40];
+    if (ledit.mode == LEDIT_BAR) {                       /* the legend: what the lit buttons do in this mode */
+        copy_text(h, BTN_NAME[B_EDIT], 12);
+        text_cat(h, " COPY  REC QUANT");
+    } else {
+        copy_text(h, "REC DEL  ", 12);
+        text_cat(h, BTN_NAME[B_EDIT]);
+        text_cat(h, " ADD");
+    }
+    text_cat(h, "  ");
+    text_cat(h, BTN_NAME[BTN_PAGES]);
+    text_cat(h, " MODE");
     cv_text(8, 46, &FONT_XS, h, C_GRAY);
     help_menu_out(46, C_GRAY);
     cv_blit(0, LEDIT_TOP + LEDIT_ROLL);

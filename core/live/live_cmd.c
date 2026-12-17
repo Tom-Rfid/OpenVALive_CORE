@@ -66,6 +66,43 @@ OLS_COLD static void live_step_edit(ols_live_t *L, int t, uint8_t op, uint16_t i
     L->changes++;
 }
 
+/* LOOP EDIT's COPY: bar `bar`'s notes onto the next bar (its own notes out); past the loop's end the loop grows a bar
+ * (up to OLS_MAX_BARS; the last bar of a full-length loop: onto the first) */
+OLS_COLD static void live_copy_bar(ols_live_t *L, ols_track_t *tr, uint32_t bar)
+{
+    ols_pattern_t *p = &tr->pat;
+    const uint32_t B = 4u * OLS_PPQN;
+    uint32_t from = bar * B;
+    if (from >= p->length) {
+        return;
+    }
+    uint32_t to = from + B;
+    if (to >= p->length) {
+        if (p->length + B <= OLS_MAX_BARS * B && p->length % B == 0u) {
+            live_sequencer_notes_off(L, tr);
+            pattern_set_length(p, p->length + B);
+        } else {
+            to = 0;
+        }
+    }
+    uint32_t kept = 0;                          /* the target bar emptied */
+    for (uint32_t i = 0; i < p->count; i++) {
+        if (p->n[i].tick < to || p->n[i].tick >= to + B) {
+            p->n[kept++] = p->n[i];
+        }
+    }
+    p->count = (uint16_t)kept;
+    for (uint32_t i = 0; i < kept && p->count < OLS_PATTERN_NOTES; i++) {
+        if (p->n[i].tick >= from && p->n[i].tick < from + B) {
+            ols_note_t n = p->n[i];
+            n.tick = (uint16_t)(n.tick - from + to);
+            p->n[p->count++] = n;
+        }
+    }
+    pattern_sort(p);
+    L->changes++;
+}
+
 OLS_COLD static void live_note_edit(ols_live_t *L, uint8_t target, uint8_t op, uint16_t id, float v)
 {
     int t = live_track_index(L, target);
@@ -76,6 +113,14 @@ OLS_COLD static void live_note_edit(ols_live_t *L, uint8_t target, uint8_t op, u
     int32_t x = (int32_t)(v + 0.5f);
     if (op == NOTE_EDIT_BEGIN) {
         ols_live_undo_push(L, t);
+        return;
+    }
+    if (op == NOTE_EDIT_QUANTIZE) {
+        live_quantize_loop(L, &L->track[t]);
+        return;
+    }
+    if (op == NOTE_EDIT_COPY_BAR) {
+        live_copy_bar(L, &L->track[t], id);
         return;
     }
     if (op >= NOTE_EDIT_SET_LENGTH) {

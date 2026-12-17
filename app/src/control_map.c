@@ -61,8 +61,10 @@ static const struct {
 #define SCOPE_ALL 0u                /* ARG_SCOPE: 0 every track, 1..4 one track, 5 the selected one */
 #define SCOPE_SELECTED 5u
 
-#define MAP_MAGIC 0x4F4C4D34u       /* "OLM4": DIST between USER and EQ (three FX presses from LIVE, four back) */
-#define MAP_MAGIC_V3 0x4F4C4D33u    /* "OLM3": the same, DIST last */
+#define MAP_MAGIC 0x4F4C4D35u       /* "OLM5": MOVE after EQ (9 pages) */
+#define MAP_MAGIC_V4 0x4F4C4D34u    /* "OLM4": 8 pages, DIST between USER and EQ (three FX presses from LIVE) */
+#define MAP_MAGIC_V3 0x4F4C4D33u    /* "OLM3": 8 pages, DIST last */
+#define V4_PAGES 8u
 #define MAP_MAGIC_V2 0x4F4C4D32u    /* "OLM2": every slot, 7 pages (no DIST) */
 #define MAP_MAGIC_V1 0x4F4C4D31u    /* "OLM1": USER's knobs and the target's controls only */
 #define V2_PAGES 7u
@@ -86,13 +88,25 @@ typedef struct {
     uint8_t order[V2_PAGES];
     uint8_t page_off;
 } control_map_v2_t;
+typedef struct {
+    uint32_t magic;
+    uint8_t target[MAP_ALL_SLOTS];
+    uint8_t arg[MAP_ALL_SLOTS];
+    uint8_t order[V4_PAGES];
+    uint8_t page_off;
+} control_map_v4_t;
 /* LIVE and DIST (both with LEVEL on K4) far apart: on a synth line FX goes LIVE -> DIST in three presses and back in
  * four (DRUM EQ only shows on a drum line, where DIST does not) */
+/* MOVE (synth lines and A) after EQ: FX + white key 8 */
 static const uint8_t PAGE_ORDER_DEFAULT[PAGE_COUNT] = {
+    PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DIST, PAGE_EQ, PAGE_MOVE, PAGE_DRUM
+};
+/* the default orders before: a map saved with one takes the new one (an order changed in MAP CONTROL is kept, MOVE
+ * put after EQ) */
+static const uint8_t PAGE_ORDER_V4[V4_PAGES] = {
     PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_DIST, PAGE_EQ, PAGE_DRUM
 };
-/* the order before OLM4: a map saved with it takes the new one (an order changed in MAP CONTROL is kept) */
-static const uint8_t PAGE_ORDER_V3[PAGE_COUNT] = {
+static const uint8_t PAGE_ORDER_V3[V4_PAGES] = {
     PAGE_SOUND, PAGE_MACRO, PAGE_LIVE, PAGE_SETUP, PAGE_USER, PAGE_EQ, PAGE_DRUM, PAGE_DIST
 };
 
@@ -464,7 +478,8 @@ static uint32_t page_after(uint32_t p)
     }
     for (uint32_t i = 1; i <= PAGE_COUNT; i++) {
         uint32_t q = cmap.order[(at + i) % PAGE_COUNT];
-        if (!((cmap.page_off >> q) & 1u) && (q != PAGE_DRUM || drum_line()) && (q != PAGE_DIST || dist_line())) {
+        if (!((cmap.page_off >> q) & 1u) && (q != PAGE_DRUM || drum_line())
+            && ((q != PAGE_DIST && q != PAGE_MOVE) || dist_line())) {
             return q;
         }
     }
@@ -491,7 +506,7 @@ static int32_t page_slot(uint32_t page, uint32_t k)
 
 static int map_valid(int size)
 {
-    if (size != (int)sizeof cmap || (cmap.magic != MAP_MAGIC && cmap.magic != MAP_MAGIC_V3)
+    if (size != (int)sizeof cmap || cmap.magic != MAP_MAGIC
         || cmap.page_off & (1u << PAGE_SOUND)) {
         return 0;
     }
@@ -507,20 +522,49 @@ static int map_valid(int size)
     return seen == (1u << PAGE_COUNT) - 1u;     /* every page once */
 }
 
-/* OLM3 (or OLM2 just brought to it): the old default order becomes the new one; any other order was chosen in MAP
- * CONTROL and stays */
-static void map_order_v3(void)
+/* An 8-page order (OLM2 brought to OLM3, OLM3, OLM4) into the 9 pages: an old default order becomes the new one;
+ * any other was chosen in MAP CONTROL and stays, MOVE put after EQ */
+static void map_order_from_v4(const uint8_t *old)
 {
-    uint32_t same = 1;
-    for (uint32_t i = 0; i < PAGE_COUNT; i++) {
-        same &= cmap.order[i] == PAGE_ORDER_V3[i];
+    uint32_t v3 = 1, v4 = 1;
+    for (uint32_t i = 0; i < V4_PAGES; i++) {
+        v3 &= old[i] == PAGE_ORDER_V3[i];
+        v4 &= old[i] == PAGE_ORDER_V4[i];
     }
-    if (same) {
+    if (v3 || v4) {
         for (uint32_t i = 0; i < PAGE_COUNT; i++) {
             cmap.order[i] = PAGE_ORDER_DEFAULT[i];
         }
+    } else {
+        uint32_t at = 0;
+        for (uint32_t i = 0; i < V4_PAGES; i++) {
+            cmap.order[at++] = old[i];
+            if (old[i] == PAGE_EQ) {
+                cmap.order[at++] = PAGE_MOVE;
+            }
+        }
     }
     cmap.magic = MAP_MAGIC;
+}
+
+/* OLM3 / OLM4: the slots as they were, MOVE added to the pages (shown) */
+static int map_migrate_v4(void)
+{
+    static control_map_v4_t old;
+    int size = plat_store_load(OBJ_MAP, &old, sizeof old);
+    if (size != (int)sizeof old || (old.magic != MAP_MAGIC_V4 && old.magic != MAP_MAGIC_V3)) {
+        return 0;
+    }
+    for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {
+        cmap.target[s] = old.target[s];
+        cmap.arg[s] = old.arg[s];
+    }
+    map_order_from_v4(old.order);
+    cmap.page_off = (uint8_t)(old.page_off & ~(1u << PAGE_MOVE));
+    if (!map_valid((int)sizeof cmap)) {
+        map_defaults();                         /* a broken map: the defaults rather than a guess */
+    }
+    return 1;
 }
 
 /* OLM1: USER's knobs and the target's controls as they were, the rest by default */
@@ -555,26 +599,23 @@ static int map_migrate_v2(void)
         cmap.target[s] = old.target[s];
         cmap.arg[s] = old.arg[s];
     }
+    uint8_t order[V4_PAGES];
     for (uint32_t i = 0; i < V2_PAGES; i++) {
-        cmap.order[i] = old.order[i];
+        order[i] = old.order[i];
     }
-    cmap.order[V2_PAGES] = PAGE_DIST;
-    cmap.page_off = (uint8_t)(old.page_off & ~(1u << PAGE_DIST));
+    order[V2_PAGES] = PAGE_DIST;
+    map_order_from_v4(order);
+    cmap.page_off = (uint8_t)(old.page_off & ~((1u << PAGE_DIST) | (1u << PAGE_MOVE)));
     if (!map_valid((int)sizeof cmap)) {
         map_defaults();                         /* a broken OLM2: the defaults rather than a guess */
     }
-    map_order_v3();
     return 1;
 }
 
 static void map_load(void)
 {
     int size = plat_store_load(OBJ_MAP, &cmap, sizeof cmap);
-    if (map_valid(size)) {
-        if (cmap.magic == MAP_MAGIC_V3) {
-            map_order_v3();                     /* OLM3: DIST moves from last to after USER */
-        }
-    } else if (!map_migrate_v2() && !map_migrate_v1()) {
+    if (!map_valid(size) && !map_migrate_v4() && !map_migrate_v2() && !map_migrate_v1()) {
         map_defaults();
     }
     for (uint32_t s = 0; s < MAP_ALL_SLOTS; s++) {
@@ -630,6 +671,7 @@ static void map_set(uint32_t slot, float v);
 static uint8_t map_align_done[MAP_ALL_SLOTS];
 static uint8_t sound_align_done[KNOB_COUNT];
 static uint8_t dist_align_done[KNOB_COUNT];
+static uint8_t move_align_done[KNOB_COUNT];
 static uint8_t level_align_done;
 static void map_align_reset(void)
 {
@@ -639,6 +681,7 @@ static void map_align_reset(void)
     for (uint32_t k = 0; k < KNOB_COUNT; k++) {
         sound_align_done[k] = 0;
         dist_align_done[k] = 0;
+        move_align_done[k] = 0;
     }
     level_align_done = 0;
 }
@@ -766,6 +809,29 @@ static void dist_align(uint32_t k, float ref)
         send_param(u, id, v);
     }
     align_said(DIST_NAME[k], &dist_align_done[k]);
+    ui.redraw = 1;
+}
+
+/* FX held + a MOVE knob: the same on every synth line and A (TYPE, RATE: all at once, they have no in-between) */
+static void move_align(uint32_t k, float ref)
+{
+    uint8_t sel = mirror.track;
+    uint16_t id = MOVE_ID[k];
+    float left = k < 2u ? 1.0f : (float)(move_align_done[k] < 5u ? 5u - move_align_done[k] : 1u);
+    if (!ui.on_a) {
+        float v = engine_va_get_param(&lv, id);
+        send_param(T_LIVE, id, v + (ref - v) / left);
+    }
+    for (uint8_t u = 0; u < TRACKS; u++) {
+        if ((!ui.on_a && u == sel) || track_api(u) != &ENGINE_VA_API) {
+            continue;
+        }
+        float v = ui.shadow[u][id];
+        v += (ref - v) / left;
+        ui.shadow[u][id] = v;
+        send_param(u, id, v);
+    }
+    align_said(MOVE_NAME[k], &move_align_done[k]);
     ui.redraw = 1;
 }
 
