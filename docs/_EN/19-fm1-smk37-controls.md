@@ -9,7 +9,7 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 
 | App button | FM-1 | SMK-37 | Alone | Held (layer) |
 |---|---|---|---|---|
-| `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; the last one, **DIST** in green, on a synth line or A) | white keys 1–7: that page at once (SOUND, MOOD, LIVE, SETUP, USER, EQ — DRUM EQ on a drum track —, DIST), the one shown lit; valid on release: 1st black key the wheel BEND / PAN (SMK-37), 3rd black key **FX RESET** (the line as made: its effects off, unmuted, octave 0, level at unity; "FX RESET T1") |
+| `B_FX` (`BTN_PAGES`) | FX | FX | next knob page (MAP CONTROL's order; **DIST** in green, on a synth line or A, comes after USER) | white keys 1–7: that page at once (SOUND, MOOD, LIVE, SETUP, USER, DIST, EQ — DRUM EQ on a drum track), the one shown lit; valid on release: 1st black key the wheel BEND / PAN (SMK-37), 3rd black key **FX RESET** (the line as made: its effects off, unmuted, octave 0, level at unity; "FX RESET T1") |
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | takes a waiting sound | tracks layer: mutes 1–4 and **MO** (MUTE OTHERS: the selected track alone; again: the mutes as they were) at once (a track unmuted while playing blinks fast, its key and its line, until it comes back on the next bar; **2nd black key: UNMUTE ON** BAR / LP, the next bar or the start of the track's own loop, its phrase from its "1", kept with the settings), A VOL, then ROTATE < / >, REVERSE, EUCLID 3..8 (valid on release); black keys MUTE ALL, LOOP EDIT (at once), CLEAR TRACK; held + SELECT: "SWAP TRACK" / "SELECT LINE" in the title, OCT- / OCT+ give it up; blinks fast while a sound waits for it (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapped: a loop lets go | perform layer, title "∞ DIV / FILTER": loops 1–5 valid on release (1/32 by OCT+), SLICER (the selected track; OCT- / OCT+ its length) and the other effects at once, in groups: time, filters, sound, cuts |
 | `B_ARP` | ARP | ARP | on A: arpeggio mode | creative layer (white keys 1–12: MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / +); held + K1..K4, the loop playing: **MOTION REC** (that knob's lane, below); held + 1st black key: **MOTION CLEAR** |
@@ -52,12 +52,20 @@ Same behaviour on both; the SMK-37 only adds what it has more (pads, faders, whe
 
 ## Knob pages (FX, both)
 
-SOUND → MOOD → LIVE → SETUP → USER → EQ → DRUM EQ (drum lines) → **DIST** (synth lines and A), in MAP CONTROL's
-order (each page can be moved or hidden there).
+SOUND → MOOD → LIVE → SETUP → USER → **DIST** (synth lines and A) → EQ → DRUM EQ (drum lines), in MAP CONTROL's
+order (each page can be moved or hidden there; a map saved before, OLM3, left in the default order takes this one). From
+LIVE, DIST is 3 presses of FX away and LIVE 4 presses back.
+
+**FX held on A**: T1..T4 follow A's knob (LEVEL, DIST, MOOD...). FX held on a LEVEL (LIVE K4 or DIST K4): every line, A
+included, goes to the same level in 5 steps. FX held on DIST: every synth track and A.
+
+**Knob steps**: the values fall on round steps: 5 % (DRIVE, CRUSH, ENV, FX, MOOD, MORPH, SWING, PUMP, the effects), 2 %
+(levels, CUTOFF, RESO, PAN), TEMPO mapped on a knob 1 BPM, EQ 1 dB. The BPM encoder: 1 BPM. The SMK-37's MASTER encoder:
+1 % a step (the FM-1's MASTER is a pot). The motion lane (ARP + K) keeps 1/64.
 
 | Page (colour) | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
-| **DIST** (green) | MODE: TUBE (soft, the drive of every sound before), HARD (hard clip), FOLD (wavefolder) | DRIVE | CRUSH | VOLUME |
+| **DIST** (green) | MODE: TUBE (soft, the drive of every sound before), HARD (hard clip), FOLD (wavefolder) | DRIVE | CRUSH | LEVEL (the line's, the same as LIVE K4; the sound's VOLUME stays in SOUND EDIT) |
 
 Each synth track (and A) keeps its own DIST: they are the sound's parameters (saved with it, in scenes and live sets).
 With DRIVE at 0 the mode changes nothing.
@@ -110,6 +118,8 @@ keeps no loop). REC held for the knobs does not toggle recording when let go. Th
 | CREATIVE FORCE | VEL / 0..100 % by 10, **50 %** | the creative gestures' strength (was ARP + K1); until power-off |
 | DELAY TIME | **SYNC** / FREE | SYNC: every synth sound's DELAY TIME knob picks a note length at the tempo (1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 1/4D, 1/2; longer than the delay can hold: the longest that fits), following the tempo; FREE: seconds, as before |
 | REVERB | **OFF**, 15 .. 100 % | the master reverb (the four tracks and A, after the slicer, before the EQ); OFF costs nothing |
+| LIMITER (FM-1) | OFF / **0 DB** (default) / +3 / +6 / +9 DB | the gain before the output limiter; MASTER turns red in the header while it takes more than 1 dB off |
+| SPEAKER BASS (FM-1) | OFF / LOW / **MID** (default) / HIGH | without the jack, for the built-in speaker: a 130 Hz low cut, and "virtual bass" (the harmonics of the lows under 150 Hz added above the cut) so the kicks no longer saturate it. With the jack: nothing changes |
 | REVERB SIZE | **ROOM** / HALL | its length and brightness |
 | MOTION K1..K4 | PITCH .. DELAY; **CUTOFF, RESO, DELAY, PW** | where each knob's motion lane acts (ARP or REC held + that knob); until power-off |
 | M-FLASHER MODE (SMK-37) | TURN | the chip's update mode, for M-Flasher (a backup, a restore, a firmware from any computer): PRESET turned once shows "TURN AGAIN", turned again within 3 s the keyboard leaves the instrument ("UPDATE MODE" on the screen) and waits for M-Flasher; switch it off and on to come back. Replaces SEQ + REC at power-on, which stopped the MIDI update |
@@ -121,6 +131,14 @@ transport stopped, so a machine shows the tempo before START). Both are kept by 
 SEL held + PRESET: MIDI IN channel, or CLOCK only (a drum machine leads without playing its notes).
 
 ## Lights
+
+**Battery** (the header): no icon nor figure, a 3-pixel bar under the header's line, from the middle out to both sides as
+it is full, between the left edge of MASTER's "100%" and as far to the left. Green, orange under 40 %, red under 15 %,
+red blinking under 10 %. Plugged in (FM-1: USB; SMK-37: a computer has opened the USB MIDI port): pale yellow dashes run
+out from the middle, 3 s to the ends. BPM, MASTER and CPU stay in sight over the title messages.
+
+**Sound families** (SOUNDS, F1..F9): electro KEYS, BASS, DRUMS, ACID, PERC, LEAD, SOFT, FX, DARK; kids SOFT (the
+pianos), BASS, DRUMS, BAND, ANIMALS, MAGIC, NOEL, TOYS, CARTOON.
 
 Buttons: **FX**, **SEL** and **SEQ** lit (SEQ blinks while an effect is latched, flickers while a loop runs);
 offered but not on = dim, on = lit, a few blink fast (MUTE ALL…), nothing breathes; **EDIT** lit while playing
@@ -158,7 +176,7 @@ Key names on the screen (3 characters at most, 5x7 pixels, written top to bottom
 | FM-1 | On the SMK-37 |
 |---|---|
 | a LED in each key (the layer's slots lit) | the screen keyboard (KEYS ON SCREEN) |
-| the built-in speaker | headphones / line out |
+| the built-in speaker (LIMITER, SPEAKER BASS) | headphones / line out |
 | MASTER pot | encoder 8 |
 
 **Rule for what comes next:** the common functions are what the FM-1 can do (its 14 buttons, 27 keys, 6 knobs). A

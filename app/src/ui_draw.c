@@ -82,7 +82,7 @@ static void draw_inf(int32_t cx, int32_t cy, uint16_t c)
 /* the header's right: the BPM over the transport (PLAY, REC...), MASTER (dark orange) over the CPU load (dark blue, red
  * past 80 %); `bright`: the BPM in white, bold (the tempo turned) */
 /* The battery: a bar under the header's line, from the middle out to both sides as it is full (no figure): green,
- * orange under 40 %, red under 15 %, red blinking under 10 %; on USB / charging a pale yellow sweep runs out along it.
+ * orange under 40 %, red under 15 %, red blinking under 10 %; on USB / charging pale yellow dashes run out along it.
  * A target with a battery defines APP_BATTERY(): 0..100 %, -1 not read (only the line), | APP_BATTERY_CHARGING on
  * USB or charging. Without it only the line. */
 #define APP_BATTERY_CHARGING 0x100
@@ -91,6 +91,12 @@ static void draw_inf(int32_t cx, int32_t cy, uint16_t c)
 static int32_t status_right(void) { return 232; }
 
 #ifdef APP_BATTERY
+/* the bar's half length: its right end under the left edge of MASTER's "100%", its left end as far from the middle */
+static int32_t battery_half(void)
+{
+    return status_right() - 48 - text_w(&FONT_XS, "100%") - 120;
+}
+
 static void draw_battery(void)
 {
     int b = APP_BATTERY();
@@ -100,10 +106,11 @@ static void draw_battery(void)
     int charging = (b & APP_BATTERY_CHARGING) != 0;
     int32_t pct = b & 0xFF;
     pct = pct > 100 ? 100 : pct;
-    int32_t half = (pct * 120 + 50) / 100;               /* each side, from the middle (x 120) */
+    const int32_t full = battery_half();
+    int32_t half = (pct * full + 50) / 100;              /* each side, from the middle (x 120) */
     half = half < 2 ? 2 : half;                          /* (never nothing: a dot in the middle) */
     uint16_t c = pct < 15 ? RGB(220, 30, 30) : (pct < 40 ? RGB(235, 130, 20) : RGB(40, 180, 70));
-    cv_rect(0, BAT_Y, 240, BAT_H, RGB(28, 28, 28));      /* the empty part: dark */
+    cv_rect(120 - full, BAT_Y, 2 * full, BAT_H, RGB(28, 28, 28));   /* the empty part: dark */
     if (pct < 10 && !charging && ((plat_ms() / 400u) & 1u)) {
         ui.redraw = 1;                                   /* blinking: off half the time */
         return;
@@ -112,13 +119,16 @@ static void draw_battery(void)
     if (pct < 10 && !charging) {
         ui.redraw = 1;
     }
-    if (charging) {                                      /* a sweep, the middle out to the bar's ends, ~1.2 s */
-        int32_t at = (int32_t)((plat_ms() % 1200u) * (uint32_t)half / 1200u);
-        int32_t w = 8;
-        int32_t x0 = at - w < 0 ? 0 : at - w, x1 = at > half ? half : at;
-        if (x1 > x0) {
-            cv_rect(120 + x0, BAT_Y, x1 - x0, BAT_H, RGB(255, 245, 160));
-            cv_rect(120 - x1, BAT_Y, x1 - x0, BAT_H, RGB(255, 245, 160));
+    if (charging) {                                      /* pale yellow dashes running out from the middle to the
+                                                          * bar's ends: a dash takes 3 s to go the whole way */
+        const int32_t period = 8, dash = 4;
+        int32_t shift = (int32_t)((plat_ms() % 3000u) * (uint32_t)full / 3000u) % period;
+        for (int32_t x = shift - period; x < full; x += period) {
+            int32_t x0 = x < 0 ? 0 : x, x1 = x + dash > full ? full : x + dash;
+            if (x1 > x0) {
+                cv_rect(120 + x0, BAT_Y, x1 - x0, BAT_H, RGB(255, 235, 120));
+                cv_rect(120 - x1, BAT_Y, x1 - x0, BAT_H, RGB(255, 235, 120));
+            }
         }
         ui.redraw = 1;
     }

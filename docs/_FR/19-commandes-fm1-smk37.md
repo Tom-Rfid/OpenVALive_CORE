@@ -10,7 +10,7 @@ pédale, plus de touches).
 
 | Bouton de l'app | FM-1 | SMK-37 | Seul | Tenu (couche) |
 |---|---|---|---|---|
-| `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL ; la dernière, **DIST** en vert, sur une piste synthé ou A) | touches blanches 1–7 : cette page tout de suite (SOUND, MOOD, LIVE, SETUP, USER, EQ — DRUM EQ sur une piste de batterie —, DIST), celle affichée allumée ; validés au relâché : 1re touche noire la molette BEND / PAN (SMK-37), 3e touche noire **FX RESET** (la ligne telle que faite : ses effets coupés, rétablie, octave 0, volume à l'unité ; « FX RESET T1 ») |
+| `B_FX` (`BTN_PAGES`) | FX | FX | page de boutons suivante (ordre de MAP CONTROL ; **DIST** en vert, sur une piste synthé ou A, vient après USER) | touches blanches 1–7 : cette page tout de suite (SOUND, MOOD, LIVE, SETUP, USER, DIST, EQ — DRUM EQ sur une piste de batterie), celle affichée allumée ; validés au relâché : 1re touche noire la molette BEND / PAN (SMK-37), 3e touche noire **FX RESET** (la ligne telle que faite : ses effets coupés, rétablie, octave 0, volume à l'unité ; « FX RESET T1 ») |
 | `B_SEL` (`BTN_TRACKS`, `BTN_VALIDATE`) | SEL | NOTE REPEAT | prend un son en attente | couche pistes : mutes 1–4 et **MO** (MUTE OTHERS : la piste choisie seule ; encore : les mutes comme avant) tout de suite (une piste rétablie en lecture clignote vite, sa touche et sa ligne, jusqu'à son retour à la mesure suivante ; **2e touche noire : UNMUTE ON** BAR / LP, la mesure suivante ou le début de la boucle de la piste, sa phrase depuis son « 1 », gardé avec les réglages), A VOL, puis ROTATE < / >, REVERSE, EUCLID 3..8 (validés au relâché) ; touches noires MUTE ALL, LOOP EDIT (tout de suite), CLEAR TRACK ; tenu + SELECT : « SWAP TRACK » / « SELECT LINE » dans le titre, OCT- / OCT+ l'annulent ; clignote vite quand un son l'attend (+SEL) |
 | `B_SEQ` (`BTN_PERFORM`) | SEQ | SEQ | tapé : la boucle se relâche | couche jeu, titre « ∞ DIV / FILTER » : boucles 1–5 validées au relâché (1/32 par OCT+), SLICER (la piste choisie ; OCT- / OCT+ sa longueur) et les autres effets tout de suite, par groupes : temps, filtres, son, coupures |
 | `B_ARP` | ARP | ARP | sur A : mode d'arpège | couche créative (touches blanches 1–12 : MUTATE HUMANIZE FILL SIMPLIFY TRANSP -1 / +1 EXPAND CONTRACT CHANCE RATCHET OCTAVE - / +) ; tenu + K1..K4, la boucle en lecture : **MOTION REC** (la piste de ce bouton, plus bas) ; tenu + 1re touche noire : **MOTION CLEAR** |
@@ -53,12 +53,21 @@ pédale, plus de touches).
 
 ## Pages des boutons rotatifs (FX, les deux)
 
-SOUND → MOOD → LIVE → SETUP → USER → EQ → DRUM EQ (pistes de batterie) → **DIST** (pistes synthé et A), dans l'ordre
+SOUND → MOOD → LIVE → SETUP → USER → **DIST** (pistes synthé et A) → EQ → DRUM EQ (pistes de batterie), dans l'ordre
 de MAP CONTROL (chaque page peut y être déplacée ou cachée).
+Une carte gardée avant (OLM3) restée dans l'ordre par défaut prend celui-ci. Depuis LIVE, DIST est à 3 appuis sur FX, et
+LIVE à 4 appuis pour revenir.
+
+**FX tenu sur A** : T1..T4 suivent le potard de A (LEVEL, DIST, MOOD…). FX tenu sur un LEVEL (LIVE K4 ou DIST K4) :
+toutes les lignes, A comprise, vont au même niveau en 5 crans. FX tenu sur DIST : toutes les pistes synthé et A.
+
+**Crans des potards** : les valeurs tombent sur des crans ronds : 5 % (DRIVE, CRUSH, ENV, FX, MOOD, MORPH, SWING, PUMP,
+les effets), 2 % (niveaux, CUTOFF, RESO, PAN), TEMPO sur un potard 1 BPM, EQ 1 dB. L'encodeur BPM : 1 BPM. Le MASTER du
+SMK-37 (encodeur) : 1 % par cran (celui du FM-1 est un potentiomètre). La piste de mouvement (ARP + K) garde 1/64.
 
 | Page (couleur) | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
-| **DIST** (vert) | MODE : TUBE (doux, le drive qu'avaient tous les sons), HARD (écrêtage dur), FOLD (wavefolder, repli de l'onde) | DRIVE | CRUSH | VOLUME |
+| **DIST** (vert) | MODE : TUBE (doux, le drive qu'avaient tous les sons), HARD (écrêtage dur), FOLD (wavefolder, repli de l'onde) | DRIVE | CRUSH | LEVEL (celui de la ligne, le même que LIVE K4 ; le VOLUME du son reste dans SOUND EDIT) |
 
 Chaque piste synthé (et A) garde sa propre DIST : ce sont des paramètres du son (gardés avec lui, dans les scènes et
 les live sets). Avec DRIVE à 0, le mode ne change rien.
@@ -114,6 +123,8 @@ destination ; un set trop plein pour tenir laisse ses dernières pistes de côt�
 | CREATIVE FORCE | VEL / 0..100 % par 10, **50 %** | la force des gestes créatifs (avant : ARP + K1) ; jusqu'à l'extinction |
 | DELAY TIME | **SYNC** / FREE | SYNC : le bouton DELAY TIME de chaque son synthé choisit une durée de note au tempo (1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 1/4D, 1/2 ; plus long que le delay ne peut tenir : la plus longue qui tient), qui suit le tempo ; FREE : des secondes, comme avant |
 | REVERB | **OFF**, 15 .. 100 % | la reverb du master (les quatre pistes et A, après le slicer, avant l'EQ) ; OFF ne coûte rien |
+| LIMITER (FM-1) | OFF / **0 DB** (défaut) / +3 / +6 / +9 DB | le gain avant le limiteur de sortie ; MASTER passe en rouge dans l'en-tête quand il retire plus d'1 dB |
+| SPEAKER BASS (FM-1) | OFF / LOW / **MID** (défaut) / HIGH | sans le jack, pour l'enceinte intégrée : un coupe-bas à 130 Hz et des « basses virtuelles » (les harmoniques des graves sous 150 Hz ajoutées au-dessus de la coupure), pour que les grosses caisses ne la saturent plus. Avec le jack : rien ne change |
 | REVERB SIZE | **ROOM** / HALL | sa longueur et sa brillance |
 | MOTION K1..K4 | PITCH .. DELAY ; **CUTOFF, RESO, DELAY, PW** | où agit la piste de mouvement de chaque bouton (ARP ou REC tenu + ce bouton) ; jusqu'à l'extinction |
 | M-FLASHER MODE (SMK-37) | TURN | le mode mise à jour de la puce, pour M-Flasher (une sauvegarde, une restauration, un firmware depuis n'importe quel ordinateur) : PRESET tourné une fois affiche « TURN AGAIN », tourné de nouveau dans les 3 s le clavier quitte l'instrument (« UPDATE MODE » à l'écran) et attend M-Flasher ; l'éteindre et le rallumer pour revenir. Remplace SEQ + REC à l'allumage, qui empêchait la mise à jour par MIDI |
@@ -126,6 +137,14 @@ continuent transport arrêté, pour qu'une machine affiche le tempo avant START)
 jouer ses notes).
 
 ## Voyants
+
+**Batterie** (l'en-tête) : ni icône ni chiffre, une barre de 3 pixels sous la ligne de l'en-tête, du milieu vers les deux
+côtés selon la charge, entre le bord gauche du « 100% » de MASTER et autant à gauche. Verte, orange sous 40 %, rouge sous
+15 %, rouge clignotante sous 10 %. Branché (FM-1 : USB ; SMK-37 : un ordinateur a ouvert le port MIDI USB) : des
+pointillés jaune pâle partent du milieu, 3 s jusqu'aux bouts. BPM, MASTER et CPU restent visibles pendant les messages.
+
+**Familles de sons** (SOUNDS, F1..F9) : electro KEYS, BASS, DRUMS, ACID, PERC, LEAD, SOFT, FX, DARK ; kids SOFT (les
+pianos), BASS, DRUMS, BAND, ANIMALS, MAGIC, NOEL, TOYS, CARTOON.
 
 Boutons : **FX**, **SEL** et **SEQ** allumés (SEQ clignote tant qu'un effet est verrouillé, scintille tant qu'une
 boucle tourne) ; disponible mais pas actif = faible, actif = allumé, quelques-uns clignotent vite (MUTE ALL…), rien ne
@@ -164,7 +183,7 @@ Noms des touches à l'écran (3 caractères au plus, 5x7 pixels, écrits de haut
 | FM-1 | Sur le SMK-37 |
 |---|---|
 | une LED dans chaque touche (les emplacements de la couche allumés) | le clavier à l'écran (KEYS ON SCREEN) |
-| le haut-parleur intégré | casque / sortie ligne |
+| le haut-parleur intégré (LIMITER, SPEAKER BASS) | casque / sortie ligne |
 | potentiomètre MASTER | encodeur 8 |
 
 **Règle pour la suite :** les fonctions communes sont ce que le FM-1 sait faire (ses 14 boutons, 27 touches, 6

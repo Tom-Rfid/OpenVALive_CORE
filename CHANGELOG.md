@@ -1,5 +1,23 @@
 # Changelog
 
+# v0.4.5 — not released yet (with OpenVALive FM-1 and SMK-37 0.3.5)
+
+- FX held on A: T1..T4 follow A's knob; FX held on a LEVEL (LIVE K4 or DIST K4): every line, A included, to the same
+  level in 5 steps; FX held on DIST: every synth track and A.
+- DIST K4 is the line's LEVEL (the same as LIVE K4); the sound's VOLUME stays in SOUND EDIT.
+- Knob steps on round values: 5 % (drive, crush, env, FX, mood, morph, swing, pump, effects), 2 % (levels, cutoff,
+  reso, pan), TEMPO 1 BPM, EQ 1 dB; the SMK-37's MASTER 1 % a step.
+- Knob pages: DIST after USER (SOUND MOOD LIVE SETUP USER DIST EQ); MAP CONTROL "OLM4" (an OLM3 map in the default order
+  takes the new one).
+- FM-1 (`APP_OUT_LIMITER`, `APP_SPEAKER`): LIMITER (OFF / 0 / +3 / +6 / +9 dB, MASTER red while it limits) and SPEAKER
+  BASS (OFF / LOW / MID / HIGH: a 130 Hz low cut without the jack, with virtual bass) in OPTION CONTROL; settings "OLSK"
+  (OLSJ migrates).
+- The battery: a bar under the header's line, from the middle out, between MASTER's "100%" and as far left; green,
+  orange, red, blinking under 10 %; plugged in, pale yellow dashes run out in 3 s. BPM, MASTER and CPU stay in sight
+  over the title messages.
+- Sound families in a new order: electro KEYS, BASS, DRUMS, ACID, PERC, LEAD, SOFT, FX, DARK; kids SOFT, BASS, DRUMS,
+  BAND, ANIMALS, MAGIC, NOEL, TOYS, CARTOON.
+
 # v0.4.4 — 12 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.4)
 
 - Kids: three cartoon drums to play on the keyboard (A), BOING DRUM (a cartoon spring), TAIKO (a manga "don") and

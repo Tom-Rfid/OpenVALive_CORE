@@ -3,37 +3,6 @@
 /* PRESET's order: the sounds built, family by family */
 #define SOUND_ORDER_N 66u
 static const uint8_t SOUND_ORDER[SOUND_ORDER_N] = {
-    74,  /* SPARKLE */
-    75,  /* WAND */
-    76,  /* BUBBLES */
-    77,  /* RAINBOW */
-    69,  /* GLASS */
-    94,  /* JINGLE */
-    95,  /* XMAS BELLS */
-    96,  /* ELF */
-    97,  /* CRYSTAL */
-    99,  /* OINK */
-    78,  /* MEOW */
-    79,  /* BIRD */
-    80,  /* FROG */
-    81,  /* BEE */
-    82,  /* DUCK */
-    15,  /* WHALE */
-    83,  /* TOY PIANO */
-    84,  /* XYLO */
-    71,  /* MUSIC BOX */
-    85,  /* BOING */
-    53,  /* BLEEP */
-    59,  /* DROPS */
-    4,  /* PLUCK */
-    98,  /* HANDCLAP */
-    3,  /* LEAD */
-    86,  /* ACCORDION */
-    87,  /* TUBA */
-    5,  /* BRASS */
-    6,  /* ORGAN */
-    57,  /* FLUTE */
-    58,  /* BAGPIPE */
     110,  /* PIANO */
     111,  /* FM PIANO */
     68,  /* HARP */
@@ -47,17 +16,6 @@ static const uint8_t SOUND_ORDER[SOUND_ORDER_N] = {
     1,  /* BASS */
     52,  /* RUBBER */
     2,  /* SUB */
-    89,  /* FALL */
-    90,  /* SLIDE */
-    91,  /* HONK */
-    92,  /* ZIP */
-    93,  /* SPLASH */
-    47,  /* BOOM */
-    33,  /* ZAP */
-    34,  /* LASER */
-    26,  /* THUNDER */
-    27,  /* RAIN */
-    60,  /* TRIBAL */
     192,  /* DRUMS 808 */
     193,  /* DRUMS 909 */
     197,  /* DRUMS 606 */
@@ -69,24 +27,66 @@ static const uint8_t SOUND_ORDER[SOUND_ORDER_N] = {
     113,  /* TAIKO */
     114,  /* POP DRUM */
     105,  /* TALKING DRUM */
+    3,  /* LEAD */
+    86,  /* ACCORDION */
+    87,  /* TUBA */
+    5,  /* BRASS */
+    6,  /* ORGAN */
+    57,  /* FLUTE */
+    58,  /* BAGPIPE */
+    99,  /* OINK */
+    78,  /* MEOW */
+    79,  /* BIRD */
+    80,  /* FROG */
+    81,  /* BEE */
+    82,  /* DUCK */
+    15,  /* WHALE */
+    74,  /* SPARKLE */
+    75,  /* WAND */
+    76,  /* BUBBLES */
+    77,  /* RAINBOW */
+    69,  /* GLASS */
+    94,  /* JINGLE */
+    95,  /* XMAS BELLS */
+    96,  /* ELF */
+    97,  /* CRYSTAL */
+    83,  /* TOY PIANO */
+    84,  /* XYLO */
+    71,  /* MUSIC BOX */
+    85,  /* BOING */
+    53,  /* BLEEP */
+    59,  /* DROPS */
+    4,  /* PLUCK */
+    98,  /* HANDCLAP */
+    89,  /* FALL */
+    90,  /* SLIDE */
+    91,  /* HONK */
+    92,  /* ZIP */
+    93,  /* SPLASH */
+    47,  /* BOOM */
+    33,  /* ZAP */
+    34,  /* LASER */
+    26,  /* THUNDER */
+    27,  /* RAIN */
+    60,  /* TRIBAL */
 };
 
 /* each family's first place in SOUND_ORDER; then USER */
-static const uint8_t FAMILY_AT[9] = { 0, 5, 9, 16, 24, 31, 39, 44, 55 };
+static const uint8_t FAMILY_AT[9] = { 0, 8, 13, 24, 31, 38, 43, 47, 55 };
 #define FAMILIES 10
-static const char *const FAMILY_NAME[FAMILIES] = { "MAGIC", "NOEL", "ANIMALS", "TOYS", "BAND", "SOFT", "BASS", "CARTOON", "DRUMS", "USER" };
+static const char *const FAMILY_NAME[FAMILIES] = { "SOFT", "BASS", "DRUMS", "BAND", "ANIMALS", "MAGIC", "NOEL", "TOYS", "CARTOON", "USER" };
 
 /* each factory sound's family, 1..9 (0: no sound has that number, or left out) */
 static const uint8_t SOUND_FAMILY[OLS_SOUND_FIRST_USER] = {
-    0, 7, 7, 5, 4, 5, 5, 6, 6, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 8, 8, 0, 0, 6, 0, 0, 8, 8, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 8,
-    0, 0, 0, 0, 7, 4, 0, 0, 6, 5, 5, 4, 8, 0, 7, 0, 0, 0, 0, 0, 6, 1, 0, 4,
-    0, 0, 1, 1, 1, 1, 3, 3, 3, 3, 3, 4, 4, 4, 5, 5, 7, 8, 8, 8, 8, 8, 2, 2,
-    2, 2, 4, 3, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 6, 6, 9, 9, 9, 0, 0, 0, 0, 0,
+    0, 2, 2, 4, 8, 4, 4, 1, 1, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 9, 9, 0, 0, 1, 0, 0, 9, 9, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 9,
+    0, 0, 0, 0, 2, 8, 0, 0, 1, 4, 4, 8, 9, 0, 2, 0, 0, 0, 0, 0, 1, 6, 0, 8,
+    0, 0, 6, 6, 6, 6, 5, 5, 5, 5, 5, 8, 8, 8, 4, 4, 2, 9, 9, 9, 9, 9, 7, 7,
+    7, 7, 8, 5, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 1, 3, 3, 3, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    9, 9, 9, 9, 0, 9, 0, 9, 9, 0, 0, 0, 0, 0, 0, 0,
+    3, 3, 3, 3, 0, 3, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0,
 };
 
 /* the sounds at start (and a sound left out of the build falls back to its line's) */
