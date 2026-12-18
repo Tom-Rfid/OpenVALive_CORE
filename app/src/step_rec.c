@@ -21,8 +21,9 @@
  *   SELECT       the step (left / right)                PRESET    the lane, through every row (the keys' instrument)
  *   EDIT         tapped: the cursor's hit in / out; held + SELECT: the hit moves a step
  *   SEL          the lane's hits on this bar out        K1 / K2   the step cut in 1-4 hits / its velocity
- *   a white key  a hit of the cursor's lane on that step / taken out (the 16 white keys: the lane's steps)
- *   FX           AUTO: every key plays and writes on the cursor, then the next step (EDIT a rest); again: back
+ *   a key        (the default) plays and goes on the cursor's step in its own lane; again: out (the cursor stays)
+ *   FX           the keys' modes: AUTO (a key writes, then the next step; EDIT a rest), 16 KEYS (the white keys the
+ *                lane's steps, as a TR), back       ALGO   right: the cursor's hit in, left: out
  *   the black keys play the kit                          OCT- / OCT+  the bar before / after (an empty track: a new bar)
  *   PLAY, REC, menu buttons: as above
  * The Live Core does the changes (LIVE_NOTE_EDIT STEP_*): it may be playing. */
@@ -164,9 +165,7 @@ static void srec_heard(uint8_t note, uint8_t vel)
             srec.row = (uint8_t)r;
             srec.oct = (uint8_t)k;
         }
-        if (srec.autom) {
-            grid_auto_note(note, vel);
-        }
+        grid_auto_note(note, vel);
         srec.drawn = 0;
         return;
     }
@@ -298,6 +297,7 @@ static const char *grid_inst_name(uint8_t note, char *t)
  * PRESET the row, EDIT a hit in or out; K1 cuts the step in 1-4 hits, K2 its velocity; NOTE GRID: K3 the octave
  * (three, each its colour: high on top). The white keys are the cursor row's 16 steps, as before. */
 #define GRID_SHOWN 8u                           /* rows on the screen at once (it scrolls with the cursor) */
+enum { GRID_COLUMN, GRID_AUTO, GRID_STEPS, GRID_MODES };   /* the keys' modes (srec.autom), FX in turn */
 
 static uint32_t grid_rows(void) { return srec.grid ? (uint32_t)GRID_INSTS : 12u; }
 
@@ -350,8 +350,8 @@ static int grid_hit(uint32_t s)
 /* a white key on the grid (the FM-1's keys here, the SMK-37's from its key scan): 1 taken (a hit put in or out) */
 static int srec_grid_key(uint32_t k, uint32_t vel)
 {
-    if (!srec.open || !(srec.grid || srec.ngrid) || srec.autom) {
-        return 0;                               /* (AUTO: the keys play and write on the cursor) */
+    if (!srec.open || !(srec.grid || srec.ngrid) || srec.autom != GRID_STEPS) {
+        return 0;                               /* (COLUMN, AUTO: the keys play and write on the cursor) */
     }
     int w = white_index(k);
     if (w < 0) {
@@ -430,7 +430,7 @@ static void srec_lights(void)
 {
     uint32_t lit = (1u << B_EDIT) | (1u << BTN_VALIDATE) | (1u << B_REC), keys = ui.keys, dim_k = 0;
     lit |= 1u << BTN_PAGES;                     /* FX: the modes (AUTO) */
-    if ((srec.grid || srec.ngrid) && !srec.autom) {
+    if ((srec.grid || srec.ngrid) && srec.autom == GRID_STEPS) {
         keys = 0;
         for (uint32_t w = 0; w < OLS_STEPS_PER_BAR && w < WHITE_KEYS; w++) {
             dim_k |= 1u << WHITE_KEY[w];
@@ -470,18 +470,19 @@ static void grid_step_on(void)
     srec.drawn = 0;
 }
 
-/* AUTO: a key played writes its note on the cursor's step (a chord: all of it), the cursor moves on once every key is
- * let go */
+/* COLUMN / AUTO: a key played goes on the cursor's step, in its own lane (a kick in KICK, a snare in SNARE). COLUMN:
+ * the same again takes it out, the cursor stays; AUTO: written (a chord: all of it), the cursor moves on once every key
+ * is let go */
 static void grid_auto_note(uint8_t note, uint8_t vel)
 {
-    if (!srec.autom) {
+    if (srec.autom == GRID_STEPS) {
         return;
     }
     uint32_t s = (uint32_t)srec.page * OLS_STEPS_PER_BAR + srec.col;
     if (!srec_reach(s)) {
         return;
     }
-    if (!grid_note(s, note)) {
+    if (srec.autom == GRID_COLUMN || !grid_note(s, note)) {
         srec_send(NOTE_EDIT_STEP_TOGGLE, (uint16_t)(note | (uint32_t)(vel ? vel : 100u) << 7),
                   (float)(s * SREC_STEP + (SREC_STEP / 2u) * (uint32_t)NOTE_EDIT_LEN_UNIT));
     }
@@ -495,7 +496,7 @@ static void grid_auto_note(uint8_t note, uint8_t vel)
         }
         srec.inst = note;
     }
-    srec.auto_wait = 1;
+    srec.auto_wait = srec.autom == GRID_AUTO;
 }
 
 /* the cursor's lane: its pitch the one the keys and EDIT put in */
@@ -561,7 +562,7 @@ static void grid_input(uint32_t pressed, uint32_t released, uint32_t buttons)
 {
     touch_poll();
     uint32_t keys = touch_keys(), steps = 0;
-    if (!srec.autom) {                          /* the 16 white keys: the cursor lane's steps */
+    if (srec.autom == GRID_STEPS) {             /* the 16 white keys: the cursor lane's steps */
         for (uint32_t w = 0; w < OLS_STEPS_PER_BAR && w < WHITE_KEYS; w++) {
             steps |= 1u << WHITE_KEY[w];
         }
@@ -575,8 +576,8 @@ static void grid_input(uint32_t pressed, uint32_t released, uint32_t buttons)
             srec_grid_key(k, touch_vel(k));
         }
     }
-    if (srec.grid || srec.autom) {
-        scan_keys(keys & ~steps, 0);            /* the other keys play (AUTO: and write on the cursor) */
+    if (srec.grid || srec.autom != GRID_STEPS) {
+        scan_keys(keys & ~steps, 0);            /* the other keys play (COLUMN, AUTO: and write on the cursor) */
         ui.keys = keys & ~steps;
     }
     if (srec.auto_wait && !keys) {              /* AUTO: every key let go, the next step */
@@ -610,7 +611,7 @@ static void grid_input(uint32_t pressed, uint32_t released, uint32_t buttons)
     }
     s = bar0 + srec.col;
     if ((released & (1u << B_EDIT)) && !srec.edit_moved) {
-        if (srec.autom) {                       /* AUTO: EDIT a rest, the next step */
+        if (srec.autom == GRID_AUTO) {          /* AUTO: EDIT a rest, the next step */
             grid_step_on();
         } else if (srec_reach(s)) {             /* the cursor's hit in / out */
             srec_send(NOTE_EDIT_STEP_TOGGLE, (uint16_t)(srec.inst | 100u << 7),
@@ -634,7 +635,12 @@ static void grid_input(uint32_t pressed, uint32_t released, uint32_t buttons)
     if (turn) {                                 /* PRESET: the lane (every row's, in order) */
         grid_lane_step(turn > 0 ? 1 : -1);
     }
-    (void)plat_enc(EN_ALGO);
+    turn = plat_enc(EN_ALGO);
+    if (turn && srec_reach(s) && (turn > 0) != (grid_note(s, srec.inst) != 0)) {   /* ALGO: right the cursor's hit
+                                                 * in, left out */
+        srec_send(NOTE_EDIT_STEP_TOGGLE, (uint16_t)(srec.inst | 100u << 7),
+                  (float)(s * SREC_STEP + (SREC_STEP / 2u) * (uint32_t)NOTE_EDIT_LEN_UNIT));
+    }
     const ols_note_t *n = grid_note(s, srec.inst);
     for (uint32_t k = 0; k < 2u; k++) {
         turn = plat_enc((int)(EN_K1 + k));
@@ -664,27 +670,28 @@ static void srec_input(void)
             srec_take_window();
         }
         if (srec.grid) {
-            srec.autom = (uint8_t)!srec.autom;
+            srec.autom = (uint8_t)((srec.autom + 1u) % GRID_MODES);
         } else if (!srec.ngrid) {
             srec.ngrid = 1;
-            srec.autom = 0;
+            srec.autom = GRID_COLUMN;
             srec.row = 0;
             srec.oct = 1;
             srec.top = 0;
             srec.col = (uint8_t)(srec.cursor % OLS_STEPS_PER_BAR);
             srec.page = (uint8_t)(srec.cursor / OLS_STEPS_PER_BAR);
             srec.inst = grid_pitch(srec.row, srec.oct);
-        } else if (!srec.autom) {
-            srec.autom = 1;
+        } else if (srec.autom + 1u < GRID_MODES) {
+            srec.autom++;
         } else {
             srec.ngrid = 0;
-            srec.autom = 0;
+            srec.autom = GRID_COLUMN;
         }
         srec.auto_wait = 0;
         srec.keys = 0;
         srec.drawn = 0;
-        app_say(srec.grid ? "BEAT GRID" : "STEP REC",
-                srec.autom ? "AUTO: A KEY, THE NEXT STEP" : (srec.ngrid ? "NOTE GRID" : "KEYS"));
+        static const char *const MODE[GRID_MODES] = { "KEYS: ON THE STEP", "AUTO: THEN THE NEXT", "16 KEYS: THE STEPS" };
+        app_say(srec.grid ? "BEAT GRID" : (srec.ngrid ? "NOTE GRID" : "STEP REC"),
+                srec.grid || srec.ngrid ? MODE[srec.autom] : "KEYS");
         pressed &= ~(1u << BTN_PAGES);
     }
     if (pressed & (MENU_BUTTONS | (1u << B_REC))) {   /* REC again, or a menu button: done */
@@ -752,8 +759,9 @@ static int32_t srec_playhead(void)
 static void srec_title(void)
 {
     char t[24];
-    copy_text(t, srec.grid ? (srec.autom ? "BEAT AUTO  T" : "BEAT GRID  T")
-                           : (srec.ngrid ? (srec.autom ? "NOTE AUTO  T" : "NOTE GRID  T") : "STEP REC  T"), sizeof t);
+    copy_text(t, srec.grid ? (srec.autom == GRID_AUTO ? "BEAT AUTO  T" : "BEAT GRID  T")
+                           : (srec.ngrid ? (srec.autom == GRID_AUTO ? "NOTE AUTO  T" : "NOTE GRID  T") : "STEP REC  T"),
+              sizeof t);
     int_text(srec.track + 1, t + text_len(t));
     cv_begin(240, SREC_TOP, C_BLACK);
     cv_text(8, 6, &FONT_B, t, C_HI);
@@ -838,17 +846,21 @@ static void srec_draw_grid(void)
     int32_t head_step = head >= 0 && (uint32_t)head / SREC_STEP >= from && (uint32_t)head / SREC_STEP < from + 16u
                             ? (int32_t)((uint32_t)head / SREC_STEP - from) : -1;
     const uint32_t shown = grid_rows() < GRID_SHOWN ? grid_rows() : GRID_SHOWN;
-    const int32_t RH = (int32_t)(SREC_AREA / shown), X0 = 46, CW = 12;
+    uint32_t lanes_shown = 0;                   /* every lane the same height (a row as tall as its lanes) */
+    for (uint32_t r = 0; r < shown && srec.top + r < grid_rows(); r++) {
+        lanes_shown += grid_lanes(srec.top + r);
+    }
+    const int32_t LH = (int32_t)((SREC_AREA - shown) / (lanes_shown ? lanes_shown : 1u)), X0 = 46, CW = 12;
     for (int32_t band = 0; band < SREC_AREA; band += 48) {
         cv_begin(240, 48, C_BLACK);
         cv_oy -= band;
+        int32_t y = 0;
         for (uint32_t r = 0; r < shown && srec.top + r < grid_rows(); r++) {
             uint32_t row = srec.top + r, lanes = grid_lanes(row);
-            int32_t y = (int32_t)r * RH, lh = (RH - 2) / (int32_t)lanes;
+            int32_t lh = LH, rh = LH * (int32_t)lanes + 1;
             int here = row == srec.row;
-            cv_text(2, y + RH / 2 - 6, &FONT_XS, srec.grid ? GRID_ROW[row].row : NOTE_NAME[row],
+            cv_text(2, y + rh / 2 - 6, &FONT_XS, srec.grid ? GRID_ROW[row].row : NOTE_NAME[row],
                     here ? C_YELLOW : C_GRAY);
-            cv_rect(X0, y + RH - 1, 240 - X0, 1, RGB(50, 50, 58));          /* between the rows */
             for (uint32_t k = 0; k < lanes; k++) {
                 int32_t ly = y + (int32_t)k * lh;
                 int cur = here && k == srec.oct;
@@ -875,6 +887,7 @@ static void srec_draw_grid(void)
                     }
                 }
             }
+            y += rh;                                                    /* (a black line between the families) */
         }
         cv_oy += band;
         cv_blit(0, SREC_TOP + band);
@@ -907,9 +920,11 @@ static void srec_draw(void)
         text_cat(c, "/");
         int_text((int32_t)bars, c + text_len(c));
         cv_text(232 - text_w(&FONT_XS, c), 4, &FONT_XS, c, C_HI);
-        copy_text(h, srec.autom ? "A KEY: WRITE, NEXT  " : "SELECT STEP  PRESET LANE  ", sizeof h);
+        static const char *const KEYS_DO[GRID_MODES] = { "KEYS: ON THE STEP  ", "KEYS: WRITE, NEXT  ",
+                                                         "16 KEYS: STEPS  " };
+        copy_text(h, KEYS_DO[srec.autom], sizeof h);
         text_cat(h, BTN_NAME[B_EDIT]);
-        text_cat(h, srec.autom ? " REST" : " HIT");
+        text_cat(h, srec.autom == GRID_AUTO ? " REST" : " HIT");
         cv_text(8, 20, &FONT_XS, h, C_HI);
         copy_text(h, "K1 CUT K2 VEL  FX MODE  ", sizeof h);
         if (srec.grid) {

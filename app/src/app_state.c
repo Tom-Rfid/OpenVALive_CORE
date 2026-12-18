@@ -243,7 +243,9 @@ static struct {
     uint32_t changes;                           /* the Live Core's change count last drawn (its edits land after) */
     uint8_t row, col, top, oct;                 /* the grids' cursor: row, step, the first row shown, its lane in the
                                                  * row (BEAT GRID the instrument; NOTE GRID the octave, 0 the high) */
-    uint8_t autom, auto_wait, edit_moved;       /* AUTO (FX): a key writes on the cursor, then the next step */
+    uint8_t autom, auto_wait, edit_moved;       /* the keys (FX): GRID_COLUMN (default: a key in / out on the cursor's
+                                                 * step), GRID_AUTO (writes, then the next step), GRID_STEPS (the 16
+                                                 * white keys the lane's steps, as a TR) */
     uint16_t cursor, pstep, length;             /* steps (1/16); the loop's length in ticks as we made it */
     uint32_t win_end, buttons, keys;
 } srec;
