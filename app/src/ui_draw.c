@@ -501,6 +501,8 @@ static const struct {
     { NAMES_HOME, 0, 0, "PNC" }, { NAMES_HOME, 1, NAME_GREEN, "RST" }, { NAMES_HOME, 2, NAME_RED, "STP" },
     { NAMES_HOME, 6, 0, "OPT" }, { NAMES_HOME, 7, 0, "SND" }, { NAMES_HOME, NB(3), 0, "LE" },
     { NAMES_HOME, 3, 0, "MET" },                 /* the metronome */
+    { NAMES_HOME, 4, NAME_GREEN, "FIN" }, { NAMES_HOME, 5, NAME_RED, "FOU" },   /* FADE IN / OUT */
+    { NAMES_HOME, 8, 0, "RS4" }, { NAMES_HOME, 9, 0, "RS8" },                   /* RISER 4 / 8 bars */
     { NAMES_HOME, 11, 0, "CKI" }, { NAMES_HOME, 12, 0, "CKO" }, { NAMES_HOME, 13, 0, "MID" },   /* the quick settings */
     { NAMES_HOME, 14, 0, "ORG" }, { NAMES_HOME, 15, 0, "GM" },
     { NAMES_FX, NB(2), NAME_RED, "RST" },       /* FX RESET (keys 1-7: the pages, named in key_name) */
