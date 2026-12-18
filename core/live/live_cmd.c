@@ -23,6 +23,22 @@ OLS_COLD static void live_step_edit(ols_live_t *L, int t, uint8_t op, uint16_t i
     if (!p->length) {
         return;
     }
+    if (op == NOTE_EDIT_STEP_RATCHET || op == NOTE_EDIT_STEP_VEL) {
+        uint32_t at = u % (uint32_t)NOTE_EDIT_LEN_UNIT, val = (id >> 7) & 127u;
+        for (uint32_t i = 0; i < p->count; i++) {
+            ols_note_t *n = &p->n[i];
+            if (n->note == (id & 127u) && n->tick >= at && n->tick < at + OLS_TICKS_PER_STEP) {
+                if (op == NOTE_EDIT_STEP_VEL) {
+                    n->vel = (uint8_t)(val ? val : 1u);
+                } else {
+                    n->ratchet = (uint8_t)(val < 1u ? 1u : (val > 4u ? 4u : val));
+                    n->len = (uint16_t)(n->ratchet > 1u ? OLS_TICKS_PER_STEP : OLS_TICKS_PER_STEP / 2u);
+                }
+                L->changes++;
+            }
+        }
+        return;
+    }
     if (op == NOTE_EDIT_STEP_CLEAR) {
         uint32_t kept = 0;
         for (uint32_t i = 0; i < p->count; i++) {

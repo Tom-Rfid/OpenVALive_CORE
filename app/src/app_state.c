@@ -239,6 +239,10 @@ static struct {
     uint8_t pn, pnote[SREC_NOTES], pvel[SREC_NOTES], plen;   /* the step before (a tie lengthens it) */
     uint8_t held_n, held[SREC_NOTES];           /* the notes held on the track now */
     uint8_t inst, page;                         /* the grid: its instrument, the bar shown */
+    uint8_t ngrid;                              /* a synth track: the NOTE GRID (FX), else the keys */
+    uint32_t changes;                           /* the Live Core's change count last drawn (its edits land after) */
+    uint8_t row, col, top, oct;                 /* the grids' cursor (row, step), the first row shown, NOTE GRID's
+                                                 * octave (0..2 from the line's) */
     uint16_t cursor, pstep, length;             /* steps (1/16); the loop's length in ticks as we made it */
     uint32_t win_end, buttons, keys;
 } srec;

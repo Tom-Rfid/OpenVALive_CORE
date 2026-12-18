@@ -1,6 +1,14 @@
 # Changelog
 
-# v0.4.6 — not released yet (with OpenVALive FM-1 and SMK-37 0.3.6; 0.3.5 was a preview only)
+# v0.4.7 — not released yet (with OpenVALive FM-1 and SMK-37 0.3.7; 0.3.5 and 0.3.6 were previews only)
+
+- BEAT GRID remade: the kit in 6 rows of families (KICK, SNARE, HATS, TOMS, CYMBALS, PERC; in a row each instrument its
+  colour and height, K3 picks it), every row on the screen; a cursor: SELECT the step, PRESET the row, EDIT a hit;
+  K1 cuts a step in 1-4 hits (x2 32nds, x3 a triplet, x4 64ths: the note's ratchet), K2 its velocity; SEL clears the
+  row on the bar; the bars (1-12) shown at the bottom. Live Core: NOTE_EDIT_STEP_RATCHET, NOTE_EDIT_STEP_VEL.
+- NOTE GRID (STEP REC on a synth track, FX): the same grid, a row a note, three octaves in colours (K3), chords.
+- The electro sound families back in their order (ACID, BASS, DRUMS, PERC, LEAD, KEYS, SOFT, FX, DARK): only the kids'
+  were to change.
 
 - MOVE, a knob page (FX + white key 8, after EQ; synth lines and A, each its own, FX held: all): TREMOLO, GATE, PSY
   SWEEP, PHASER, FLANGER on the tempo (RATE 1/2 .. 1/32, DEPTH, MIX; 0: off, no CPU). Four VA parameters at the end
@@ -29,7 +37,7 @@
 - The battery: a bar under the header's line, from the middle out, between MASTER's "100%" and as far left; green,
   orange, red, blinking under 10 %; plugged in, pale yellow dashes run out in 3 s. BPM, MASTER and CPU stay in sight
   over the title messages.
-- Sound families in a new order: electro KEYS, BASS, DRUMS, ACID, PERC, LEAD, SOFT, FX, DARK; kids SOFT, BASS, DRUMS,
+- Kids sound families in a new order: SOFT, BASS, DRUMS,
   BAND, ANIMALS, MAGIC, NOEL, TOYS, CARTOON.
 
 # v0.4.4 — 12 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.4)

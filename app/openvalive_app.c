@@ -397,6 +397,9 @@ int app_expect(const char *what, int *got)
         *got = ui.on_a;
     } else if (!strcmp(what, "arp_mode")) {
         *got = arp_mode;
+    } else if (!strcmp(what, "note0_pitch") || !strcmp(what, "note0_step")) {
+        const ols_pattern_t *p0 = &live.track[mirror.track].pat;   /* the selected track's first note */
+        *got = !p0->count ? -1 : (what[6] == 'p' ? p0->n[0].note : p0->n[0].tick / 24);
     } else if (!strcmp(what, "lv_drum")) {
         *got = lv_is_drum;                      /* A plays a drum kit */
 #if defined(APP_HOST_EXPECT) && !defined(PLAT_WEB)

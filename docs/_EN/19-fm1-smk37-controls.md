@@ -168,7 +168,7 @@ out from the middle, 3 s to the ends. BPM, MASTER and CPU stay in sight over the
 
 **A** plays every sound a track can, the drum kits included (a line like the others, without recording).
 
-**Sound families** (SOUNDS, F1..F9): electro KEYS, BASS, DRUMS, ACID, PERC, LEAD, SOFT, FX, DARK; kids SOFT (the
+**Sound families** (SOUNDS, F1..F9): electro ACID, BASS, DRUMS, PERC, LEAD, KEYS, SOFT, FX, DARK (as before); kids SOFT (the
 pianos), BASS, DRUMS, BAND, ANIMALS, MAGIC, NOEL, TOYS, CARTOON.
 
 Buttons: **FX**, **SEL** and **SEQ** lit (SEQ blinks while an effect is latched, flickers while a loop runs);

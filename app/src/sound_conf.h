@@ -3,14 +3,16 @@
 /* PRESET's order: the sounds built, family by family */
 #define SOUND_ORDER_N 94u
 static const uint8_t SOUND_ORDER[SOUND_ORDER_N] = {
-    24,  /* STAB */
-    46,  /* DEEP STAB */
-    67,  /* OB BRASS */
-    44,  /* DUB CHORD */
-    25,  /* POLY */
-    6,  /* ORGAN */
-    30,  /* VINTAGE KEYS */
-    56,  /* LUTE */
+    0,  /* ACID 303 */
+    51,  /* SQUELCH */
+    17,  /* ACID SQUARE */
+    19,  /* ACID DEEP */
+    18,  /* ACID SCREAM */
+    72,  /* ACID FOLD */
+    31,  /* TALK */
+    100,  /* PSY PLUCK */
+    102,  /* ACID 303 DIST */
+    104,  /* ROLLING BASS */
     1,  /* BASS */
     62,  /* SYNTH BASS */
     63,  /* FAT MONO */
@@ -33,16 +35,6 @@ static const uint8_t SOUND_ORDER[SOUND_ORDER_N] = {
     112,  /* BOING DRUM */
     113,  /* TAIKO */
     114,  /* POP DRUM */
-    0,  /* ACID 303 */
-    51,  /* SQUELCH */
-    17,  /* ACID SQUARE */
-    19,  /* ACID DEEP */
-    18,  /* ACID SCREAM */
-    72,  /* ACID FOLD */
-    31,  /* TALK */
-    100,  /* PSY PLUCK */
-    102,  /* ACID 303 DIST */
-    104,  /* ROLLING BASS */
     4,  /* PLUCK */
     68,  /* HARP */
     53,  /* BLEEP */
@@ -64,6 +56,14 @@ static const uint8_t SOUND_ORDER[SOUND_ORDER_N] = {
     16,  /* INIT */
     101,  /* SUPERSAW */
     57,  /* FLUTE */
+    24,  /* STAB */
+    46,  /* DEEP STAB */
+    67,  /* OB BRASS */
+    44,  /* DUB CHORD */
+    25,  /* POLY */
+    6,  /* ORGAN */
+    30,  /* VINTAGE KEYS */
+    56,  /* LUTE */
     7,  /* PAD */
     61,  /* PWM PAD */
     8,  /* STRINGS */
@@ -100,17 +100,17 @@ static const uint8_t SOUND_ORDER[SOUND_ORDER_N] = {
 };
 
 /* each family's first place in SOUND_ORDER; then USER */
-static const uint8_t FAMILY_AT[9] = { 0, 8, 19, 30, 40, 51, 61, 72, 83 };
+static const uint8_t FAMILY_AT[9] = { 0, 10, 21, 32, 43, 53, 61, 72, 83 };
 #define FAMILIES 10
-static const char *const FAMILY_NAME[FAMILIES] = { "KEYS", "BASS", "DRUMS", "ACID", "PERC", "LEAD", "SOFT", "FX", "DARK", "USER" };
+static const char *const FAMILY_NAME[FAMILIES] = { "ACID", "BASS", "DRUMS", "PERC", "LEAD", "KEYS", "SOFT", "FX", "DARK", "USER" };
 
 /* each factory sound's family, 1..9 (0: no sound has that number, or left out) */
 static const uint8_t SOUND_FAMILY[OLS_SOUND_FIRST_USER] = {
-    4, 2, 2, 6, 5, 6, 1, 7, 7, 9, 9, 9, 9, 9, 9, 9, 6, 4, 4, 4, 2, 2, 2, 8,
-    1, 1, 8, 8, 9, 7, 1, 4, 2, 8, 8, 5, 5, 6, 7, 8, 8, 8, 8, 5, 1, 7, 1, 2,
-    9, 6, 6, 4, 2, 5, 5, 6, 1, 6, 6, 5, 5, 7, 2, 2, 2, 7, 8, 1, 5, 5, 9, 5,
-    4, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 4, 6, 4, 8, 4, 3, 7, 7, 7, 9, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0,
+    1, 2, 2, 5, 4, 5, 6, 7, 7, 9, 9, 9, 9, 9, 9, 9, 5, 1, 1, 1, 2, 2, 2, 8,
+    6, 6, 8, 8, 9, 7, 6, 1, 2, 8, 8, 4, 4, 5, 7, 8, 8, 8, 8, 4, 6, 7, 6, 2,
+    9, 5, 5, 1, 2, 4, 4, 5, 6, 5, 5, 4, 4, 7, 2, 2, 2, 7, 8, 6, 4, 4, 9, 4,
+    1, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 1, 5, 1, 8, 1, 3, 7, 7, 7, 9, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

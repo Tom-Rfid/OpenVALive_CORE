@@ -176,7 +176,7 @@ pointillés jaune pâle partent du milieu, 3 s jusqu'aux bouts. BPM, MASTER et C
 
 **A** joue tous les sons d'une piste, les kits de batterie compris (une ligne comme les autres, sans enregistrement).
 
-**Familles de sons** (SOUNDS, F1..F9) : electro KEYS, BASS, DRUMS, ACID, PERC, LEAD, SOFT, FX, DARK ; kids SOFT (les
+**Familles de sons** (SOUNDS, F1..F9) : electro ACID, BASS, DRUMS, PERC, LEAD, KEYS, SOFT, FX, DARK (comme avant) ; kids SOFT (les
 pianos), BASS, DRUMS, BAND, ANIMALS, MAGIC, NOEL, TOYS, CARTOON.
 
 Boutons : **FX**, **SEL** et **SEQ** allumés (SEQ clignote tant qu'un effet est verrouillé, scintille tant qu'une

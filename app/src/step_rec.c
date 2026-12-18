@@ -13,11 +13,16 @@
  * An empty track: the loop grows a bar at a time (12 at most). A track with a loop: the steps replace its notes, step
  * by step, round the loop.
  *
- * A drum track: the beat grid, one bar of 16 steps on the 16 white keys (lit: a hit of the instrument).
- *   a white key  a hit of the instrument on that step / taken out          the other keys: play, and pick the
- *   SELECT       the instrument (the kit's, in turn)                           instrument (the one heard)
- *   OCT- / OCT+  the bar before / after (an empty track: a new bar after the last)
- *   EDIT         the instrument's hits on this bar out     PLAY, REC, menu buttons: as above
+ *   FX           the NOTE GRID (and back): as the beat grid, a row a note (B down to C), three octaves in colours
+ *
+ * A drum track: the BEAT GRID, the kit in 6 rows of families (KICK, SNARE, HATS, TOMS, CYMBALS, PERC: in a row each
+ * instrument its colour and height in the cell; K3 picks it), the bar's 16 steps across; a cursor.
+ *   SELECT       the step (left / right)                PRESET    the row (up / down: the keys' instrument)
+ *   EDIT         the cursor's hit in / out               SEL       the row's hits on this bar out
+ *   K1           the step cut in 1-4 hits (x2 1/32, x3 a triplet, x4 1/64)      K2  its velocity
+ *   a white key  a hit of the cursor's row on that step / taken out (the 16 white keys: the row's steps)
+ *   the black keys play the kit                          OCT- / OCT+  the bar before / after (an empty track: a new bar)
+ *   PLAY, REC, menu buttons: as above
  * The Live Core does the changes (LIVE_NOTE_EDIT STEP_*): it may be playing. */
 
 #define SREC_HELD 1u                            /* (a window note) still held */
@@ -27,16 +32,39 @@
 #define SREC_STEP 24u                           /* ticks a step (1/16) */
 #define SREC_STEPS_MAX (OLS_MAX_TICKS / SREC_STEP)
 
-/* the beat grid's instruments, SELECT's order (General MIDI drum notes: the kit's keys) */
+/* the beat grid's rows: the kit's instruments in 6 families (General MIDI drum notes: the kit's keys); in a row each
+ * one its colour and height in the cell (K3 picks it) */
+#define GRID_SUBS 4u
 static const struct {
-    uint8_t note;
-    const char *name;
-} GRID_INST[] = {
-    { 36, "KICK" }, { 38, "SNARE" }, { 42, "CLOSED HAT" }, { 46, "OPEN HAT" }, { 39, "CLAP" }, { 37, "RIM" },
-    { 41, "TOM LOW" }, { 45, "TOM MID" }, { 48, "TOM HIGH" }, { 49, "CRASH" }, { 51, "RIDE" }, { 44, "PEDAL HAT" },
-    { 56, "COWBELL" }, { 54, "TAMBOURINE" }, { 75, "CLAVES" },
+    const char *row;
+    uint8_t n;
+    uint8_t note[GRID_SUBS];
+    const char *name[GRID_SUBS];
+} GRID_ROW[] = {
+    { "KICK", 1, { 36 }, { "KICK" } },
+    { "SNARE", 3, { 38, 40, 39 }, { "SNARE", "SNARE 2", "CLAP" } },
+    { "HATS", 3, { 42, 46, 44 }, { "CLOSED HAT", "OPEN HAT", "PEDAL HAT" } },
+    { "TOMS", 4, { 50, 48, 45, 41 }, { "TOM HIGH", "TOM MID", "TOM LOW", "TOM FLOOR" } },
+    { "CYMBALS", 2, { 49, 51 }, { "CRASH", "RIDE" } },
+    { "PERC", 4, { 37, 56, 75, 54 }, { "RIM", "COWBELL", "CLAVES", "TAMBOURINE" } },
 };
-#define GRID_INSTS (sizeof GRID_INST / sizeof GRID_INST[0])
+#define GRID_INSTS (sizeof GRID_ROW / sizeof GRID_ROW[0])   /* (rows) */
+static const uint16_t SUB_COL[GRID_SUBS] = { 0xFFE0u, 0x2FF5u, 0x461Fu, 0xF81Fu };   /* yellow, mint, blue, pink */
+
+/* the row and place in it of a kit note; 0: none */
+static int grid_find(uint8_t note, uint32_t *row, uint32_t *sub)
+{
+    for (uint32_t r = 0; r < GRID_INSTS; r++) {
+        for (uint32_t k = 0; k < GRID_ROW[r].n; k++) {
+            if (GRID_ROW[r].note[k] == note) {
+                *row = r;
+                *sub = k;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
 
 static int srec_is_open(void) { return srec.open; }
 
@@ -122,7 +150,12 @@ static uint32_t srec_window_ms(void)
 static void srec_heard(uint8_t note, uint8_t vel)
 {
     if (srec.grid) {
-        srec.inst = note;                       /* a key or pad of the kit: its instrument */
+        srec.inst = note;                       /* a key or pad of the kit: its instrument, the cursor on its row */
+        uint32_t r, k;
+        if (grid_find(note, &r, &k)) {
+            srec.row = (uint8_t)r;
+            srec.oct = (uint8_t)k;
+        }
         srec.drawn = 0;
         return;
     }
@@ -239,14 +272,50 @@ static void srec_back(void)
 /* the grid's instrument: its name ("NOTE 60" for one not in the list) */
 static const char *grid_inst_name(uint8_t note, char *t)
 {
-    for (uint32_t i = 0; i < GRID_INSTS; i++) {
-        if (GRID_INST[i].note == note) {
-            return GRID_INST[i].name;
-        }
+    uint32_t r, k;
+    if (grid_find(note, &r, &k)) {
+        return GRID_ROW[r].name[k];
     }
     copy_text(t, "NOTE ", 8);
     int_text(note, t + 5);
     return t;
+}
+
+/* ---------------------------------------------------------------- the grids
+ * BEAT GRID (a drum track) and NOTE GRID (a synth track, FX): every row on the screen in a fixed order (the kit's
+ * instruments; the 12 notes from B down to C), the 16 steps of the bar shown across. A cursor: SELECT the step,
+ * PRESET the row, EDIT a hit in or out; K1 cuts the step in 1-4 hits, K2 its velocity; NOTE GRID: K3 the octave
+ * (three, each its colour: high on top). The white keys are the cursor row's 16 steps, as before. */
+#define GRID_SHOWN 8u                           /* rows on the screen at once (it scrolls with the cursor) */
+
+static uint32_t grid_rows(void) { return srec.grid ? (uint32_t)GRID_INSTS : 12u; }
+
+static uint8_t ngrid_base(void)                 /* NOTE GRID's lowest C: from the line's octave, three octaves up */
+{
+    int32_t b = 36 + 12 * (int32_t)set.octave[srec.track];
+    return (uint8_t)(b < 0 ? 0 : (b > 84 ? 84 : b));
+}
+
+/* the pitch of a row (NOTE GRID: in octave o) */
+static uint8_t grid_pitch(uint32_t row, uint32_t o)
+{
+    if (srec.grid) {
+        uint32_t r = row % GRID_INSTS;
+        return GRID_ROW[r].note[o < GRID_ROW[r].n ? o : 0u];
+    }
+    return (uint8_t)(ngrid_base() + 12u * o + (11u - row % 12u));
+}
+
+/* the note of pitch on step s, or 0 */
+static const ols_note_t *grid_note(uint32_t s, uint8_t pitch)
+{
+    const ols_pattern_t *p = srec_pat();
+    for (uint32_t i = 0; i < p->count; i++) {
+        if (p->n[i].note == pitch && p->n[i].tick >= s * SREC_STEP && p->n[i].tick < (s + 1u) * SREC_STEP) {
+            return &p->n[i];
+        }
+    }
+    return 0;
 }
 
 /* the grid: has the instrument a hit on step s (of the loop)? */
@@ -264,7 +333,7 @@ static int grid_hit(uint32_t s)
 /* a white key on the grid (the FM-1's keys here, the SMK-37's from its key scan): 1 taken (a hit put in or out) */
 static int srec_grid_key(uint32_t k, uint32_t vel)
 {
-    if (!srec.open || !srec.grid) {
+    if (!srec.open || !(srec.grid || srec.ngrid)) {
         return 0;
     }
     int w = white_index(k);
@@ -304,13 +373,26 @@ static void srec_open(void)
     srec.cursor = 0;
     srec.page = 0;
     if (srec.grid && srec.inst == 0u) {
-        srec.inst = GRID_INST[0].note;
+        srec.inst = GRID_ROW[0].note[0];
+    }
+    srec.ngrid = 0;
+    srec.col = 0;
+    srec.oct = 1;
+    srec.row = 0;
+    srec.top = 0;
+    if (srec.grid) {                            /* the cursor on the instrument picked before */
+        uint32_t r, k;
+        srec.oct = 0;
+        if (grid_find(srec.inst, &r, &k)) {
+            srec.row = (uint8_t)r;
+            srec.oct = (uint8_t)k;
+        }
     }
     srec.buttons = plat_buttons();
     srec.keys = 0;
     send_live(LIVE_NOTE_EDIT, NOTE_EDIT_BEGIN, 0, 0.0f, (uint8_t)t);   /* one undo step for it all */
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    app_say(srec.grid ? "BEAT GRID" : "STEP REC", "");
+    app_say(srec.grid ? "BEAT GRID" : "STEP REC", srec.grid ? "" : "FX: NOTE GRID");
 }
 
 static void srec_close(void)
@@ -329,7 +411,10 @@ static void srec_close(void)
 static void srec_lights(void)
 {
     uint32_t lit = (1u << B_EDIT) | (1u << BTN_VALIDATE) | (1u << B_REC), keys = ui.keys, dim_k = 0;
-    if (srec.grid) {
+    if (!srec.grid) {
+        lit |= 1u << BTN_PAGES;                 /* FX: the keys <-> NOTE GRID */
+    }
+    if (srec.grid || srec.ngrid) {
         keys = 0;
         for (uint32_t w = 0; w < OLS_STEPS_PER_BAR && w < WHITE_KEYS; w++) {
             dim_k |= 1u << WHITE_KEY[w];
@@ -353,11 +438,142 @@ static void srec_lights(void)
     plat_lights(lit, keys, dim, dim_k & ~keys, 1);
 }
 
+/* the cursor's row: its pitch the instrument the keys and EDIT put in */
+static void grid_row_set(uint32_t row)
+{
+    srec.row = (uint8_t)row;
+    if (srec.row < srec.top) {
+        srec.top = srec.row;
+    } else if (srec.row >= srec.top + GRID_SHOWN) {
+        srec.top = (uint8_t)(srec.row - GRID_SHOWN + 1u);
+    }
+    if (srec.grid && srec.oct >= GRID_ROW[srec.row].n) {
+        srec.oct = 0;                           /* (a row with fewer: its first) */
+    }
+    srec.inst = grid_pitch(srec.row, srec.oct);
+    push_event(EV_NOTE_ON, srec.track, srec.inst, 100, 0, 0.0f);   /* (heard) */
+    push_event(EV_NOTE_OFF, srec.track, srec.inst, 0, 0, 0.0f);
+    srec.drawn = 0;
+}
+
+static void grid_input(uint32_t pressed)
+{
+    touch_poll();
+    uint32_t keys = touch_keys(), steps = 0;
+    for (uint32_t w = 0; w < OLS_STEPS_PER_BAR && w < WHITE_KEYS; w++) {
+        steps |= 1u << WHITE_KEY[w];
+    }
+    uint32_t struck = keys & ~srec.keys & steps;
+    srec.keys = keys;
+    for (uint32_t k = 0; struck; k++) {
+        if ((struck >> k) & 1u) {
+            struck &= ~(1u << k);
+            srec.col = (uint8_t)white_index(k);
+            srec_grid_key(k, touch_vel(k));
+        }
+    }
+    if (srec.grid) {
+        scan_keys(keys & ~steps, 0);            /* the black keys play the kit */
+        ui.keys = keys & ~steps;
+    }
+    uint32_t bar0 = (uint32_t)srec.page * OLS_STEPS_PER_BAR, s = bar0 + srec.col;
+    if (pressed & (1u << B_OCTDN) && srec.page > 0u) {
+        srec.page--;
+        srec.drawn = 0;
+    }
+    if (pressed & (1u << B_OCTUP)) {
+        uint32_t bars = srec.length / OLS_TICKS_PER_BAR;
+        if ((uint32_t)srec.page + 1u < bars || (srec.grow && bars && srec.page + 1u < OLS_MAX_BARS)) {
+            srec.page++;
+            srec_reach((uint32_t)srec.page * OLS_STEPS_PER_BAR);   /* (a new bar: the loop one longer) */
+            srec.drawn = 0;
+        }
+    }
+    if (pressed & (1u << B_EDIT)) {             /* EDIT: the cursor's hit in / out */
+        if (srec_reach(s)) {
+            srec_send(NOTE_EDIT_STEP_TOGGLE, (uint16_t)(srec.inst | 100u << 7),
+                      (float)(s * SREC_STEP + (SREC_STEP / 2u) * (uint32_t)NOTE_EDIT_LEN_UNIT));
+            if (!grid_note(s, srec.inst)) {
+                push_event(EV_NOTE_ON, srec.track, srec.inst, 100, 0, 0.0f);
+                push_event(EV_NOTE_OFF, srec.track, srec.inst, 0, 0, 0.0f);
+            }
+        }
+    }
+    if (pressed & (1u << BTN_VALIDATE)) {       /* SEL: the cursor row's hits on this bar out */
+        for (uint32_t w = 0; w < OLS_STEPS_PER_BAR; w++) {
+            if (grid_note(bar0 + w, srec.inst)) {
+                srec_send(NOTE_EDIT_STEP_TOGGLE, (uint16_t)(srec.inst | 100u << 7),
+                          (float)((bar0 + w) * SREC_STEP + SREC_STEP * (uint32_t)NOTE_EDIT_LEN_UNIT));
+            }
+        }
+        app_say("CLEAR ROW", "THIS BAR");
+    }
+    int32_t turn = plat_enc(EN_SELECT);
+    if (turn) {                                 /* SELECT: the step */
+        srec.col = (uint8_t)clamp((int32_t)srec.col + (turn > 0 ? 1 : -1), 0, OLS_STEPS_PER_BAR - 1);
+        srec.drawn = 0;
+    }
+    turn = plat_enc(EN_PRESET);
+    if (turn) {                                 /* PRESET: the row (the rows stay in their order) */
+        grid_row_set((uint32_t)clamp((int32_t)srec.row + (turn > 0 ? 1 : -1), 0, (int32_t)grid_rows() - 1));
+    }
+    (void)plat_enc(EN_ALGO);
+    const ols_note_t *n = grid_note(s, srec.inst);
+    for (uint32_t k = 0; k < KNOB_COUNT; k++) {
+        turn = plat_enc((int)(EN_K1 + k));
+        if (!turn) {
+            continue;
+        }
+        if (k == 2u) {                          /* K3: NOTE GRID the octave, BEAT GRID the row's instrument (colour) */
+            int32_t top = srec.grid ? (int32_t)GRID_ROW[srec.row].n - 1 : 2;
+            srec.oct = (uint8_t)clamp((int32_t)srec.oct + (turn > 0 ? 1 : -1), 0, top);
+            srec.inst = grid_pitch(srec.row, srec.oct);
+            static const char *const OCT[3] = { "LOW (BLUE)", "MID (GREEN)", "HIGH (YELLOW)" };
+            app_say(srec.grid ? GRID_ROW[srec.row].row : "OCTAVE",
+                    srec.grid ? GRID_ROW[srec.row].name[srec.oct] : OCT[srec.oct]);
+            if (srec.grid) {
+                push_event(EV_NOTE_ON, srec.track, srec.inst, 100, 0, 0.0f);
+                push_event(EV_NOTE_OFF, srec.track, srec.inst, 0, 0, 0.0f);
+            }
+            srec.drawn = 0;
+            continue;
+        }
+        if (!n || k > 1u) {
+            continue;                           /* (K1, K2: on a hit) */
+        }
+        if (k == 0u) {                          /* K1: the step cut in 1..4 hits */
+            uint32_t r = (uint32_t)clamp((int32_t)n->ratchet + (turn > 0 ? 1 : -1), 1, 4);
+            srec_send(NOTE_EDIT_STEP_RATCHET, (uint16_t)(srec.inst | r << 7), (float)(s * SREC_STEP));
+            static const char *const CUT[4] = { "x1", "x2 (1/32)", "x3 (TRIPLET)", "x4 (1/64)" };
+            app_say("HITS", CUT[r - 1u]);
+        } else {                                /* K2: its velocity */
+            int32_t v = clamp((int32_t)n->vel + (turn > 0 ? 8 : -8), 1, 127);
+            srec_send(NOTE_EDIT_STEP_VEL, (uint16_t)(srec.inst | (uint32_t)v << 7), (float)(s * SREC_STEP));
+            say_int("VELOCITY", v, "");
+        }
+    }
+}
+
 static void srec_input(void)
 {
     uint32_t buttons = plat_buttons();
     uint32_t pressed = buttons & ~srec.buttons;
     srec.buttons = buttons;
+    if (!srec.grid && (pressed & (1u << BTN_PAGES))) {   /* a synth track: FX, the keys <-> NOTE GRID */
+        if (srec.win) {
+            srec_take_window();
+        }
+        srec.ngrid = (uint8_t)!srec.ngrid;
+        srec.row = 0;
+        srec.top = 0;
+        srec.col = (uint8_t)(srec.cursor % OLS_STEPS_PER_BAR);
+        srec.page = (uint8_t)(srec.cursor / OLS_STEPS_PER_BAR);
+        srec.inst = grid_pitch(srec.row, srec.oct);
+        srec.keys = 0;
+        srec.drawn = 0;
+        app_say("STEP REC", srec.ngrid ? "NOTE GRID" : "KEYS");
+        pressed &= ~(1u << BTN_PAGES);
+    }
     if (pressed & (MENU_BUTTONS | (1u << B_REC))) {   /* REC again, or a menu button: done */
         srec_close();
         return;
@@ -365,55 +581,8 @@ static void srec_input(void)
     if (pressed & (1u << B_PLAY)) {
         send_live(LIVE_PLAY_TOGGLE, 0, 0, 0.0f, 0);
     }
-    if (srec.grid) {                            /* the 16 white keys are the steps, the other keys play */
-        touch_poll();
-        uint32_t keys = touch_keys(), steps = 0;
-        for (uint32_t w = 0; w < OLS_STEPS_PER_BAR && w < WHITE_KEYS; w++) {
-            steps |= 1u << WHITE_KEY[w];
-        }
-        uint32_t struck = keys & ~srec.keys & steps;
-        srec.keys = keys;
-        for (uint32_t k = 0; struck; k++) {
-            if ((struck >> k) & 1u) {
-                struck &= ~(1u << k);
-                srec_grid_key(k, touch_vel(k));
-            }
-        }
-        scan_keys(keys & ~steps, 0);
-        ui.keys = keys & ~steps;
-        if (pressed & (1u << B_OCTDN) && srec.page > 0u) {
-            srec.page--;
-            srec.drawn = 0;
-        }
-        if (pressed & (1u << B_OCTUP)) {
-            uint32_t bars = srec.length / OLS_TICKS_PER_BAR;
-            if ((uint32_t)srec.page + 1u < bars || (srec.grow && bars && srec.page + 1u < OLS_MAX_BARS)) {
-                srec.page++;
-                srec_reach((uint32_t)srec.page * OLS_STEPS_PER_BAR);   /* (a new bar: the loop one longer) */
-                srec.drawn = 0;
-            }
-        }
-        if (pressed & (1u << B_EDIT)) {         /* the instrument's hits on this bar out */
-            for (uint32_t w = 0; w < OLS_STEPS_PER_BAR; w++) {
-                uint32_t s = (uint32_t)srec.page * OLS_STEPS_PER_BAR + w;
-                if (grid_hit(s)) {
-                    srec_send(NOTE_EDIT_STEP_TOGGLE, (uint16_t)(srec.inst | 100u << 7),
-                              (float)(s * SREC_STEP + SREC_STEP * (uint32_t)NOTE_EDIT_LEN_UNIT));
-                }
-            }
-        }
-        int32_t turn = plat_enc(EN_SELECT);
-        if (turn) {                             /* SELECT: the kit's instruments in turn */
-            uint32_t i = 0;
-            while (i < GRID_INSTS && GRID_INST[i].note != srec.inst) {
-                i++;
-            }
-            i = i >= GRID_INSTS ? 0u : (i + GRID_INSTS + (turn > 0 ? 1u : GRID_INSTS - 1u)) % GRID_INSTS;
-            srec.inst = GRID_INST[i].note;
-            push_event(EV_NOTE_ON, srec.track, srec.inst, 100, 0, 0.0f);   /* (heard) */
-            push_event(EV_NOTE_OFF, srec.track, srec.inst, 0, 0, 0.0f);
-            srec.drawn = 0;
-        }
+    if (srec.grid || srec.ngrid) {              /* the 16 white keys are the cursor row's steps, the others play */
+        grid_input(pressed);
     } else {
         menu_keys();                            /* the keys play: each note a step (srec_heard) */
         if (srec.win && (int32_t)(plat_ms() - srec.win_end) >= 0) {
@@ -446,8 +615,9 @@ static void srec_input(void)
     (void)plat_enc(EN_ALGO);
     (void)plat_enc(EN_PRESET);
     srec_lights();
-    if (live.clock.running) {
-        srec.drawn = 0;                         /* (the playhead) */
+    if (live.clock.running || live.changes != srec.changes) {
+        srec.changes = live.changes;
+        srec.drawn = 0;                         /* (the playhead; an edit the Live Core has just made) */
     }
 }
 
@@ -469,12 +639,12 @@ static int32_t srec_playhead(void)
 static void srec_title(void)
 {
     char t[24];
-    copy_text(t, srec.grid ? "BEAT GRID  T" : "STEP REC  T", sizeof t);
+    copy_text(t, srec.grid ? "BEAT GRID  T" : (srec.ngrid ? "NOTE GRID  T" : "STEP REC  T"), sizeof t);
     int_text(srec.track + 1, t + text_len(t));
     cv_begin(240, SREC_TOP, C_BLACK);
     cv_text(8, 6, &FONT_B, t, C_HI);
     char c[16];
-    if (srec.grid) {
+    if (srec.grid || srec.ngrid) {
         copy_text(c, "BAR ", sizeof c);
         int_text(srec.page + 1, c + 4);
     } else {                                    /* the step the next note goes to: bar.beat.step */
@@ -486,7 +656,7 @@ static void srec_title(void)
         c[k++] = '.';
         int_text(srec.cursor % 4 + 1, c + k);
     }
-    cv_text(232 - text_w(&FONT_B, c), 6, &FONT_B, c, srec.grid ? C_HI : C_YELLOW);
+    cv_text(232 - text_w(&FONT_B, c), 6, &FONT_B, c, srec.grid || srec.ngrid ? C_HI : C_YELLOW);
     cv_rect(0, SREC_TOP - 2, 240, 1, C_LINE);
     cv_blit(0, 0);
 }
@@ -538,47 +708,60 @@ static void srec_draw_roll(void)
     }
 }
 
-/* a drum track: the bar's 16 steps, a row an instrument (the one picked first, then those with hits) */
+/* the grids: GRID_SHOWN rows of the bar's 16 steps; a hit cut in 2-4 shows 2-4 bars side by side; NOTE GRID: a row a
+ * note (B down to C), each octave its colour and third of the cell (high yellow on top, mid green, low blue); the cursor a
+ * white frame, the playing step a red column */
 static void srec_draw_grid(void)
 {
-    const ols_pattern_t *p = srec_pat();
-    uint8_t row[6];
-    uint32_t nr = 0;
-    row[nr++] = srec.inst;
-    uint32_t from = (uint32_t)srec.page * OLS_TICKS_PER_BAR, to = from + OLS_TICKS_PER_BAR;
-    for (uint32_t i = 0; i < p->count && nr < 6u; i++) {
-        uint32_t j = 0;
-        while (j < nr && row[j] != p->n[i].note) {
-            j++;
-        }
-        if (j == nr && p->n[i].tick >= from && p->n[i].tick < to) {
-            row[nr++] = p->n[i].note;
-        }
-    }
+    static const char *const NOTE_NAME[12] = { "B", "A#", "A", "G#", "G", "F#", "F", "E", "D#", "D", "C#", "C" };
+    static const uint16_t OCT_COL[3] = { RGB(70, 130, 255), C_MINT, C_YELLOW };
+    uint32_t from = (uint32_t)srec.page * OLS_STEPS_PER_BAR;
     int32_t head = srec_playhead();
-    int32_t head_step = head >= 0 && (uint32_t)head >= from && (uint32_t)head < to
-                            ? (int32_t)(((uint32_t)head - from) / SREC_STEP) : -1;
+    int32_t head_step = head >= 0 && (uint32_t)head / SREC_STEP >= from && (uint32_t)head / SREC_STEP < from + 16u
+                            ? (int32_t)((uint32_t)head / SREC_STEP - from) : -1;
+    const uint32_t shown = grid_rows() < GRID_SHOWN ? grid_rows() : GRID_SHOWN;
+    const int32_t RH = (int32_t)(SREC_AREA / shown), X0 = 72, CW = 10;
     for (int32_t band = 0; band < SREC_AREA; band += 48) {
         cv_begin(240, 48, C_BLACK);
         cv_oy -= band;
-        for (uint32_t r = 0; r < nr; r++) {
-            int32_t y = 2 + (int32_t)r * 24;
+        for (uint32_t r = 0; r < GRID_SHOWN && srec.top + r < grid_rows(); r++) {
+            uint32_t row = srec.top + r;
+            int32_t y = (int32_t)r * RH;
+            int here = row == srec.row;
             char t[12];
-            cv_text(4, y + 5, &FONT_XS, grid_inst_name(row[r], t), r == 0 ? C_YELLOW : C_GRAY);
-            for (uint32_t s = 0; s < OLS_STEPS_PER_BAR; s++) {
-                int32_t x = 80 + (int32_t)s * 10;
-                int hit = 0;
-                for (uint32_t i = 0; i < p->count; i++) {
-                    if (p->n[i].note == row[r] && p->n[i].tick >= from + s * SREC_STEP
-                        && p->n[i].tick < from + (s + 1u) * SREC_STEP) {
-                        hit = 1;
+            (void)t;
+            const char *name = srec.grid ? GRID_ROW[row].row : NOTE_NAME[row];
+            if (here) {
+                cv_rect(0, y, 240, RH - 1, RGB(30, 26, 60));     /* the cursor's row: a dark band */
+            }
+            cv_text(4, y + 4, &FONT_XS, name, here ? C_YELLOW : C_GRAY);
+            for (uint32_t c = 0; c < OLS_STEPS_PER_BAR; c++) {
+                int32_t x = X0 + (int32_t)c * CW;
+                uint16_t bg = (int32_t)c == head_step ? RGB(110, 20, 20)
+                                                      : (c % 4u == 0 ? RGB(60, 60, 70) : RGB(34, 34, 40));
+                cv_rect(x, y + 2, CW - 2, RH - 5, bg);
+                uint32_t octs = srec.grid ? GRID_ROW[row].n : 3u;
+                for (uint32_t o = 0; o < octs; o++) {
+                    const ols_note_t *n = grid_note(from + c, grid_pitch(row, o));
+                    if (!n) {
+                        continue;
+                    }
+                    uint16_t col = srec.grid ? SUB_COL[o] : OCT_COL[o];
+                    int32_t ch = (RH - 5) / (int32_t)octs;               /* each its height: BEAT GRID the first on
+                                                                          * top; NOTE GRID high on top, low below */
+                    int32_t yo = srec.grid ? (int32_t)o * ch : (int32_t)(2u - o) * ch;
+                    uint32_t hits = n->ratchet > 1u ? n->ratchet : 1u;
+                    int32_t hw = (CW - 2) / (int32_t)hits;
+                    for (uint32_t h = 0; h < hits; h++) {          /* a cut step: its hits side by side */
+                        cv_rect(x + (int32_t)h * hw, y + 2 + yo, hw - (hits > 1u ? 1 : 0), ch - (octs > 1u ? 1 : 0), col);
                     }
                 }
-                uint16_t c = hit ? (r == 0 ? C_YELLOW : C_MINT) : (s % 4u == 0 ? RGB(60, 60, 70) : RGB(34, 34, 40));
-                if ((int32_t)s == head_step) {
-                    c = hit ? C_WHITE : C_RED;
+                if (here && c == srec.col) {                       /* the cursor: a white frame */
+                    cv_rect(x - 1, y + 1, CW, 1, C_WHITE);
+                    cv_rect(x - 1, y + RH - 3, CW, 1, C_WHITE);
+                    cv_rect(x - 1, y + 1, 1, RH - 3, C_WHITE);
+                    cv_rect(x + CW - 2, y + 1, 1, RH - 3, C_WHITE);
                 }
-                cv_rect(x, y + 3, 8, 16, c);
             }
         }
         cv_oy += band;
@@ -593,7 +776,7 @@ static void srec_draw(void)
     }
     srec.drawn = 1;
     srec_title();
-    if (srec.grid) {
+    if (srec.grid || srec.ngrid) {
         srec_draw_grid();
     } else {
         srec_draw_roll();
@@ -601,20 +784,31 @@ static void srec_draw(void)
     cv_begin(240, 240 - SREC_TOP - SREC_AREA, C_BLACK);
     cv_rect(0, 0, 240, 1, C_LINE);
     char h[40];
-    if (srec.grid) {
-        char t[12];
-        copy_text(h, "SELECT: ", sizeof h);
-        text_cat(h, grid_inst_name(srec.inst, t));
-        cv_text(8, 8, &FONT_B, h, C_YELLOW);
-        copy_text(h, "OCT: BAR  ", sizeof h);
+    if (srec.grid || srec.ngrid) {               /* the bars (the one shown lit), then what the controls do */
+        uint32_t bars = srec.length / OLS_TICKS_PER_BAR;
+        bars = bars ? bars : 1u;
+        for (uint32_t b = 0; b < bars; b++) {
+            cv_rect(8 + (int32_t)b * 14, 6, 12, 8, b == srec.page ? C_YELLOW : RGB(60, 60, 70));
+        }
+        char c[12];
+        int_text(srec.page + 1, c);
+        text_cat(c, "/");
+        int_text((int32_t)bars, c + text_len(c));
+        cv_text(232 - text_w(&FONT_XS, c), 4, &FONT_XS, c, C_HI);
+        copy_text(h, "SELECT STEP  PRESET ROW  ", sizeof h);
         text_cat(h, BTN_NAME[B_EDIT]);
-        text_cat(h, ": CLEAR ROW");
+        text_cat(h, " HIT");
+        cv_text(8, 20, &FONT_XS, h, C_HI);
+        copy_text(h, srec.ngrid ? "K1 CUT K2 VEL K3 OCT  FX KEYS" : "K1 CUT K2 VEL K3 ", sizeof h);
+        if (srec.grid) {
+            text_cat(h, GRID_ROW[srec.row].name[srec.oct]);
+        }
     } else {
         copy_text(h, BTN_NAME[BTN_VALIDATE], sizeof h);
         text_cat(h, ": REST / HELD: TIE");
         cv_text(8, 8, &FONT_B, h, srec.win ? C_YELLOW : C_HI);
         copy_text(h, BTN_NAME[B_EDIT], sizeof h);
-        text_cat(h, ": BACK");
+        text_cat(h, ": BACK  FX: NOTE GRID");
     }
     cv_text(8, 34, &FONT_XS, h, C_GRAY);
     help_menu_out(46, C_GRAY);
