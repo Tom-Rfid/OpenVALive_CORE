@@ -1029,7 +1029,7 @@ static void map_set(uint32_t slot, float v)
         }
         if (v < 0.02f) {
             send_live(LIVE_OVERRIDE, 0, role, 0.0f, map_scope(slot));
-            app_say(name, "OFF");
+            app_say(name, slot == MAP_MOD ? "0%" : "OFF");   /* the mod wheel at rest: its mode stays shown */
             return;
         }
         send_live(LIVE_OVERRIDE, 1, role, v, map_scope(slot));

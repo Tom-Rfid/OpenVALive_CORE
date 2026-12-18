@@ -21,6 +21,8 @@
   SWEEP, PHASER, FLANGER on the tempo (RATE 1/2 .. 1/32, DEPTH, MIX; 0: off, no CPU). Four VA parameters at the end
   (66); a scene keeps the first 62 (MOVE stays as it is); MAP CONTROL "OLM5" (OLM3 / OLM4 maps take MOVE after EQ).
 - HOME: FADE IN (4 bars), FADE OUT (8 bars, then STOP), RISER 4 / 8 bars (noise up to the bar line, cut on the "1").
+- The keys' names under SEQ: LOOP spelt across the loop lengths (L 1, O 2, O 4, P 8, 16).
+- The mod wheel at rest says "MOD FILTER 0%" (its mode stays shown), not "OFF".
 - LOOP EDIT's screen: the note names on the left of the roll (a light band on the black keys' rows), the knobs named
   under their values (K1 POS, K2 LEN, K3 VEL, K4 NOTE as C4), two lines of what the buttons do.
 - LOOP EDIT: FX goes through NOTE (by the 16th), FINE (by the 32nd), BAR (COPY a bar onto the next, QUANTIZE the loop);
