@@ -1210,7 +1210,12 @@ static void draw_knob(uint32_t k)
     int32_t bar = (int32_t)(fm_clampf(value, 0.0f, 1.0f) * 50.0f + 0.5f);
     char t[8];
 
-    cv_text(x, 2, &FONT_XS, label, page_colour_label());
+    uint16_t lc = page_colour_label();
+    if (avol.on && label[0] == 'L' && label[1] == 'E' && label[2] == 'V') {
+        lc = (plat_ms() / 250u) & 1u ? C_WHITE : C_GRAY;   /* A VOL moving the levels: LEVEL blinks */
+        ui.redraw = 1;
+    }
+    cv_text(x, 2, &FONT_XS, label, lc);
     cv_rect(x, 16, 52, 16, C_LINE);
     int_text(shown, t);
     if (set.page == PAGE_LIVE && k == 0 && mirror.scene_prev < 0) {

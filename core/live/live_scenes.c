@@ -319,9 +319,15 @@ void ols_live_stutter_track(ols_live_t *L, int on, uint32_t ticks, int track, in
     live_stutter_end(L);
     for (int t = 0; t < L->track_count; t++) {
         ols_track_t *tr = &L->track[t];
-        /* repeat from the start of the current slice, on the grid */
+        /* repeat the slice just heard (the one before the playhead's, on the grid): what is ahead is not known
+         * yet, what just played is (a loop shorter than the slice: from its start) */
         uint32_t pos = live_loop_pos(tr, tick);
-        tr->stutter_from = (uint16_t)(pos - pos % ticks);
+        uint32_t from = pos - pos % ticks;
+        uint32_t length = tr->pat.length;
+        if (length > ticks) {
+            from = (from + length - ticks) % length;
+        }
+        tr->stutter_from = (uint16_t)from;
         tr->stutter = (uint8_t)(only < 0 || only == t);
     }
     L->stutter_start = tick - tick % ticks;

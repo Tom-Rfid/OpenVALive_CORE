@@ -960,15 +960,15 @@ static void test_stutter(void)
     }
     ols_live_play(&live);
     run(4 * 24 * TICK + 10);                    /* steps 0..4 played */
-    ols_live_stutter(&live, 1, 48);              /* repeat the current 8th: steps 4-5 */
+    ols_live_stutter(&live, 1, 48);              /* repeat the 8th just heard: steps 2-3 */
     int before = probe[0].on_count;
     run(4 * 48 * TICK);
     int repeated = 1;
     for (int i = before; i < probe[0].on_count; i++) {
-        repeated &= probe[0].on_note[i] == 64 || probe[0].on_note[i] == 65;
+        repeated &= probe[0].on_note[i] == 62 || probe[0].on_note[i] == 63;
     }
-    CHECK(probe[0].on_count > before && repeated, "stutter repeats steps 4-5 only");
-    /* divided again (1/16 while the 8th runs): the same start, step 4 only */
+    CHECK(probe[0].on_count > before && repeated, "stutter repeats steps 2-3 only (the 8th just heard)");
+    /* divided again (1/16 while the 8th runs): the same start, step 2 only */
     run(24 * TICK);                              /* (in step 5 of the slice) */
     uint16_t from = live.track[0].stutter_from;
     ols_live_stutter(&live, 1, 24);
@@ -976,10 +976,10 @@ static void test_stutter(void)
     run(4 * 24 * TICK);
     repeated = 1;
     for (int i = before; i < probe[0].on_count; i++) {
-        repeated &= probe[0].on_note[i] == 64;
+        repeated &= probe[0].on_note[i] == 62;
     }
     CHECK(live.track[0].stutter_from == from && probe[0].on_count > before && repeated,
-          "a shorter loop divides the running one: same start, step 4 only");
+          "a shorter loop divides the running one: same start, step 2 only");
     /* let go mid-step: on the next 1/16, the music back where it is in time (a DJ "slip") */
     run(12 * TICK);
     ols_live_stutter(&live, 0, 0);
@@ -1385,11 +1385,13 @@ static void test_transitions(void)
     }
     ols_live_play(&live);
     run(OLS_TICKS_PER_BAR * TICK + 10);
-    ols_live_stutter(&live, 1, OLS_TICKS_PER_BAR);                 /* loop bar 2 */
+    probe[0].on_count = 0;                                         /* (only what the loop plays kept) */
+    ols_live_stutter(&live, 1, OLS_TICKS_PER_BAR);                 /* loop bar 1, just heard */
     run(OLS_TICKS_PER_BAR * TICK);
     run(30 * TICK);
     uint8_t last = probe[0].on_note[probe[0].on_count - 1];
-    CHECK(last == 56 || last == 57, "a 1-bar loop replays bar 2 (note %u)", last);
+    CHECK(live.track[0].stutter_from == 0 && (last == 40 || last == 41 || last == 56 || last == 57),
+          "a 1-bar loop replays bar 1, the one just heard (note %u)", last);   /* (bar 1 also holds 56.. from the 1-bar adds) */
 }
 
 /* Instrument macros, sidechain, scene chain, acid accent. */

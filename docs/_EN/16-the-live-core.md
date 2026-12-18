@@ -122,7 +122,7 @@ change, every Creative Engine gesture and Euclid.
 - **Overrides** are named by **role** (`OLS_ROLE_CUTOFF`, `_DRIVE`, `_DELAY_MIX`...). "Filter shut on every
   track" therefore works on synths and drums, and skips an engine without that role. Releasing an override
   restores the value it found.
-- **Stutter** repeats the current 1/4..1/32 slice on every track. On release, the music is where it would have
+- **Stutter** repeats the slice just heard (1 bar..1/32) on every track. On release, the music is where it would have
   been, like a beat repeat.
 
 ## The Creative Engine

@@ -145,11 +145,20 @@ void app_update_mode(void);
 #else
 #define CONF_UPDATE_ROWS 0
 #endif
+/* APP_WHEEL_CAL (a target whose mod wheel needs it: the SMK-37): a MOD WHEEL CAL row; the target says what it shows
+ * (app_wheel_cal_text) and what a turn does (app_wheel_cal_turn: the bottom, then the top, kept in set.out[2..3]) */
+#ifdef APP_WHEEL_CAL
+const char *app_wheel_cal_text(void);
+void app_wheel_cal_turn(void);
+#define CONF_WHEEL_ROWS 1
+#else
+#define CONF_WHEEL_ROWS 0
+#endif
 /* LIMITER and SPEAKER BASS: only on a target that has them (APP_OUT_LIMITER, APP_SPEAKER: the FM-1) */
 #define CONF_LIM_ROWS (APP_OUT_LIMITER ? 1 : 0)
 #define CONF_SPK_ROWS (APP_SPEAKER ? 1 : 0)
 enum { CONF_PLAY_MODE, CONF_DRUM_MAP, CONF_PERC, CONF_KEYS_SCREEN = CONF_PERC + APP_PERC_COUNT, CONF_HELP, CONF_QUANT, CONF_FORCE,
-       CONF_MAX_VOL, CONF_LIMITER, CONF_SPK_BASS = CONF_LIMITER + CONF_LIM_ROWS, CONF_SCALE = CONF_SPK_BASS + CONF_SPK_ROWS, CONF_CFORCE, CONF_DSYNC, CONF_REVERB, CONF_RSIZE, CONF_MOTION, CONF_UPDATE = CONF_MOTION + OLS_MOTION_LANES, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
+       CONF_MAX_VOL, CONF_LIMITER, CONF_SPK_BASS = CONF_LIMITER + CONF_LIM_ROWS, CONF_SCALE = CONF_SPK_BASS + CONF_SPK_ROWS, CONF_CFORCE, CONF_DSYNC, CONF_REVERB, CONF_RSIZE, CONF_MOTION, CONF_WHEEL_CAL = CONF_MOTION + OLS_MOTION_LANES, CONF_UPDATE = CONF_WHEEL_CAL + CONF_WHEEL_ROWS, CONF_NEW_PAGE = CONF_UPDATE + CONF_UPDATE_ROWS,
        CONF_MENU = CONF_NEW_PAGE + TRACKS + 1, CONF_ROWS };
 /* the menu buttons: one pressed leaves a set-up screen (what it changed is kept) */
 #define MENU_BUTTONS ((1u << B_HOME) | (1u << B_GLO) | (1u << BTN_PAGES) | (1u << B_ARP) | (1u << BTN_PERFORM) \
@@ -235,6 +244,8 @@ static void conf_name(uint32_t c, char *t)
         copy_text(t, "REVERB", 16);
     } else if (c == CONF_RSIZE) {
         copy_text(t, "REVERB SIZE", 16);
+    } else if (CONF_WHEEL_ROWS && c == CONF_WHEEL_CAL) {
+        copy_text(t, "MOD WHEEL CAL", 16);
     } else if (c >= CONF_NEW_PAGE && c < CONF_MENU) {
         copy_text(t, NEW_PAGE_LINE[c - CONF_NEW_PAGE], 16);
     } else {
@@ -264,6 +275,11 @@ static const char *conf_text(uint32_t c)
     if (c == CONF_HELP) {
         return set.no_help ? "OFF" : "ON";
     }
+#ifdef APP_WHEEL_CAL
+    if (c == CONF_WHEEL_CAL) {
+        return app_wheel_cal_text();
+    }
+#endif
     if (CONF_UPDATE_ROWS && c == CONF_UPDATE) {
         return mapui.update_armed && plat_ms() - mapui.update_armed < 3000u ? "TURN AGAIN" : "TURN";
     }
@@ -332,6 +348,13 @@ static void conf_turn(uint32_t c, int32_t turn)
         set.keys_screen = (uint8_t)!set.keys_screen;
     } else if (c == CONF_HELP) {
         set.no_help = (uint8_t)!set.no_help;
+#ifdef APP_WHEEL_CAL
+    } else if (c == CONF_WHEEL_CAL) {           /* each turn: the next step (the wheel down, then up, then kept) */
+        app_wheel_cal_turn();
+        mark_dirty();
+        mapui.drawn = 0;
+        return;
+#endif
 #ifdef APP_UPDATE_MODE
     } else if (c == CONF_UPDATE) {              /* once: "TURN AGAIN"; again within 3 s: the chip's update mode */
         if (mapui.update_armed && plat_ms() - mapui.update_armed < 3000u) {

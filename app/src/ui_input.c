@@ -1051,6 +1051,10 @@ static void avol_key(void)
         }
     }
     avol.target = n >= 4u ? 0.5f * (lv[1] + lv[2]) : (n >= 2u ? 0.5f * (lv[0] + lv[1]) : lv[0]);
+    if (lv[0] - lv[n - 1u] < 0.02f) {
+        app_say("A VOL", "LEVELS EVEN");        /* nothing to bring together (it evens the LEVEL knobs, not the sounds) */
+        return;
+    }
     uint32_t bars = (longest + OLS_TICKS_PER_BAR - 1u) / OLS_TICKS_PER_BAR;
     bars = bars < 1u ? 1u : bars;
     float bpm = clock_bpm(&live.clock);

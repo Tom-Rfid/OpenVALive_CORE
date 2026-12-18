@@ -132,7 +132,7 @@ REC, CAPTURE, EFFACER, un changement de longueur, chaque geste du Creative Engin
 - Les **maintiens** (overrides) sont désignés par un **rôle** (`OLS_ROLE_CUTOFF`, `_DRIVE`, `_DELAY_MIX`...).
   « Filtre fermé sur toutes les pistes » marche donc sur les synthés comme sur la batterie, et saute un moteur qui
   n'a pas ce rôle. Au relâchement, la valeur d'avant revient.
-- **Stutter** répète la tranche en cours (1/4 à 1/32) sur toutes les pistes. Au relâchement, la musique reprend
+- **Stutter** répète la tranche qu'on vient d'entendre (1 mesure à 1/32) sur toutes les pistes. Au relâchement, la musique reprend
   là où elle en serait, comme un beat repeat.
 
 ## Le Creative Engine
