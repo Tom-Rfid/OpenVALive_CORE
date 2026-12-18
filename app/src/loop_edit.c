@@ -382,23 +382,39 @@ static void ledit_draw(void)
     }
     int32_t rows = hi - lo + 1, rh = LEDIT_ROLL / rows < 2 ? 2 : LEDIT_ROLL / rows;
     uint32_t len = p->length ? p->length : 1u;
+    const int32_t RX = 28, RW = 208;                     /* the roll right of the note names */
+    static const char *const NN[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     for (int32_t band = 0; band < LEDIT_ROLL; band += 48) {
         cv_begin(240, 48, C_BLACK);
         cv_oy -= band;
+        for (int32_t nt = lo; nt <= hi; nt++) {          /* the notes on the left (each when there is room, else
+                                                          * the Cs), a light band on the black keys' rows */
+            int32_t y = (hi - nt) * LEDIT_ROLL / rows;
+            int black = (0x54Au >> (nt % 12)) & 1;
+            if (black) {
+                cv_rect(RX, y, RW, rh, RGB(22, 22, 28));
+            }
+            if (rh >= 9 || nt % 12 == 0) {
+                char nm[6];
+                copy_text(nm, NN[nt % 12], sizeof nm);
+                int_text(nt / 12 - 1, nm + text_len(nm));
+                cv_text(1, y + rh / 2 - 6, &FONT_XS, nm, nt % 12 == 0 ? C_HI : C_GRAY);
+            }
+        }
         if (ledit.mode == LEDIT_BAR) {                   /* BAR: the bar chosen, a dark band */
-            cv_rect(4 + (int32_t)(ledit.bar * 384u * 232u / len), 0, (int32_t)(384u * 232u / len), LEDIT_ROLL,
-                    C_VIO_BG);
+            cv_rect(RX + (int32_t)(ledit.bar * 384u * (uint32_t)RW / len), 0, (int32_t)(384u * (uint32_t)RW / len),
+                    LEDIT_ROLL, C_VIO_BG);
         }
         for (uint32_t b = 0; b * 384u < len; b++) {      /* the bars */
-            cv_rect(4 + (int32_t)(b * 384u * 232u / len), 0, 1, LEDIT_ROLL, C_LINE);
+            cv_rect(RX + (int32_t)(b * 384u * (uint32_t)RW / len), 0, 1, LEDIT_ROLL, C_LINE);
         }
         if (live.clock.running) {                        /* the playhead (from the loop's "1"): red, 2 px */
-            cv_rect(3 + (int32_t)(((live.clock.tick % len + len - p->phase % len) % len) * 232u / len), 0, 2, LEDIT_ROLL,
-                    C_RED);
+            cv_rect(RX - 1 + (int32_t)(((live.clock.tick % len + len - p->phase % len) % len) * (uint32_t)RW / len), 0,
+                    2, LEDIT_ROLL, C_RED);
         }
         for (uint32_t i = 0; i < p->count; i++) {
             const ols_note_t *n = &p->n[i];
-            int32_t x = 4 + (int32_t)(n->tick * 232u / len), w = (int32_t)(n->len * 232u / len);
+            int32_t x = RX + (int32_t)(n->tick * (uint32_t)RW / len), w = (int32_t)(n->len * (uint32_t)RW / len);
             int32_t y = (hi - n->note) * LEDIT_ROLL / rows;
             cv_rect(x, y, w < 2 ? 2 : w, rh - 1, i == ledit.cursor ? C_YELLOW : C_MINT);
         }
@@ -419,22 +435,23 @@ static void ledit_draw(void)
         k = text_len(v);
         v[k++] = '.';
         int_text((int32_t)(n->tick % 96u / 24u + 1u), v + k);
-        cv_text(8, 8, &FONT_XS, "POS", C_GRAY);
+        cv_text(8, 8, &FONT_XS, ledit.mode == LEDIT_FINE ? "K1 POS 1/32" : "K1 POS", C_GRAY);
         cv_text(8, 22, &FONT_B, v, C_HI);
-        cv_text(68, 8, &FONT_XS, "LEN", C_GRAY);
+        cv_text(80, 8, &FONT_XS, "K2 LEN", C_GRAY);
         if (n->len >= 24u) {
             int_text((int32_t)(n->len / 24u), v);
             copy_text(v + text_len(v), n->len % 24u ? "+" : "", 2);
         } else {
             copy_text(v, n->len >= 12u ? "1/32" : "1/64", 6);
         }
-        cv_text(68, 22, &FONT_B, v, C_HI);
-        cv_text(120, 8, &FONT_XS, "VEL", C_GRAY);
+        cv_text(80, 22, &FONT_B, v, C_HI);
+        cv_text(132, 8, &FONT_XS, "K3 VEL", C_GRAY);
         int_text(n->vel, v);
-        cv_text(120, 22, &FONT_B, v, C_HI);
-        cv_text(172, 8, &FONT_XS, "NOTE", C_GRAY);
-        int_text(n->note, v);
-        cv_text(172, 22, &FONT_B, v, C_HI);
+        cv_text(132, 22, &FONT_B, v, C_HI);
+        cv_text(184, 8, &FONT_XS, "K4 NOTE", C_GRAY);
+        copy_text(v, NN[n->note % 12], 6);
+        int_text(n->note / 12 - 1, v + text_len(v));
+        cv_text(184, 22, &FONT_B, v, C_HI);
     } else {
         char e[24] = "EMPTY: ";
         text_cat(e, BTN_NAME[B_EDIT]);
@@ -443,17 +460,18 @@ static void ledit_draw(void)
     }
     char h[40];
     if (ledit.mode == LEDIT_BAR) {                       /* the legend: what the lit buttons do in this mode */
-        copy_text(h, BTN_NAME[B_EDIT], 12);
+        copy_text(h, "SELECT BAR  ", sizeof h);
+        text_cat(h, BTN_NAME[B_EDIT]);
         text_cat(h, " COPY  REC QUANT");
     } else {
-        copy_text(h, "REC DEL  ", 12);
+        copy_text(h, "SELECT NOTE  REC DEL  ", sizeof h);
         text_cat(h, BTN_NAME[B_EDIT]);
         text_cat(h, " ADD");
     }
-    text_cat(h, "  ");
-    text_cat(h, BTN_NAME[BTN_PAGES]);
-    text_cat(h, " MODE");
-    cv_text(8, 46, &FONT_XS, h, C_GRAY);
+    cv_text(8, 38, &FONT_XS, h, C_GRAY);
+    copy_text(h, BTN_NAME[BTN_PAGES], sizeof h);
+    text_cat(h, " MODE  SEL HELD: MUTES");
+    cv_text(8, 49, &FONT_XS, h, C_GRAY);
     help_menu_out(46, C_GRAY);
     cv_blit(0, LEDIT_TOP + LEDIT_ROLL);
 }
