@@ -989,8 +989,12 @@ static void map_set(uint32_t slot, float v)
             t[0] = c < 0 ? '-' : '+';
             c = c < 0 ? -c : c;
             int_text(c / 10, t + 1);
-            text_cat(t, ".");
-            int_text(c % 10, t + text_len(t));
+            uint32_t e = 1;
+            while (t[e]) {
+                e++;
+            }
+            t[e++] = '.';
+            int_text(c % 10, t + e);
             app_say("PITCH", t);
         }
         return;
