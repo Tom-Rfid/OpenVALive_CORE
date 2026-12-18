@@ -983,7 +983,17 @@ static void map_set(uint32_t slot, float v)
                                                  * line the keys play (A or the selected track) */
         uint32_t bend = (uint32_t)clamp((int32_t)(v * 16383.0f + 0.5f), 0, 16383);
         plat_midi_send(0x0Eu | (0xE0u | mirror.track) << 8 | (bend & 127u) << 16 | (bend >> 7) << 24, TO_USB);
-        return;                                 /* (no message: a wheel moves all the time) */
+        if (slot == MAP_PITCH) {                /* the wheel's title: "PITCH +1.5" (semitones) */
+            int32_t c = (int32_t)((v - 0.5f) * 40.0f + (v >= 0.5f ? 0.5f : -0.5f));   /* tenths of a semitone */
+            char t[12];
+            t[0] = c < 0 ? '-' : '+';
+            c = c < 0 ? -c : c;
+            int_text(c / 10, t + 1);
+            text_cat(t, ".");
+            int_text(c % 10, t + text_len(t));
+            app_say("PITCH", t);
+        }
+        return;
     }
     case MAP_PRESSURE:
         if (!set.controller) {
@@ -1008,11 +1018,10 @@ static void map_set(uint32_t slot, float v)
             }
             send_param(T_LIVE, VA_P_DRIVE, a_base + (1.0f - a_base) * v);
             if (v < 0.02f) {
-                a_base = -1.0f;
-                app_say(name, "OFF");
-                return;
+                a_base = -1.0f;                 /* at rest: back to the sound's own drive */
             }
-            break;
+            say_int(name, (int32_t)(v * 100.0f + 0.5f), "%");
+            return;
         }
         if (v < 0.02f) {
             send_live(LIVE_OVERRIDE, 0, role, 0.0f, map_scope(slot));
