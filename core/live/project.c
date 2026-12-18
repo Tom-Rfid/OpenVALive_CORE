@@ -120,7 +120,7 @@ OLS_COLD uint32_t ols_project_save(const ols_live_t *L, uint8_t *buf, uint32_t m
     put8(&w, L->scene_current);
     put8(&w, L->xfade_bars);
     put8(&w, L->metronome);
-    put16(&w, 0);                               /* reserved */
+    put16(&w, L->project_tag);                  /* the host's mark (was reserved: 0) */
 
     for (int t = 0; t < L->track_count; t++) {
         write_track(&w, &L->track[t]);
@@ -220,7 +220,7 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
     uint32_t scene_current = get8(&r);
     uint32_t xfade = get8(&r);
     uint32_t metronome = get8(&r);
-    r.pos += 2;
+    uint32_t tag = get16(&r);
     if (tracks > OLS_TRACKS || bpm10 < 200u || bpm10 > 3000u) {
         return 0;
     }
@@ -232,6 +232,7 @@ OLS_COLD static int parse(ols_live_t *L, const uint8_t *buf, uint32_t len)
         L->scene_current = (uint8_t)(scene_current < OLS_SCENES ? scene_current : 0u);
         L->xfade_bars = (uint8_t)(xfade <= 8u ? xfade : 0u);
         L->metronome = (uint8_t)(metronome != 0u);
+        L->project_tag_read = (uint16_t)tag;
     }
 
     uint8_t params_of[OLS_TRACKS];

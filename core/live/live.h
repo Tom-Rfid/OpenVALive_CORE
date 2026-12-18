@@ -307,6 +307,8 @@ typedef struct {
 
     uint8_t input_track[128];  /* ols_live_input(): the track each MIDI note started on */
     uint32_t midi_late;        /* set by the host before feeding MIDI: how many samples ago it arrived */
+    uint16_t project_tag;      /* the host's mark, saved in a project (its build: the sounds it has) */
+    uint16_t project_tag_read; /* the mark of the project last loaded (0: none, or saved before marks) */
 
     /* metronome and count-in */
     uint8_t metronome;

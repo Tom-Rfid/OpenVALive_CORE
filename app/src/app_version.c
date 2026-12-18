@@ -3,6 +3,19 @@
 #define APP_VERSION "DEV"
 #endif
 
+/* the build's mark, saved in the live set: a set saved by another build had that build's sounds (its tracks take
+ * this build's on loading; their loops stay) */
+static uint16_t app_build_tag(void)
+{
+    static const char stamp[] = APP_VERSION " " __DATE__ " " __TIME__;
+    uint32_t h = 2166136261u;
+    for (const char *s = stamp; *s; s++) {
+        h = (h ^ (uint8_t)*s) * 16777619u;
+    }
+    h = (h ^ (h >> 16)) & 0xFFFFu;
+    return (uint16_t)(h ? h : 1u);
+}
+
 /* "0.0.3" -> "V_0.0.03" (the patch on two digits); anything else as it is, after "V_" */
 static void app_version_text(char *out, uint32_t size)
 {

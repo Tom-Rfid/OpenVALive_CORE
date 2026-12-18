@@ -21,6 +21,9 @@
   SWEEP, PHASER, FLANGER on the tempo (RATE 1/2 .. 1/32, DEPTH, MIX; 0: off, no CPU). Four VA parameters at the end
   (66); a scene keeps the first 62 (MOVE stays as it is); MAP CONTROL "OLM5" (OLM3 / OLM4 maps take MOVE after EQ).
 - HOME: FADE IN (4 bars), FADE OUT (8 bars, then STOP), RISER 4 / 8 bars (noise up to the bar line, cut on the "1").
+- After a firmware update, the tracks take their sounds as the new firmware has them (they kept the old firmware's
+  until a sound was chosen); the loops and scenes stay. The live set keeps the build's mark (the header's reserved
+  word): a set saved by another build, or before the mark, reloads the sounds once.
 - The loops (LOOP 1 BAR .. 1/32) repeat the slice just heard, not the one starting (what is ahead is not known yet).
 - A VOL: LEVEL blinks on the page that shows it while the levels move; "LEVELS EVEN" when there is nothing to do (it
   evens the LEVEL knobs, not the sounds' loudness).

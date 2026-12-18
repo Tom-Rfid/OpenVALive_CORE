@@ -67,6 +67,7 @@ void app_init(void)
         engines[t] = ols_slot_engine(&slots[t], OLS_KIND_VA);
     }
     ols_live_init(&live, engines, TRACKS, DSP_SR_F);
+    live.project_tag = app_build_tag();          /* (saved in the live set: a set of another build reloads its sounds) */
     ols_bank_attach(&live, slots);
     live.duck_kind = OLS_KIND_DRUM;               /* PUMP: the drum track ducks the others */
     for (int t = 0; t < TRACKS; t++) {
@@ -180,7 +181,28 @@ void app_frame(void)
 #endif
     if (ui.sync_after_load && project_pending == 0u) {
         ui.sync_after_load = 0;
-        sync_mirror();
+        int other = live.project_tag_read != live.project_tag;   /* the set came from another firmware: its tracks
+                                                 * kept that one's sounds; each takes its sound as this one has it (the
+                                                 * loops and scenes stay). A track whose engine is not its sound's
+                                                 * ("ACID" playing drums): the same */
+        static uint8_t checked;                 /* (once: the second pass only catches the UI up) */
+        int reload = 0;
+        for (int t = 0; t < TRACKS && !checked; t++) {
+            int s = set.preset[t];
+            int kind = s >= OLS_SOUND_FIRST_USER ? (int)user_sounds[s - OLS_SOUND_FIRST_USER].kind : ols_sound_kind(s);
+            if (other || live.track[t].kind != (uint8_t)kind) {
+                send_preset((uint8_t)t, set.preset[t]);
+                reload = 1;
+            }
+        }
+        checked = 1;
+        live.project_tag_read = live.project_tag;
+        if (reload) {
+            ui.turned_at = 0;
+            ui.sync_after_load = 1;             /* (caught up again once the sounds are in: next frame) */
+        } else {
+            sync_mirror();
+        }
         ui.redraw = 1;
     }
     ui.activity = 0;
