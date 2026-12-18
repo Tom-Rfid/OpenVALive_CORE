@@ -106,6 +106,9 @@ static const uint8_t VOICE_LIMIT[TRACKS] = { 4, 1, 2, 4 };
 static engine_va_t lv PLAT_POOL;               /* the live voice: a VA engine without delay (the RAM goes to the loops);
                                                 * it renders into the Live Core's chunk buffers, free once it has rendered */
 static volatile float lv_gain = 1.0f;
+static engine_drum_t lv_drum PLAT_POOL;         /* A's drum kit, when A plays one */
+static volatile uint8_t lv_is_drum;
+static float app_peak_a;                        /* (the simulator's checks: A's loudest sample) */
 static volatile uint8_t slice_len = 24u;       /* PERFORM SLICER: ticks a slice (24 = 1/16), OCT- / OCT+ while it runs */
 static volatile uint8_t out_hold;               /* 1: the output fades to silence (before a SAVE that stops it) */
 static volatile uint8_t fade_cmd;               /* HOME FADE IN / OUT, RISER: asked by the UI, taken by the audio (FADE_*) */
@@ -133,7 +136,14 @@ static struct {
 /* A plays synth sounds: the factory ones and the user sounds (a user sound that holds drums is skipped when chosen) */
 static int live_sound_ok(uint32_t sound)
 {
-    return sound < VA_PRESET_COUNT || (sound >= OLS_SOUND_FIRST_USER && sound < OLS_SOUND_TOTAL);
+    return sound < VA_PRESET_COUNT || (sound >= OLS_SOUND_FIRST_DRUM && sound < OLS_SOUND_FIRST_DRUM + DR_KIT_COUNT)
+           || (sound >= OLS_SOUND_FIRST_USER && sound < OLS_SOUND_TOTAL);
+}
+
+/* A plays a drum kit (like a track, without recording): its own drum engine, lv_drum */
+static int live_sound_is_kit(uint32_t sound)
+{
+    return sound >= OLS_SOUND_FIRST_DRUM && sound < OLS_SOUND_FIRST_DRUM + DR_KIT_COUNT;
 }
 
 /* colours: the logo's, for what is selected (violet: a track, mint: A) and the pages */

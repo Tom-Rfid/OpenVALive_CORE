@@ -1915,7 +1915,7 @@ static int drum_line(void)
 /* DIST only on a synth line (the VA) or A */
 static int dist_line(void)
 {
-    return ui.on_a || track_api(mirror.track) == &ENGINE_VA_API;
+    return ui.on_a ? !live_sound_is_kit(set.live_sound) : track_api(mirror.track) == &ENGINE_VA_API;
 }
 
 

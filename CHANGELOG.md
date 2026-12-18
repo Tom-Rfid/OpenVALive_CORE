@@ -11,6 +11,8 @@
   and the tracks SEL added; the mutes back on leaving; the lit buttons act, the unlit ones leave.
 - The mod wheel (SMK-37) does DRIVE by default (MORPH did nothing without two scenes; older maps on MORPH move to it), on
   A too; its title says "MOD DRIVE". The pitch wheel bends A too (it bent only the tracks).
+- A plays the drum kits too (a line like the tracks, without recording): its own drum engine; BOING DRUM, TAIKO and
+  POP DRUM in the electro firmware too (the DRUMS family: the kits, TALKING DRUM and the three).
 - LOOP EDIT opened by SEL + the 3rd black key stays open when SEL is let go (it left at once).
 - Saved user sounds of any older size are kept (the new parameters at INIT's); a live set too full for the flash leaves
   all its motion lanes out (was: all but the first).

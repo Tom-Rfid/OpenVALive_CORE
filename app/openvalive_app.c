@@ -75,6 +75,7 @@ void app_init(void)
     }
     ols_live_set_midi_out(&live, usb_midi_out, 0);
     engine_va_init(&lv, 0, 0);                    /* A's voice: no delay */
+    engine_drum_init(&lv_drum);                   /* A's drum kit, when it plays one */
     arp.rng = 0x1234567u;
 
     /* MIDI in plays the selected track (recorded and captured like the keys); clock follows */
@@ -396,6 +397,11 @@ int app_expect(const char *what, int *got)
         *got = ui.on_a;
     } else if (!strcmp(what, "arp_mode")) {
         *got = arp_mode;
+    } else if (!strcmp(what, "lv_drum")) {
+        *got = lv_is_drum;                      /* A plays a drum kit */
+    } else if (!strcmp(what, "lv_peak")) {
+        *got = (int)(app_peak_a * 1000.0f);     /* A's loudest sample since the last look, x1000 */
+        app_peak_a = 0.0f;
     } else if (!strcmp(what, "live_sound")) {
         *got = set.live_sound;
     } else if (!strcmp(what, "lv_voices")) {

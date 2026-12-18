@@ -166,6 +166,8 @@ it is full, between the left edge of MASTER's "100%" and as far to the left. Gre
 red blinking under 10 %. Plugged in (FM-1: USB; SMK-37: a computer has opened the USB MIDI port): pale yellow dashes run
 out from the middle, 3 s to the ends. BPM, MASTER and CPU stay in sight over the title messages.
 
+**A** plays every sound a track can, the drum kits included (a line like the others, without recording).
+
 **Sound families** (SOUNDS, F1..F9): electro KEYS, BASS, DRUMS, ACID, PERC, LEAD, SOFT, FX, DARK; kids SOFT (the
 pianos), BASS, DRUMS, BAND, ANIMALS, MAGIC, NOEL, TOYS, CARTOON.
 

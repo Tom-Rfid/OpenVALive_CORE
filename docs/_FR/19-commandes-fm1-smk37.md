@@ -174,6 +174,8 @@ côtés selon la charge, entre le bord gauche du « 100% » de MASTER et autant 
 15 %, rouge clignotante sous 10 %. Branché (FM-1 : USB ; SMK-37 : un ordinateur a ouvert le port MIDI USB) : des
 pointillés jaune pâle partent du milieu, 3 s jusqu'aux bouts. BPM, MASTER et CPU restent visibles pendant les messages.
 
+**A** joue tous les sons d'une piste, les kits de batterie compris (une ligne comme les autres, sans enregistrement).
+
 **Familles de sons** (SOUNDS, F1..F9) : electro KEYS, BASS, DRUMS, ACID, PERC, LEAD, SOFT, FX, DARK ; kids SOFT (les
 pianos), BASS, DRUMS, BAND, ANIMALS, MAGIC, NOEL, TOYS, CARTOON.
 

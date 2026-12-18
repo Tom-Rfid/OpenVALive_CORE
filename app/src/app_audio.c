@@ -15,6 +15,12 @@
 static void live_voice_sound(uint32_t sound)
 {
     engine_va_all_notes_off(&lv);
+    ENGINE_DRUM_API.all_notes_off(&lv_drum);
+    lv_is_drum = (uint8_t)live_sound_is_kit(sound);
+    if (lv_is_drum) {                           /* a kit: A's drum engine, the VA silent */
+        engine_drum_load_kit(&lv_drum, (dr_kit_t)(sound - OLS_SOUND_FIRST_DRUM));
+        return;
+    }
     if (sound >= OLS_SOUND_FIRST_USER) {
         const ols_user_sound_t *u = &user_sounds[(sound - OLS_SOUND_FIRST_USER) % OLS_USER_SOUNDS];
         if (!u->valid || u->kind != OLS_KIND_VA) {
@@ -30,10 +36,29 @@ static void live_voice_sound(uint32_t sound)
     engine_va_set_voice_limit(&lv, LIVE_VOICES);
 }
 
+/* A's notes: to its kit or its synth voice */
+static void a_note_on(uint8_t note, uint8_t vel)
+{
+    if (lv_is_drum) {
+        ENGINE_DRUM_API.note_on(&lv_drum, note, vel);
+    } else {
+        engine_va_note_on(&lv, note, vel);
+    }
+}
+
+static void a_note_off(uint8_t note)
+{
+    if (lv_is_drum) {
+        ENGINE_DRUM_API.note_off(&lv_drum, note);
+    } else {
+        engine_va_note_off(&lv, note);
+    }
+}
+
 static void arp_silence(void)
 {
     if (arp.sounding) {
-        engine_va_note_off(&lv, arp.sounding);
+        a_note_off(arp.sounding);
         arp.sounding = 0;
     }
     arp.gate_open = 0;
@@ -135,7 +160,7 @@ static void arp_advance(uint32_t n)
         arp_silence();
         uint8_t vel;
         arp.sounding = (uint8_t)arp_next(&vel);
-        engine_va_note_on(&lv, arp.sounding, vel);
+        a_note_on(arp.sounding, vel);
         arp.gate_open = 1;
     }
 }
@@ -147,13 +172,13 @@ static void live_voice_event(const ols_event_t *e)
         if (arp_mode != ARP_OFF) {
             arp_key_down(e->a, e->b);
         } else {
-            engine_va_note_on(&lv, e->a, e->b);
+            a_note_on(e->a, e->b);
         }
         break;
     case EV_NOTE_OFF:
         arp_key_up(e->a);                       /* (harmless when the key was not arpeggiated) */
         if (arp_mode == ARP_OFF) {
-            engine_va_note_off(&lv, e->a);
+            a_note_off(e->a);
         }
         break;
     case EV_PARAM:
@@ -169,7 +194,7 @@ static void live_voice_event(const ols_event_t *e)
         break;
     case EV_PRESET:
         if (e->b == 1u) {                       /* b = 1: keep A's sound as user sound a, with A's octave */
-            if (e->a < OLS_USER_SOUNDS) {
+            if (e->a < OLS_USER_SOUNDS && !lv_is_drum) {
                 ols_user_sound_t *u = &user_sounds[e->a];
                 for (uint16_t id = 0; id < OLS_MAX_PARAMS; id++) {
                     float v = id < ENGINE_VA_API.param_count ? engine_va_get_param(&lv, id) : 0.0f;
@@ -196,10 +221,18 @@ static void live_voice_render(uint32_t n)
     for (uint32_t done = 0; done < n;) {
         uint32_t c = n - done < (uint32_t)OLS_RENDER_CHUNK ? n - done : (uint32_t)OLS_RENDER_CHUNK;
         arp_advance(c);
-        ENGINE_VA_API.render(&lv, live.tmp_l, live.tmp_r, (int)c);
+        if (lv_is_drum) {
+            ENGINE_DRUM_API.render(&lv_drum, live.tmp_l, live.tmp_r, (int)c);
+        } else {
+            ENGINE_VA_API.render(&lv, live.tmp_l, live.tmp_r, (int)c);
+        }
         for (uint32_t i = 0; i < c; i++) {
             buf_l[done + i] += live.tmp_l[i] * g;
             buf_r[done + i] += live.tmp_r[i] * g;
+#if defined(APP_HOST_EXPECT) && defined(PLAT_HOST) && !defined(PLAT_WEB)
+            float x = live.tmp_l[i] < 0.0f ? -live.tmp_l[i] : live.tmp_l[i];
+            app_peak_a = x > app_peak_a ? x : app_peak_a;
+#endif
         }
         done += c;
     }
@@ -415,7 +448,7 @@ static void master_eq_render(uint32_t n)
 /* A <-> a synth track: every parameter of the two sounds (filter, envelopes, delay, chorus...) changes place */
 static void swap_with_a(int t)
 {
-    if (t < 0 || t >= TRACKS || live.track[t].kind != OLS_KIND_VA) {
+    if (t < 0 || t >= TRACKS || live.track[t].kind != OLS_KIND_VA || lv_is_drum) {
         return;
     }
     arp_silence();
@@ -460,6 +493,7 @@ static void apply_event(const ols_event_t *e)
         arp.count = 0;
         arp_silence();
         engine_va_all_notes_off(&lv);
+        ENGINE_DRUM_API.all_notes_off(&lv_drum);
     }
     if (e->type == EV_PRESET) {
         /* sounds belong to the bank (synth presets, drum kits, user sounds), not to the Live Core.
