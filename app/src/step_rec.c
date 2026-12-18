@@ -303,7 +303,7 @@ static uint32_t grid_rows(void) { return srec.grid ? (uint32_t)GRID_INSTS : 12u;
 
 static uint8_t ngrid_base(void)                 /* NOTE GRID's lowest C: from the line's octave, three octaves up */
 {
-    int32_t b = 36 + 12 * (int32_t)set.octave[srec.track];
+    int32_t b = 36 + 12 * ((int32_t)set.octave[srec.track] + srec.nshift);
     return (uint8_t)(b < 0 ? 0 : (b > 84 ? 84 : b));
 }
 
@@ -396,6 +396,7 @@ static void srec_open(void)
     srec.col = 0;
     srec.oct = 1;
     srec.autom = srec.auto_wait = srec.edit_moved = 0;
+    srec.nshift = 0;
     srec.row = 0;
     srec.top = 0;
     if (srec.grid) {                            /* the cursor on the instrument picked before */
@@ -641,6 +642,21 @@ static void grid_input(uint32_t pressed, uint32_t released, uint32_t buttons)
         srec_send(NOTE_EDIT_STEP_TOGGLE, (uint16_t)(srec.inst | 100u << 7),
                   (float)(s * SREC_STEP + (SREC_STEP / 2u) * (uint32_t)NOTE_EDIT_LEN_UNIT));
     }
+    turn = plat_enc(EN_K3);
+    if (turn && srec.ngrid) {                   /* K3: the NOTE GRID's three octaves up / down (the SMK-37's keys
+                                                 * reach further) */
+        int32_t b = 36 + 12 * ((int32_t)set.octave[srec.track] + srec.nshift + (turn > 0 ? 1 : -1));
+        if (b >= 0 && b <= 84) {
+            srec.nshift = (int8_t)(srec.nshift + (turn > 0 ? 1 : -1));
+            srec.inst = grid_pitch(srec.row, srec.oct);
+            char o[16] = "C";
+            int_text(ngrid_base() / 12 - 1, o + 1);
+            text_cat(o, " - B");
+            int_text(ngrid_base() / 12 + 1, o + text_len(o));
+            app_say("OCTAVES", o);
+            srec.drawn = 0;
+        }
+    }
     const ols_note_t *n = grid_note(s, srec.inst);
     for (uint32_t k = 0; k < 2u; k++) {
         turn = plat_enc((int)(EN_K1 + k));
@@ -759,20 +775,42 @@ static int32_t srec_playhead(void)
 static void srec_title(void)
 {
     char t[24];
-    copy_text(t, srec.grid ? (srec.autom == GRID_AUTO ? "BEAT AUTO  T" : "BEAT GRID  T")
-                           : (srec.ngrid ? (srec.autom == GRID_AUTO ? "NOTE AUTO  T" : "NOTE GRID  T") : "STEP REC  T"),
-              sizeof t);
+    copy_text(t, srec.grid ? (srec.autom == GRID_AUTO ? "AUTO T" : "BEAT T")
+                           : (srec.ngrid ? (srec.autom == GRID_AUTO ? "AUTO T" : "NOTE T") : "STEP REC  T"), sizeof t);
     int_text(srec.track + 1, t + text_len(t));
     cv_begin(240, SREC_TOP, C_BLACK);
     cv_text(8, 6, &FONT_B, t, C_HI);
     char c[24];
-    if (srec.grid || srec.ngrid) {              /* BAR, then the cursor's beat.step in it */
-        copy_text(c, "BAR ", sizeof c);
-        int_text(srec.page + 1, c + 4);
-        text_cat(c, "  ");
-        int_text(srec.col / 4 + 1, c + text_len(c));
-        text_cat(c, ".");
-        int_text(srec.col % 4 + 1, c + text_len(c));
+    if (srec.grid || srec.ngrid) {              /* three framed boxes: the bar, the cursor's beat.step, its hit's
+                                                 * velocity and cut ("-": no hit) */
+        char box[3][12];
+        copy_text(box[0], "BAR ", 12);
+        int_text(srec.page + 1, box[0] + 4);
+        int_text(srec.col / 4 + 1, box[1]);
+        text_cat(box[1], ".");
+        int_text(srec.col % 4 + 1, box[1] + text_len(box[1]));
+        const ols_note_t *n = grid_note((uint32_t)srec.page * OLS_STEPS_PER_BAR + srec.col, srec.inst);
+        if (n) {
+            copy_text(box[2], "V", 12);
+            int_text(n->vel, box[2] + 1);
+            if (n->ratchet > 1u) {
+                text_cat(box[2], " x");
+                int_text(n->ratchet, box[2] + text_len(box[2]));
+            }
+        } else {
+            copy_text(box[2], "-", 12);
+        }
+        int32_t x = 236;
+        for (int b = 2; b >= 0; b--) {
+            int32_t w = text_w(&FONT_XS, box[b]) + 8;
+            x -= w;
+            cv_rect(x, 5, w, 1, C_GRAY);
+            cv_rect(x, 23, w, 1, C_GRAY);
+            cv_rect(x, 5, 1, 19, C_GRAY);
+            cv_rect(x + w - 1, 5, 1, 19, C_GRAY);
+            cv_text(x + 4, 8, &FONT_XS, box[b], b == 2 && n ? C_YELLOW : C_HI);
+            x -= 3;
+        }
     } else {                                    /* the step the next note goes to: bar.beat.step */
         int_text(srec.cursor / 16 + 1, c);
         uint32_t k = text_len(c);
@@ -781,8 +819,8 @@ static void srec_title(void)
         k = text_len(c);
         c[k++] = '.';
         int_text(srec.cursor % 4 + 1, c + k);
+        cv_text(232 - text_w(&FONT_B, c), 6, &FONT_B, c, C_YELLOW);
     }
-    cv_text(232 - text_w(&FONT_B, c), 6, &FONT_B, c, srec.grid || srec.ngrid ? C_HI : C_YELLOW);
     cv_rect(0, SREC_TOP - 2, 240, 1, C_LINE);
     cv_blit(0, 0);
 }
@@ -872,11 +910,17 @@ static void srec_draw_grid(void)
                                   : (cur ? RGB(60, 56, 90) : (c % 4u == 0 ? RGB(48, 48, 58) : RGB(30, 30, 36)));
                     cv_rect(x, ly, CW - 2, lh - 1, bg);
                     const ols_note_t *n = grid_note(from + c, pitch);
-                    if (n) {
+                    if (n) {                                            /* (softer: dimmer) */
+                        uint16_t vc = col;
+                        if (n->vel < 100u) {
+                            uint32_t f = 64u + n->vel * 192u / 100u;
+                            vc = (uint16_t)((((col >> 11) * f >> 8) << 11) | ((((col >> 5) & 63u) * f >> 8) << 5)
+                                            | ((col & 31u) * f >> 8));
+                        }
                         uint32_t hits = n->ratchet > 1u ? n->ratchet : 1u;
                         int32_t hw = (CW - 2) / (int32_t)hits;
                         for (uint32_t h = 0; h < hits; h++) {
-                            cv_rect(x + (int32_t)h * hw, ly, hw - (hits > 1u ? 1 : 0), lh - 1, col);
+                            cv_rect(x + (int32_t)h * hw, ly, hw - (hits > 1u ? 1 : 0), lh - 1, vc);
                         }
                     }
                     if (cur && c == srec.col) {                         /* the cursor: a white frame */
@@ -887,7 +931,10 @@ static void srec_draw_grid(void)
                     }
                 }
             }
-            y += rh;                                                    /* (a black line between the families) */
+            y += rh;
+            if (r + 1u < shown && srec.top + r + 1u < grid_rows()) {
+                cv_rect(X0 - 2, y - 1, 242 - X0, 1, RGB(150, 150, 160));   /* a light line between the families */
+            }
         }
         cv_oy += band;
         cv_blit(0, SREC_TOP + band);
@@ -926,7 +973,7 @@ static void srec_draw(void)
         text_cat(h, BTN_NAME[B_EDIT]);
         text_cat(h, srec.autom == GRID_AUTO ? " REST" : " HIT");
         cv_text(8, 20, &FONT_XS, h, C_HI);
-        copy_text(h, "K1 CUT K2 VEL  FX MODE  ", sizeof h);
+        copy_text(h, srec.ngrid ? "K1 CUT K2 VEL K3 OCT  FX MODE" : "K1 CUT K2 VEL  FX MODE  ", sizeof h);
         if (srec.grid) {
             text_cat(h, GRID_ROW[srec.row].name[srec.oct]);
         }

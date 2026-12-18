@@ -10,7 +10,9 @@
   lane), every lane the same height; short row names, wider steps; the title shows the cursor's beat.step; EDIT held +
   SELECT moves a hit; ALGO puts the cursor's hit in (right) / out (left); the keys: by default a key goes on the
   cursor's step in its own lane (again: out), FX then AUTO (a key writes and the cursor moves on; EDIT a rest), then 16
-  KEYS (the white keys the lane's steps, as a TR).
+  KEYS (the white keys the lane's steps, as a TR). A light line between the families; a softer hit drawn dimmer; the
+  title's framed boxes: the bar, the cursor's beat.step, its hit's velocity and cut. NOTE GRID: K3 moves its three
+  octaves (the SMK-37's keys reach further).
 - NOTE GRID (STEP REC on a synth track, FX): the same grid, a row a note, three octaves in lanes and colours, chords.
 - The electro sound families back in their order (ACID, BASS, DRUMS, PERC, LEAD, KEYS, SOFT, FX, DARK): only the kids'
   were to change.
