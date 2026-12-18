@@ -6,7 +6,10 @@
   colour and height, K3 picks it), every row on the screen; a cursor: SELECT the step, PRESET the row, EDIT a hit;
   K1 cuts a step in 1-4 hits (x2 32nds, x3 a triplet, x4 64ths: the note's ratchet), K2 its velocity; SEL clears the
   row on the bar; the bars (1-12) shown at the bottom. Live Core: NOTE_EDIT_STEP_RATCHET, NOTE_EDIT_STEP_VEL.
-- NOTE GRID (STEP REC on a synth track, FX): the same grid, a row a note, three octaves in colours (K3), chords.
+- Every instrument (BEAT GRID) and octave (NOTE GRID) its own lane in its row, the cursor on any (PRESET goes lane by
+  lane); short row names, wider steps; the title shows the cursor's beat.step; EDIT held + SELECT moves a hit; FX:
+  AUTO (a key writes on the cursor, then the next step; EDIT a rest).
+- NOTE GRID (STEP REC on a synth track, FX): the same grid, a row a note, three octaves in lanes and colours, chords.
 - The electro sound families back in their order (ACID, BASS, DRUMS, PERC, LEAD, KEYS, SOFT, FX, DARK): only the kids'
   were to change.
 
