@@ -399,9 +399,11 @@ int app_expect(const char *what, int *got)
         *got = arp_mode;
     } else if (!strcmp(what, "lv_drum")) {
         *got = lv_is_drum;                      /* A plays a drum kit */
+#if defined(APP_HOST_EXPECT) && !defined(PLAT_WEB)
     } else if (!strcmp(what, "lv_peak")) {
         *got = (int)(app_peak_a * 1000.0f);     /* A's loudest sample since the last look, x1000 */
         app_peak_a = 0.0f;
+#endif
     } else if (!strcmp(what, "live_sound")) {
         *got = set.live_sound;
     } else if (!strcmp(what, "lv_voices")) {

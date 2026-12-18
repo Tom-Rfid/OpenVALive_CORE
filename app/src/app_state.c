@@ -108,7 +108,9 @@ static engine_va_t lv PLAT_POOL;               /* the live voice: a VA engine wi
 static volatile float lv_gain = 1.0f;
 static engine_drum_t lv_drum PLAT_POOL;         /* A's drum kit, when A plays one */
 static volatile uint8_t lv_is_drum;
+#if defined(APP_HOST_EXPECT) && defined(PLAT_HOST) && !defined(PLAT_WEB)
 static float app_peak_a;                        /* (the simulator's checks: A's loudest sample) */
+#endif
 static volatile uint8_t slice_len = 24u;       /* PERFORM SLICER: ticks a slice (24 = 1/16), OCT- / OCT+ while it runs */
 static volatile uint8_t out_hold;               /* 1: the output fades to silence (before a SAVE that stops it) */
 static volatile uint8_t fade_cmd;               /* HOME FADE IN / OUT, RISER: asked by the UI, taken by the audio (FADE_*) */
