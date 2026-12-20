@@ -1,6 +1,6 @@
 # Changelog
 
-# v0.4.7 — not released yet (with OpenVALive FM-1 and SMK-37 0.3.7; 0.3.5 and 0.3.6 were previews only)
+# v0.4.7 — 20 December 2026 (with OpenVALive FM-1 and SMK-37 0.3.7; 0.3.5 and 0.3.6 were previews only)
 
 - BEAT GRID remade: the kit in 6 rows of families (KICK, SNARE, HATS, TOMS, CYMBALS, PERC; in a row each instrument its
   colour and height, K3 picks it), every row on the screen; a cursor: SELECT the step, PRESET the row, EDIT a hit;
