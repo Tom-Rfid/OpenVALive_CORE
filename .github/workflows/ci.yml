@@ -7,7 +7,11 @@ name: ci
 
 on:
   push:
-  pull_request:
+    branches: [main]
+    paths-ignore: ['docs/**', '*.md', 'fmhub.json']      # words and links only: nothing to build
+  pull_request:                                        # one check, before the merge into dev
+    branches: [dev]
+    paths-ignore: ['docs/**', '*.md', 'fmhub.json']      # words and links only: nothing to build
   workflow_dispatch:
     inputs:
       release:
